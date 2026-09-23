@@ -26,6 +26,7 @@ import 'screens/security_gate_screen.dart';
 import 'services/notif_sync_service.dart';
 import 'services/notif_listener_bridge.dart';
 import 'screens/suspension_gate_screen.dart';
+import 'widgets/loading_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 void main() async {
@@ -109,6 +110,7 @@ class _AuthGateState extends State<AuthGate> {
   late Stream<User?> _authStream;
   late final Future<bool> _isSafeFuture;
   Future<bool>? _onboardingFuture;
+  String? _lastUserId;
 
   @override
   void initState() {
@@ -116,13 +118,25 @@ class _AuthGateState extends State<AuthGate> {
     _authStream = FirebaseAuth.instance.authStateChanges();
     _isSafeFuture = SecurityService.isDeviceSafe();
     _onboardingFuture = _checkOnboarding();
+    _lastUserId = FirebaseAuth.instance.currentUser?.uid;
   }
 
   /// Dipanggil oleh OnboardingScreen saat user selesai onboarding
-  void _onOnboardingComplete() {
+  void _onOnboardingComplete() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('onboarding_completed', true);
     setState(() {
       _onboardingFuture = Future.value(true);
     });
+  }
+
+  Future<bool> _checkOnboarding() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool('onboarding_completed') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -138,59 +152,55 @@ class _AuthGateState extends State<AuthGate> {
           return const SecurityGateScreen();
         }
 
-        // STEP 1: Cek onboarding DULU sebelum cek auth
-        return FutureBuilder<bool>(
-          future: _onboardingFuture,
-          builder: (context, onbSnapshot) {
-            if (onbSnapshot.connectionState == ConnectionState.waiting) {
+        return StreamBuilder<User?>(
+          stream: _authStream,
+          initialData: FirebaseAuth.instance.currentUser,
+          builder: (context, snapshot) {
+            final user = snapshot.data;
+            debugPrint('--- AUTH GATE LOG: user=$user, connState=${snapshot.connectionState} ---');
+
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                user == null) {
               return const SplashView();
             }
 
-            final onboardingDone = onbSnapshot.data ?? false;
-            if (!onboardingDone) {
-              debugPrint('--- NAVIGATING TO ONBOARDING ---');
-              return OnboardingScreen(
-                onComplete: _onOnboardingComplete,
-              );
+            // Jika user berhasil login -> langsung ke dashboard utama tanpa onboarding
+            if (user != null) {
+              _lastUserId = user.uid;
+              debugPrint('--- NAVIGATING TO USER STATUS WRAPPER ---');
+              return UserGateWrapper(user: user);
             }
 
-            // STEP 2: Onboarding selesai, baru cek auth
-            return StreamBuilder<User?>(
-              stream: _authStream,
-              initialData: FirebaseAuth.instance.currentUser,
-              builder: (context, snapshot) {
-                final user = snapshot.data;
-                debugPrint('--- AUTH GATE LOG: user=$user, connState=${snapshot.connectionState} ---');
+            // Jika user baru saja logout -> reset cache onboarding
+            if (_lastUserId != null) {
+              _lastUserId = null;
+              _onboardingFuture = _checkOnboarding();
+            }
 
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    user == null) {
+            // User belum login (awal masuk atau setelah logout) -> Cek apakah perlu onboarding
+            return FutureBuilder<bool>(
+              future: _onboardingFuture ??= _checkOnboarding(),
+              builder: (context, onbSnapshot) {
+                if (onbSnapshot.connectionState == ConnectionState.waiting) {
                   return const SplashView();
                 }
 
-                if (user == null) {
-                  debugPrint('--- NAVIGATING TO LOGIN SCREEN ---');
-                  return const LoginScreen();
+                final onboardingDone = onbSnapshot.data ?? false;
+                if (!onboardingDone) {
+                  debugPrint('--- NAVIGATING TO ONBOARDING ---');
+                  return OnboardingScreen(
+                    onComplete: _onOnboardingComplete,
+                  );
                 }
 
-                debugPrint('--- NAVIGATING TO USER STATUS WRAPPER ---');
-                return UserGateWrapper(user: user);
+                debugPrint('--- NAVIGATING TO LOGIN SCREEN ---');
+                return const LoginScreen();
               },
             );
           },
         );
       },
     );
-  }
-
-  Future<bool> _checkOnboarding() async {
-    try {
-      // TEMPORARY DEV OVERRIDE: Always show onboarding screen for live preview & editing
-      return false;
-      // final prefs = await SharedPreferences.getInstance();
-      // return prefs.getBool('onboarding_completed') ?? false;
-    } catch (_) {
-      return false;
-    }
   }
 }
 
@@ -339,25 +349,9 @@ class SplashView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 80,
-              height: 80,
-              child: Image.asset(
-                'assets/images/logo_loading.png',
-                width: 60,
-                height: 60,
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(color: AppColors.primary),
-          ],
-        ),
-      ),
+      body: const LoadingWidget(),
     );
   }
 }
+
+

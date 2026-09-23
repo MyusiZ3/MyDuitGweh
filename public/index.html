@@ -4,18 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="logo_app.png" />
-    <title>My Duit Gweh - Professional Financial Ecosystem</title>
+    <title>MyDuitGweh — Intelligent Financial Ecosystem</title>
 
     <!-- Open Graph / Social Media -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://myduitgweh.web.app/" />
     <meta
       property="og:title"
-      content="My Duit Gweh - Professional Financial Ecosystem"
+      content="MyDuitGweh — Intelligent Financial Ecosystem"
     />
     <meta
       property="og:description"
-      content="Track your finances with clarity, intelligence, and premium design. Archen AI, Smart OCR, and Secure Wealth Tracking."
+      content="Take total control of your personal finances with AI-driven analytics, instant receipt scanning, and seamless multi-wallet management."
     />
     <meta property="og:image" content="https://myduitgweh.web.app/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -23,12 +23,13 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="My Duit Gweh" />
+    <meta name="twitter:title" content="MyDuitGweh" />
     <meta
       name="twitter:description"
       content="Professional Financial Tracking & Intelligence."
     />
     <meta name="twitter:image" content="https://myduitgweh.web.app/og.png" />
+
     <!-- Tailwind Play CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link
@@ -157,6 +158,63 @@
       }
 
       initTheme();
+
+      // Auto-fetch Realtime Latest Release
+      async function syncLatestRelease() {
+        try {
+          const res = await fetch(
+            "https://api.github.com/repos/MyusiZ3/MyDuitGweh/releases/latest",
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          const tagName = data.tag_name;
+          if (!tagName) return;
+
+          const cleanVersion = tagName.startsWith("v")
+            ? tagName.substring(1)
+            : tagName;
+
+          // Find exact APK asset download URL if present, or fallback
+          let apkUrl = `https://github.com/MyusiZ3/MyDuitGweh/releases/download/${encodeURIComponent(tagName)}/app-release.apk`;
+          if (Array.isArray(data.assets)) {
+            const apkAsset = data.assets.find(
+              (a) => a.name === "app-release.apk",
+            );
+            if (apkAsset && apkAsset.browser_download_url) {
+              apkUrl = apkAsset.browser_download_url;
+            }
+          }
+
+          // 1. Update Version Badge
+          const badge = document.getElementById("app-version-badge");
+          if (badge) badge.textContent = `v${cleanVersion}`;
+
+          // 2. Update Download Button & Text
+          const downloadBtn = document.getElementById("download-btn");
+          const downloadBtnText = document.getElementById("download-btn-text");
+          if (downloadBtn) downloadBtn.href = apkUrl;
+          if (downloadBtnText)
+            downloadBtnText.textContent = `Download App v${cleanVersion}`;
+
+          // 3. Update QR Code Image & Label
+          const qrImg = document.getElementById("qr-code-img");
+          const qrVersionText = document.getElementById("qr-version-text");
+          if (qrImg) {
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(apkUrl)}`;
+          }
+          if (qrVersionText) {
+            qrVersionText.textContent = `Android APK v${cleanVersion}`;
+          }
+        } catch (e) {
+          console.warn("Auto-sync release info skipped/failed:", e);
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncLatestRelease);
+      } else {
+        syncLatestRelease();
+      }
     </script>
   </head>
   <body
@@ -167,27 +225,14 @@
       class="fixed top-5 w-[calc(100%-48px)] max-w-[1000px] h-14 bg-white/85 dark:bg-black/50 backdrop-blur-xl border border-border-subtle dark:border-white/10 rounded-full flex justify-between items-center px-4 z-[1000] shadow-sm"
     >
       <a href="#" class="flex items-center gap-2.5 no-underline px-3">
-        <div
-          class="w-8 h-8 bg-black dark:bg-white rounded-lg flex items-center justify-center transition-colors"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="white"
-            class="w-4 h-4 dark:stroke-black"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path
-              d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"
-            />
-            <path d="M21 10h-4a2 2 0 0 0 0 4h4" />
-          </svg>
-        </div>
+        <img
+          src="logo_app.png"
+          alt="MyDuitGweh Logo"
+          class="w-8 h-8 rounded-lg object-contain"
+        />
         <span
           class="font-extrabold text-sm tracking-tight text-black dark:text-white"
-          >My Duit Gweh</span
+          >MyDuitGweh</span
         >
       </a>
       <div class="flex items-center gap-3">
@@ -226,9 +271,10 @@
         </button>
 
         <div
-          class="bg-black dark:bg-white text-white dark:text-black px-3.5 py-1.5 rounded-full text-[10px] font-bold"
+          id="app-version-badge"
+          class="bg-black dark:bg-white text-white dark:text-black px-3.5 py-1.5 rounded-full text-[10px] font-bold tracking-wide"
         >
-          Build 1.0.17+1
+          v{{VERSION}}
         </div>
       </div>
     </nav>
@@ -240,36 +286,35 @@
       >
         <!-- Hero Card (Large) -->
         <div
-          class="lg:col-span-3 lg:row-span-2 bento-card bg-black dark:bg-zinc-950 text-white border-none flex flex-row items-center justify-between p-10"
+          class="lg:col-span-3 lg:row-span-2 bento-card bg-black dark:bg-zinc-950 text-white border-none flex flex-row items-center justify-between p-8 md:p-10 gap-6"
         >
-          <div class="max-w-[400px]">
+          <div class="max-w-[440px] z-10">
             <span
               class="text-[10px] font-extrabold uppercase tracking-widest text-white/40"
-              >Advanced Management</span
+              >Intelligent Wealth Platform</span
             >
             <h1
-              class="text-4xl md:text-5xl font-extrabold leading-[1.05] tracking-tighter mt-1 mb-3"
+              class="text-3xl md:text-4xl font-extrabold leading-tight tracking-tight mt-1 mb-3"
             >
-              Track Smarter.<br />Spend Better.
+              Master Your Cashflow.<br />Elevate Your Wealth.
             </h1>
-            <p class="text-base opacity-60 font-medium">
-              A smarter way to track your finances, giving you clear insights
-              and full control over your money—so you can make better decisions
-              every day.
+            <p class="text-xs md:text-sm opacity-70 font-medium leading-relaxed max-w-[380px]">
+              An intuitive, AI-powered financial tracker engineered to give you complete clarity over your income, expenses, and savings—effortlessly.
             </p>
             <a
-              href="https://github.com/MyusiZ3/MyDuitGweh/releases/download/v1.0.17+1/app-release.apk"
+              id="download-btn"
+              href="https://github.com/MyusiZ3/MyDuitGweh/releases/download/v{{VERSION}}/app-release.apk"
               target="_blank"
-              class="bg-white text-black px-7 py-3.5 rounded-xl no-underline font-bold inline-flex items-center gap-2.5 mt-6 transition-transform hover:scale-105 active:scale-95"
+              class="bg-white text-black px-6 py-3 rounded-xl no-underline font-bold inline-flex items-center gap-2.5 mt-5 transition-all hover:bg-zinc-100 hover:scale-105 active:scale-95 shadow-lg shadow-white/10 text-xs md:text-sm"
             >
-              <span>Get APP v1.0.17+1</span>
+              <span id="download-btn-text">Download App v{{VERSION}}</span>
               <svg
-                width="18"
-                height="18"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="3"
+                stroke-width="2.5"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               >
@@ -279,83 +324,89 @@
           </div>
 
           <div
-            class="hidden lg:flex flex-1 justify-center items-center relative h-full"
+            class="hidden lg:flex flex-1 justify-center items-center relative h-full min-w-[280px] py-4"
           >
-            <!-- Main Wallet Card -->
-            <div
-              class="bg-white/10 backdrop-blur-2xl border border-white/10 p-6 rounded-3xl w-60 shadow-2xl animate-float-main z-[5]"
-            >
-              <div class="text-[10px] opacity-50 font-bold">Active Balance</div>
-              <div class="text-2xl font-extrabold mt-2 mb-2 tracking-tight">
-                Rp xxx ... ... ...
+            <!-- Wrapper for Card & Micro Badges -->
+            <div class="relative flex items-center justify-center my-auto">
+              <!-- Main Wallet Card Mockup -->
+              <div
+                class="bg-white/10 backdrop-blur-2xl border border-white/15 p-6 rounded-3xl w-60 shadow-2xl animate-float-main z-[5]"
+              >
+                <div class="text-[10px] opacity-60 font-bold uppercase tracking-wider">Active Net Worth</div>
+                <div class="text-xl font-extrabold mt-2 mb-3 tracking-tight">
+                  Rp 24.850.000
+                </div>
+                <div class="h-1.5 w-2/3 bg-white/90 rounded-full my-2"></div>
+                <div class="h-1.5 w-full bg-white/20 rounded-full my-2"></div>
+                <div class="h-1.5 w-1/3 bg-white/20 rounded-full my-2"></div>
               </div>
-              <div class="h-1 w-2/3 bg-white rounded-full my-2"></div>
-              <div class="h-1 w-full bg-white/10 rounded-full my-2"></div>
-              <div class="h-1 w-1/3 bg-white/10 rounded-full my-2"></div>
-            </div>
 
-            <!-- Floating Components (Corrected Colors) -->
-            <div
-              class="floating-pill top-[15%] right-[10px] animate-float-top bg-blue-500/10 text-blue-400 border border-blue-500/20"
-            >
-              <svg
-                width="10"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
+              <!-- Floating Micro Cards (Positioned relative to card frame) -->
+              <div
+                class="floating-pill -top-4 right-0 animate-float-top bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs shadow-xl z-10"
               >
-                <path d="M22 6L11 17L2 8" />
-              </svg>
-              <span>Insight +15%</span>
-            </div>
-            <div
-              class="floating-pill bottom-[20%] -right-5 bg-black text-white border border-white/20 animate-float-bottom dark:bg-white dark:text-black dark:border-black/10"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
+                <svg
+                  width="10"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                >
+                  <path d="M22 6L11 17L2 8" />
+                </svg>
+                <span>Cashflow +18%</span>
+              </div>
+
+              <div
+                class="floating-pill -bottom-4 -right-3 bg-black text-white border border-white/20 animate-float-bottom dark:bg-white dark:text-black dark:border-black/10 text-xs shadow-xl z-10"
               >
-                <path d="M20 6L9 17L4 12" />
-              </svg>
-              <span>Secured</span>
-            </div>
-            <div
-              class="floating-pill top-[65%] -left-5 bg-zinc-400/10 text-zinc-400 backdrop-blur-md animate-float-side border border-zinc-400/20"
-            >
-              <span class="text-lg">✨</span>
-              <span>AI Engine</span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                >
+                  <path d="M20 6L9 17L4 12" />
+                </svg>
+                <span>AES-256 Encrypted</span>
+              </div>
+
+              <div
+                class="floating-pill -top-3 -left-6 bg-indigo-500/10 text-indigo-300 backdrop-blur-md animate-float-side border border-indigo-500/20 text-xs shadow-xl z-10"
+              >
+                <span class="text-xs">✨</span>
+                <span>Archen AI Active</span>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- Install QR Card (Tall) -->
         <div
-          class="lg:col-span-1 lg:row-span-2 bento-card bg-black dark:bg-zinc-950 text-white border-none text-center flex flex-col items-center"
+          class="lg:col-span-1 lg:row-span-2 bento-card bg-black dark:bg-zinc-950 text-white border-none text-center flex flex-col items-center justify-between p-8"
         >
           <div class="w-full text-center">
             <span
               class="text-[10px] font-extrabold uppercase tracking-widest text-white/40"
-              >Quick Install</span
+              >Direct Mobile Install</span
             >
-            <h3 class="text-xl font-extrabold mt-1">Connect Now</h3>
+            <h3 class="text-xl font-extrabold mt-1">Scan & Download</h3>
           </div>
           <div
-            class="bg-white p-2.5 rounded-2xl inline-block my-5 shadow-inner"
+            class="bg-white p-3 rounded-2xl inline-block my-4 shadow-xl"
           >
             <img
-              src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://github.com/MyusiZ3/MyDuitGweh/releases/download/v1.0.17+1/app-release.apk"
-              alt="QR"
+              id="qr-code-img"
+              src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://github.com/MyusiZ3/MyDuitGweh/releases/download/v{{VERSION}}/app-release.apk"
+              alt="Scan QR Code to Download APK"
               class="w-[120px] h-[120px]"
             />
           </div>
-          <p class="text-[10px] opacity-40 font-bold uppercase tracking-wider">
-            v1.0.17+1 Beta Test
+          <p id="qr-version-text" class="text-[10px] opacity-50 font-bold uppercase tracking-wider">
+            Android APK v{{VERSION}}
           </p>
         </div>
 
@@ -378,19 +429,17 @@
               </svg>
             </div>
             <h3 class="text-xl font-extrabold text-black dark:text-white">
-              Archen AI
+              Archen AI Assistant
             </h3>
             <p
-              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1"
+              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1.5"
             >
-              Archen AI uses hyper-focused analytical intelligence to optimize
-              your spending patterns with instant categorization and predictive
-              budget recommendations.
+              Personalized financial intelligence that analyzes your spending habits, forecasts monthly cashflow, and delivers actionable budgeting insights with custom AI personas.
             </p>
           </div>
         </div>
 
-        <!-- Health (Square) -->
+        <!-- Health Diagnose (Square) -->
         <div class="bento-card">
           <div>
             <div class="icon-circle">
@@ -407,13 +456,12 @@
               </svg>
             </div>
             <h3 class="text-xl font-extrabold text-black dark:text-white">
-              Health
+              Health Score
             </h3>
             <p
-              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1"
+              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1.5"
             >
-              AI-driven diagnostics monitor account health and identify leaks in
-              your balance.
+              Real-time diagnostic algorithms that measure your financial stability, savings ratio, and debt balance instantly.
             </p>
           </div>
         </div>
@@ -436,18 +484,17 @@
               </svg>
             </div>
             <h3 class="text-xl font-extrabold text-black dark:text-white">
-              Protection
+              Privacy & Security
             </h3>
             <p
-              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1"
+              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1.5"
             >
-              Premium biometric shield and real-time audit logs for encrypted
-              financial data.
+              Local-first data encryption with optional Firebase cloud synchronization—keeping your private financial records strictly protected.
             </p>
           </div>
         </div>
 
-        <!-- OCR Scan (Wide) -->
+        <!-- Smart OCR Scan (Wide) -->
         <div class="lg:col-span-2 bento-card">
           <div>
             <div class="icon-circle">
@@ -467,13 +514,12 @@
               </svg>
             </div>
             <h3 class="text-xl font-extrabold text-black dark:text-white">
-              Smart OCR Scan
+              Smart Receipt Scanner
             </h3>
             <p
-              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1"
+              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1.5"
             >
-              Extract receipt data instantly using hybrid local ML and AI models
-              with absolute accuracy and speed.
+              Snap any shopping receipt or invoice to instantly extract merchant names, dates, and amounts with high-precision OCR technology.
             </p>
           </div>
         </div>
@@ -495,13 +541,12 @@
               </svg>
             </div>
             <h3 class="text-xl font-extrabold text-black dark:text-white">
-              Wealth Trajectory
+              Multi-Wallet & Debt Hub
             </h3>
             <p
-              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1"
+              class="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium mt-1.5"
             >
-              Visualize your assets and project your financial independence with
-              Pro-grade metrics.
+              Seamlessly track bank accounts, e-wallets, shared savings, and active debt obligations in one unified dashboard.
             </p>
           </div>
         </div>
@@ -515,31 +560,19 @@
           <!-- Column 1: Brand -->
           <div class="flex flex-col gap-4">
             <div class="flex items-center gap-2">
-              <div
-                class="w-6 h-6 bg-black dark:bg-white rounded flex items-center justify-center transition-colors"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  stroke-width="2.5"
-                  class="w-3 h-3 dark:stroke-black"
-                >
-                  <path
-                    d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"
-                  />
-                  <path d="M21 10h-4a2 2 0 0 0 0 4h4" />
-                </svg>
-              </div>
+              <img
+                src="logo_app.png"
+                alt="MyDuitGweh Logo"
+                class="w-7 h-7 rounded-lg object-contain"
+              />
               <span class="font-bold text-sm text-black dark:text-white"
                 >MyDuitGweh</span
               >
             </div>
             <p
-              class="text-xs text-zinc-500 dark:text-zinc-400 font-medium leading-relaxed max-w-[200px]"
+              class="text-xs text-zinc-500 dark:text-zinc-400 font-medium leading-relaxed max-w-[240px]"
             >
-              Designed to bring clarity to your finances, helping you track,
-              understand, and grow your money with confidence.
+              Designed to bring effortless clarity to personal finances, empowering you to track, understand, and grow your wealth with total confidence.
             </p>
           </div>
 
@@ -555,6 +588,7 @@
                 href="https://github.com/MyusiZ3"
                 target="_blank"
                 class="text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
+                title="GitHub"
               >
                 <svg
                   width="20"
@@ -575,6 +609,7 @@
                 href="https://www.instagram.com/imyusi_/"
                 target="_blank"
                 class="text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
+                title="Instagram"
               >
                 <svg
                   width="20"
@@ -597,6 +632,7 @@
                 href="https://www.linkedin.com/in/muhamad-sidik-a6757b25b/"
                 target="_blank"
                 class="text-zinc-400 hover:text-black dark:hover:text-white transition-colors"
+                title="LinkedIn"
               >
                 <svg
                   width="20"
@@ -623,7 +659,7 @@
             <h4
               class="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500"
             >
-              Connect & Support
+              Support & Inquiries
             </h4>
             <a
               href="mailto:support.myduitgweh@gmail.com"
@@ -641,15 +677,16 @@
           <p
             class="text-[10px] font-bold text-zinc-400 dark:text-zinc-600 uppercase tracking-widest"
           >
-            &copy; 2026 MyDuitGweh | Arch.
+            &copy; 2026 MyDuitGweh. All rights reserved.
           </p>
           <p
-            class="text-[10px] font-bold text-zinc-300 dark:text-zinc-800 uppercase tracking-widest"
+            class="text-[10px] font-bold text-zinc-400 dark:text-zinc-600 uppercase tracking-widest"
           >
-            Proudly Crafted in Indonesia
+            Crafted with Excellence in Indonesia
           </p>
         </div>
       </footer>
     </div>
   </body>
 </html>
+
