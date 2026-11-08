@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:camera/camera.dart';
@@ -43,11 +42,12 @@ class _MainNavState extends State<MainNav> {
       return;
     }
     setState(() {
+      _activatedIndices.add(index);
       _currentIndex = index;
     });
   }
 
-  final Set<int> _activatedIndices = {0, 1, 2, 3};
+  final Set<int> _activatedIndices = {0};
 
   late final List<WidgetBuilder> _screenBuilders = [
     (ctx) => const HomeScreen(),
@@ -261,33 +261,6 @@ class _MainNavState extends State<MainNav> {
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAddButton() {
-    return GestureDetector(
-      onTap: _showAddTransaction,
-      child: Container(
-        width: 50,
-        height: 50,
-        decoration: BoxDecoration(
-          color: const Color(0xFF7C75D9), // Soft desaturated periwinkle pastel
-          shape: BoxShape.circle,
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x597C75D9), // 0.35 opacity
-              blurRadius: 10,
-              spreadRadius: 0,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: const Icon(
-          CupertinoIcons.add,
-          color: Colors.white,
-          size: 26,
         ),
       ),
     );

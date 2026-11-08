@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
 import '../widgets/loading_widget.dart';
+import '../services/performance_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -201,18 +202,25 @@ class _LoginScreenState extends State<LoginScreen>
               );
             }),
           ),
-          // Clean Blur Loading Overlay
+          // Clean Blur / Performance Loading Overlay
           if (_isLoading)
             Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  color: isDark
-                      ? Colors.black.withOpacity(0.65)
-                      : Colors.white.withOpacity(0.65),
-                  child: const Center(child: LoadingWidget()),
-                ),
-              ),
+              child: PerformanceService.isBlurEnabled
+                  ? BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        color: isDark
+                            ? Colors.black.withOpacity(0.65)
+                            : Colors.white.withOpacity(0.65),
+                        child: const Center(child: LoadingWidget()),
+                      ),
+                    )
+                  : Container(
+                      color: isDark
+                          ? Colors.black.withOpacity(0.75)
+                          : Colors.white.withOpacity(0.75),
+                      child: const Center(child: LoadingWidget()),
+                    ),
             ),
         ],
       ),
@@ -237,6 +245,8 @@ class _LoginScreenState extends State<LoginScreen>
                 'assets/images/logo_app.png',
                 width: 96,
                 height: 96,
+                cacheWidth: 192,
+                cacheHeight: 192,
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) => Icon(
                   CupertinoIcons.sparkles,
@@ -244,29 +254,27 @@ class _LoginScreenState extends State<LoginScreen>
                   color: isDark ? Colors.white : Colors.black,
                 ),
               ),
-              // Relaxed Pulsing / Blinking Element Accent
-              AnimatedBuilder(
-                animation: _pulseController,
-                builder: (context, child) {
-                  return Opacity(
-                    opacity: _pulseOpacity.value,
-                    child: Transform.scale(
-                      scale: _pulseScale.value,
-                      child: child,
-                    ),
-                  );
-                },
-                child: Image.asset(
-                  'assets/images/element_logo_aligned.png',
-                  width: 96,
-                  height: 96,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => Image.asset(
-                    'assets/images/element_logo.png',
+              // Relaxed Pulsing / Blinking Element Accent (Optimized with ScaleTransition & FadeTransition)
+              ScaleTransition(
+                scale: _pulseScale,
+                child: FadeTransition(
+                  opacity: _pulseOpacity,
+                  child: Image.asset(
+                    'assets/images/element_logo_aligned.png',
                     width: 96,
                     height: 96,
+                    cacheWidth: 192,
+                    cacheHeight: 192,
                     fit: BoxFit.contain,
-                    errorBuilder: (c, e, s) => const SizedBox.shrink(),
+                    errorBuilder: (context, error, stackTrace) => Image.asset(
+                      'assets/images/element_logo.png',
+                      width: 96,
+                      height: 96,
+                      cacheWidth: 192,
+                      cacheHeight: 192,
+                      fit: BoxFit.contain,
+                      errorBuilder: (c, e, s) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),

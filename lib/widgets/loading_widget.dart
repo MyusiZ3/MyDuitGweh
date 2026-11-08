@@ -67,30 +67,30 @@ class _LoadingWidgetState extends State<LoadingWidget>
                   'assets/images/logo_loading.png',
                   width: 84,
                   height: 84,
+                  cacheWidth: 168,
+                  cacheHeight: 168,
                   fit: BoxFit.contain,
                 ),
-                AnimatedBuilder(
-                  animation: _pulseController,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: _pulseOpacity.value,
-                      child: Transform.scale(
-                        scale: _pulseScale.value,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Image.asset(
-                    'assets/images/element_logo_aligned.png',
-                    width: 84,
-                    height: 84,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => Image.asset(
-                      'assets/images/element_logo.png',
+                ScaleTransition(
+                  scale: _pulseScale,
+                  child: FadeTransition(
+                    opacity: _pulseOpacity,
+                    child: Image.asset(
+                      'assets/images/element_logo_aligned.png',
                       width: 84,
                       height: 84,
+                      cacheWidth: 168,
+                      cacheHeight: 168,
                       fit: BoxFit.contain,
-                      errorBuilder: (c, e, s) => const SizedBox.shrink(),
+                      errorBuilder: (context, error, stackTrace) => Image.asset(
+                        'assets/images/element_logo.png',
+                        width: 84,
+                        height: 84,
+                        cacheWidth: 168,
+                        cacheHeight: 168,
+                        fit: BoxFit.contain,
+                        errorBuilder: (c, e, s) => const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),
