@@ -138,6 +138,15 @@ class UpdateService {
     if (isDownloading.value) return;
 
     try {
+      final parsedUri = Uri.tryParse(url.trim());
+      if (parsedUri == null || parsedUri.scheme.toLowerCase() != 'https' || parsedUri.host.isEmpty) {
+        if (context.mounted) {
+          UIHelper.showErrorSnackBar(
+              context, 'URL pembaruan tidak valid atau tidak menggunakan HTTPS yang aman.');
+        }
+        return;
+      }
+
       if (!Platform.isAndroid) {
         UIHelper.showInfoSnackBar(context, 'Fitur install otomatis hanya tersedia di Android. Silakan unduh manual.');
         return;

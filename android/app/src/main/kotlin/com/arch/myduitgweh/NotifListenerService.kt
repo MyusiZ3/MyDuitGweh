@@ -22,8 +22,19 @@ class NotifListenerService : NotificationListenerService() {
         const val EVENT_CHANNEL = "com.myduitgweh/notif_stream"
         const val METHOD_CHANNEL = "com.myduitgweh/notif_control"
 
-        // Daftar package yang diizinkan untuk dicapture
+        // Daftar package yang diizinkan untuk dicapture (Financial + Messaging)
         private val TARGET_PACKAGES = setOf(
+            // Financial & E-Wallet Apps (selaras dengan NotifRecognitionService)
+            "com.bca",
+            "id.co.bri.brimo",
+            "com.bankmandiri.livin",
+            "src.com.bni",
+            "com.gojek.app",
+            "com.shopee.id",
+            "com.ovo.id",
+            "id.dana",
+            "com.telkom.mwallet",
+            // Messaging Apps
             "com.whatsapp",
             "com.whatsapp.w4b",
             "com.instagram.android",
@@ -33,6 +44,16 @@ class NotifListenerService : NotificationListenerService() {
             "com.facebook.orca",              // Messenger
             "com.google.android.apps.messaging", // SMS Google
             "com.android.mms",               // SMS default
+        )
+
+        private val OTP_KEYWORDS = listOf(
+            "otp",
+            "kode verifikasi",
+            "verification code",
+            "jangan berikan kode",
+            "jangan bagikan kode",
+            "kode rahasia",
+            "one-time password"
         )
 
         // Singleton EventSink untuk kirim data real-time ke Flutter
@@ -101,6 +122,13 @@ class NotifListenerService : NotificationListenerService() {
 
             // Skip jika title dan text kosong atau hanya notif kosong
             if (title.isBlank() && text.isBlank()) return
+
+            // Skip notifikasi yang mengandung OTP / kode verifikasi rahasia demi privasi & keamanan akun pengguna
+            val combinedLower = "$title $text".lowercase()
+            if (OTP_KEYWORDS.any { combinedLower.contains(it) }) {
+                Log.d(TAG, "Skipping sensitive OTP/verification notification from $packageName")
+                return
+            }
 
             // Gunakan postTime asli dari notifikasi agar jamnya akurat (bukan jam saat ini)
             val postTime = sbn.postTime
