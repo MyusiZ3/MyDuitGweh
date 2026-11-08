@@ -29,6 +29,8 @@ import 'screens/suspension_gate_screen.dart';
 import 'widgets/loading_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'services/performance_service.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
@@ -67,6 +69,9 @@ void main() async {
 
   // Initialize Theme Manager
   await ThemeManager.init();
+
+  // Initialize Performance Profiler (Auto-detect low-mid devices like Helio G90T)
+  await PerformanceService.init();
 
   runApp(const MyDuitGwehApp());
 }
