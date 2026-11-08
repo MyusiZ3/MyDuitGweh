@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/ui_helper.dart';
+import '../services/performance_service.dart';
 
 class ReceiptScannerScreen extends StatefulWidget {
   const ReceiptScannerScreen({super.key});
@@ -31,6 +32,21 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   late Animation<double> _pulseAnimation;
 
   static const Color _pastelPrimary = Color(0xFF60A5FA);
+
+  Widget _maybeBlur({
+    required Widget child,
+    double sigma = 12,
+    BorderRadius? borderRadius,
+  }) {
+    if (!PerformanceService.isBlurEnabled) return child;
+    return ClipRRect(
+      borderRadius: borderRadius ?? BorderRadius.zero,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: child,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -205,8 +221,9 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
           // 1. Camera Preview with Tap-to-Focus
           GestureDetector(
             onTapDown: (TapDownDetails details) async {
-              if (_controller == null || !_controller!.value.isInitialized)
+              if (_controller == null || !_controller!.value.isInitialized) {
                 return;
+              }
               final screenSize = MediaQuery.of(context).size;
               final x = details.localPosition.dx / screenSize.width;
               final y = details.localPosition.dy / screenSize.height;
@@ -234,37 +251,36 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
             Container(
               color: Colors.black.withOpacity(0.6),
               child: Center(
-                child: ClipRRect(
+                child: _maybeBlur(
                   borderRadius: BorderRadius.circular(20),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 28, vertical: 24),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border:
-                            Border.all(color: Colors.white.withOpacity(0.2)),
-                      ),
-                      child: const Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(
-                            color: _pastelPrimary,
-                            strokeWidth: 3,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 28, vertical: 24),
+                    decoration: BoxDecoration(
+                      color: PerformanceService.isBlurEnabled
+                          ? Colors.white.withOpacity(0.12)
+                          : const Color(0xFF1C1C22),
+                      borderRadius: BorderRadius.circular(20),
+                      border:
+                          Border.all(color: Colors.white.withOpacity(0.2)),
+                    ),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(
+                          color: _pastelPrimary,
+                          strokeWidth: 3,
+                        ),
+                        SizedBox(height: 16),
+                        Text(
+                          "Memproses Struk...",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
                           ),
-                          SizedBox(height: 16),
-                          Text(
-                            "Memproses Struk...",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -320,35 +336,34 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
           ),
 
           // Title Badge
-          ClipRRect(
+          _maybeBlur(
             borderRadius: BorderRadius.circular(20),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.35),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withOpacity(0.12)),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(CupertinoIcons.doc_text_viewfinder,
-                        color: _pastelPrimary, size: 16),
-                    SizedBox(width: 8),
-                    Text(
-                      'Scan Struk',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: PerformanceService.isBlurEnabled
+                    ? Colors.black.withOpacity(0.35)
+                    : Colors.black.withOpacity(0.7),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withOpacity(0.12)),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.doc_text_viewfinder,
+                      color: _pastelPrimary, size: 16),
+                  SizedBox(width: 8),
+                  Text(
+                    'Scan Struk',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -461,34 +476,33 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
           left: 0,
           right: 0,
           child: Center(
-            child: ClipRRect(
+            child: _maybeBlur(
               borderRadius: BorderRadius.circular(20),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withOpacity(0.12)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(CupertinoIcons.viewfinder,
-                          color: _pastelPrimary, size: 16),
-                      SizedBox(width: 8),
-                      Text(
-                        "Posisikan struk di dalam kotak",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                decoration: BoxDecoration(
+                  color: PerformanceService.isBlurEnabled
+                      ? Colors.black.withOpacity(0.4)
+                      : Colors.black.withOpacity(0.75),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withOpacity(0.12)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(CupertinoIcons.viewfinder,
+                        color: _pastelPrimary, size: 16),
+                    SizedBox(width: 8),
+                    Text(
+                      "Posisikan struk di dalam kotak",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -571,23 +585,23 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                     _toggleAiMode(!_useAiAnalysis);
                   }
                 },
-                child: ClipRRect(
+                child: _maybeBlur(
                   borderRadius: BorderRadius.circular(24),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.35),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: _useAiAnalysis
-                              ? _pastelPrimary.withOpacity(0.4)
-                              : Colors.white.withOpacity(0.12),
-                        ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: PerformanceService.isBlurEnabled
+                          ? Colors.black.withOpacity(0.35)
+                          : Colors.black.withOpacity(0.7),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: _useAiAnalysis
+                            ? _pastelPrimary.withOpacity(0.4)
+                            : Colors.white.withOpacity(0.12),
                       ),
-                      child: Row(
+                    ),
+                    child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Column(
@@ -632,7 +646,6 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -850,20 +863,17 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
       onTap: onTap,
       child: Tooltip(
         message: tooltip ?? "",
-        child: ClipRRect(
+        child: _maybeBlur(
           borderRadius: BorderRadius.circular(30),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.12)),
-              ),
-              child: Icon(icon, color: iconColor, size: 24),
+          child: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withOpacity(0.12)),
             ),
+            child: Icon(icon, color: iconColor, size: 24),
           ),
         ),
       ),
