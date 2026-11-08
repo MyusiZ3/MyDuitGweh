@@ -15,6 +15,7 @@ class DebtCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onIncrease;
+  final VoidCallback? onPay;
 
   const DebtCard({
     super.key,
@@ -23,16 +24,24 @@ class DebtCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onIncrease,
+    this.onPay,
   });
 
   void _showDebtOptions(BuildContext context) {
     showCupertinoModalPopup(
       context: context,
-      builder: (context) => CupertinoActionSheet(
+      builder: (sheetCtx) => CupertinoActionSheet(
         actions: [
           CupertinoActionSheetAction(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(sheetCtx);
+              onIncrease();
+            },
+            child: Text('Tambah Nominal ${debt.isUtang ? 'Hutang' : 'Piutang'}'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(sheetCtx);
               onEdit();
             },
             child: Text('Edit ${debt.isUtang ? 'Hutang' : 'Piutang'}'),
@@ -40,14 +49,14 @@ class DebtCard extends StatelessWidget {
           CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(sheetCtx);
               onDelete();
             },
             child: const Text('Hapus Catatan'),
           ),
         ],
         cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(sheetCtx),
           child: const Text('Batal'),
         ),
       ),
@@ -186,7 +195,7 @@ class DebtCard extends StatelessWidget {
                       child: DebtActionButton(
                         icon: CupertinoIcons.add,
                         label: 'Bayar',
-                        onTap: onIncrease,
+                        onTap: onPay ?? onIncrease,
                         color: accentColor,
                       ),
                     ),

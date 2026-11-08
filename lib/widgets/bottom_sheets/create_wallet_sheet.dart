@@ -21,6 +21,7 @@ void showCreateWalletSheet(BuildContext context) {
 
   final firestoreService = FirestoreService();
   final debtService = DebtService();
+  final walletsStream = firestoreService.getWalletsStream(uid);
 
   String selectedType = 'personal';
   String debtType = 'payable'; // 'payable' or 'receivable'
@@ -618,25 +619,27 @@ void showCreateWalletSheet(BuildContext context) {
                                   indent: 16,
                                   color: borderColor),
                               StreamBuilder<List<WalletModel>>(
-                                stream: firestoreService.getWalletsStream(uid),
+                                stream: walletsStream,
                                 builder: (ctx, snapshot) {
                                   if (!snapshot.hasData) return const SizedBox.shrink();
                                   final wallets = snapshot.data!
                                       .where((w) => !w.isDebt)
                                       .toList();
-                                  final selectedWallet =
-                                      selectedWalletId != null
+                                  final WalletModel? selectedWallet =
+                                      (selectedWalletId != null && wallets.isNotEmpty)
                                           ? wallets.firstWhere(
                                               (w) => w.id == selectedWalletId,
                                               orElse: () => wallets.first)
                                           : null;
 
                                   return ListTile(
-                                    onTap: () => _showWalletPicker(
-                                        sbCtx, wallets, (wallet) {
-                                      setModalState(
-                                          () => selectedWalletId = wallet.id);
-                                    }),
+                                    onTap: wallets.isEmpty
+                                        ? null
+                                        : () => _showWalletPicker(
+                                              sbCtx, wallets, (wallet) {
+                                            setModalState(
+                                                () => selectedWalletId = wallet.id);
+                                          }),
                                     leading: Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
@@ -648,9 +651,13 @@ void showCreateWalletSheet(BuildContext context) {
                                           color: iconColor),
                                     ),
                                     title: Text(
-                                      selectedWallet != null
-                                          ? selectedWallet.walletName
-                                          : 'Pilih Dompet Sumber/Tujuan',
+                                      wallets.isEmpty
+                                          ? 'Belum ada dompet tersedia'
+                                          : (selectedWallet != null
+                                              ? selectedWallet.walletName
+                                              : 'Pilih Dompet Sumber/Tujuan'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: selectedWallet != null
@@ -683,7 +690,9 @@ void showCreateWalletSheet(BuildContext context) {
                         child: GestureDetector(
                           onTap: () {
                             Navigator.pop(sbCtx);
-                            showJoinWalletSheet(modalCtx);
+                            if (context.mounted) {
+                              showJoinWalletSheet(context);
+                            }
                           },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
@@ -853,74 +862,76 @@ void showJoinWalletSheet(BuildContext context) {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: primaryBlue.withOpacity(0.1),
-                        shape: BoxShape.circle,
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: primaryBlue.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          CupertinoIcons.person_badge_plus,
+                          color: primaryBlue,
+                          size: 40,
+                        ),
                       ),
-                      child: Icon(
-                        CupertinoIcons.person_badge_plus,
-                        color: primaryBlue,
-                        size: 40,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Masukkan Kode Undangan',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : Colors.black,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Minta temanmu untuk membagikan kode undangan dari pengaturan dompet mereka.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: sectionColor,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: TextField(
-                        controller: codeController,
-                        maxLength: 6,
-                        textCapitalization: TextCapitalization.characters,
-                        textAlign: TextAlign.center,
+                      const SizedBox(height: 16),
+                      Text(
+                        'Masukkan Kode Undangan',
                         style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 8,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
                           color: isDark ? Colors.white : Colors.black,
                         ),
-                        cursorColor: primaryBlue,
-                        decoration: InputDecoration(
-                          hintText: '• • • • • •',
-                          counterText: '',
-                          hintStyle: TextStyle(
-                            color: isDark ? Colors.white24 : Colors.black26,
-                            fontSize: 28,
-                            letterSpacing: 8,
-                          ),
-                          border: InputBorder.none,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Minta temanmu untuk membagikan kode undangan dari pengaturan dompet mereka.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isDark ? Colors.white54 : Colors.black54,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 48),
-                  ],
+                      const SizedBox(height: 24),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: sectionColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: TextField(
+                          controller: codeController,
+                          maxLength: 6,
+                          textCapitalization: TextCapitalization.characters,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 8,
+                            color: isDark ? Colors.white : Colors.black,
+                          ),
+                          cursorColor: primaryBlue,
+                          decoration: InputDecoration(
+                            hintText: '• • • • • •',
+                            counterText: '',
+                            hintStyle: TextStyle(
+                              color: isDark ? Colors.white24 : Colors.black26,
+                              fontSize: 28,
+                              letterSpacing: 8,
+                            ),
+                            border: InputBorder.none,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 16),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
             ],
