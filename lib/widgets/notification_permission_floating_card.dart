@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/notif_listener_bridge.dart';
+import '../services/performance_service.dart';
 import '../utils/app_theme.dart';
 
 class NotificationPermissionFloatingCard extends StatefulWidget {
@@ -93,12 +94,14 @@ class _NotificationPermissionFloatingCardState
             opacity: _fadeAnimation,
             child: Stack(
               children: [
-                // 1. Heavy Backdrop Blur
+                // 1. Backdrop Tint / Blur
                 Positioned.fill(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(color: AppColors.primary.withOpacity(0.12)),
-                  ),
+                  child: PerformanceService.isBlurEnabled
+                      ? BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                          child: Container(color: AppColors.primary.withOpacity(0.12)),
+                        )
+                      : Container(color: Colors.black.withOpacity(0.55)),
                 ),
 
                 // 2. Compact Centered Vibrant Blue Card

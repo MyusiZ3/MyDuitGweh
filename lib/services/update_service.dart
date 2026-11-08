@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:open_file_plus/open_file_plus.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'performance_service.dart';
 import '../utils/ui_helper.dart';
 import '../utils/app_theme.dart';
 
@@ -248,157 +249,204 @@ class UpdateService {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(32),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-              child: Container(
-                padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.95),
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.5),
-                    width: 1,
+            child: Builder(
+              builder: (context) {
+                final content = Container(
+                  padding: const EdgeInsets.all(32),
+                  decoration: BoxDecoration(
+                    color: PerformanceService.isBlurEnabled
+                        ? Colors.white.withOpacity(0.95)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(
+                      color: PerformanceService.isBlurEnabled
+                          ? Colors.white.withOpacity(0.5)
+                          : Colors.grey.withOpacity(0.2),
+                      width: 1,
+                    ),
                   ),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: isDownloading,
-                    builder: (context, downloading, child) {
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: (isForce ? Colors.red : Colors.blue)
-                                  .withOpacity(0.1),
-                              shape: BoxShape.circle,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: isDownloading,
+                      builder: (context, downloading, child) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: (isForce ? Colors.red : Colors.blue)
+                                    .withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isForce
+                                    ? CupertinoIcons.exclamationmark_triangle_fill
+                                    : CupertinoIcons.arrow_2_circlepath_circle_fill,
+                                color: isForce ? Colors.red : Colors.blue,
+                                size: 40,
+                              ),
                             ),
-                            child: Icon(
+                            const SizedBox(height: 24),
+                            Text(
                               isForce
-                                  ? CupertinoIcons.exclamationmark_triangle_fill
-                                  : CupertinoIcons.arrow_2_circlepath_circle_fill,
-                              color: isForce ? Colors.red : Colors.blue,
-                              size: 40,
+                                  ? 'Pembaruan Wajib!'
+                                  : 'Versi $version Tersedia!',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -1,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            isForce
-                                ? 'Pembaruan Wajib!'
-                                : 'Versi $version Tersedia!',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
+                            const SizedBox(height: 12),
+                            Text(
+                              downloading
+                                  ? 'Sedang mengunduh pembaruan. Silakan tunggu sebentar...'
+                                  : isForce
+                                      ? 'Versi saat ini sudah tidak didukung. Silakan perbarui aplikasi ke versi $version untuk tetap bisa menggunakan My Duit Gweh.'
+                                      : 'Ada fitur baru nih! Yuk update aplikasi kamu ke versi terbaru untuk pengalaman yang lebih lancar.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.grey[700],
+                                fontSize: 14,
+                                height: 1.5,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            downloading
-                                ? 'Sedang mengunduh pembaruan. Silakan tunggu sebentar...'
-                                : isForce
-                                    ? 'Versi saat ini sudah tidak didukung. Silakan perbarui aplikasi ke versi $version untuk tetap bisa menggunakan My Duit Gweh.'
-                                    : 'Ada fitur baru nih! Yuk update aplikasi kamu ke versi terbaru untuk pengalaman yang lebih lancar.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.grey[700],
-                              fontSize: 14,
-                              height: 1.5,
-                            ),
-                          ),
-                          const SizedBox(height: 32),
-                          if (downloading)
-                            ValueListenableBuilder<double>(
-                                valueListenable: downloadProgress,
-                                builder: (context, progress, child) {
-                                  return Column(
-                                    children: [
-                                      Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          SizedBox(
-                                            height: 12,
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              child: LinearProgressIndicator(
-                                                value: progress < 0 ? null : progress, // null membuat loading jalan terus (indeterminate)
-                                                backgroundColor: AppColors
-                                                    .primary
-                                                    .withOpacity(0.1),
-                                                valueColor:
-                                                    const AlwaysStoppedAnimation<
-                                                            Color>(
-                                                        AppColors.primary),
-                                                minHeight: 12,
+                            const SizedBox(height: 32),
+                            if (downloading)
+                              ValueListenableBuilder<double>(
+                                  valueListenable: downloadProgress,
+                                  builder: (context, progress, child) {
+                                    return Column(
+                                      children: [
+                                        Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            SizedBox(
+                                              height: 12,
+                                              child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                child: LinearProgressIndicator(
+                                                  value: progress < 0 ? null : progress, // null membuat loading jalan terus (indeterminate)
+                                                  backgroundColor: AppColors
+                                                      .primary
+                                                      .withOpacity(0.1),
+                                                  valueColor:
+                                                      const AlwaysStoppedAnimation<
+                                                              Color>(
+                                                          AppColors.primary),
+                                                  minHeight: 12,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          // Shimmer reflection effect on the progress bar could be here
-                                        ],
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            progress < 0 ? 'MENGUNDUH...' : 'PERSENTASE',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 1.5,
-                                              color: Colors.grey[500],
-                                            ),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.primary,
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                            child: Text(
-                                              progress < 0 ? '...' : '${(progress * 100).toStringAsFixed(0)}%',
-                                              style: const TextStyle(
-                                                fontSize: 11,
+                                            // Shimmer reflection effect on the progress bar could be here
+                                          ],
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              progress < 0 ? 'MENGUNDUH...' : 'PERSENTASE',
+                                              style: TextStyle(
+                                                fontSize: 10,
                                                 fontWeight: FontWeight.w900,
-                                                color: Colors.white,
+                                                letterSpacing: 1.5,
+                                                color: Colors.grey[500],
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: Text(
+                                                progress < 0 ? '...' : '${(progress * 100).toStringAsFixed(0)}%',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    );
+                                  })
+                            else
+                              Row(
+                                children: [
+                                  if (!isForce) ...[
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () {
+                                          _sessionUpdateSkipped = true;
+                                          _skippedVersion = version;
+                                          Navigator.pop(context);
+                                        },
+                                        borderRadius: BorderRadius.circular(16),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 16),
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            border: Border.all(
+                                                color:
+                                                    Colors.grey.withOpacity(0.2)),
+                                          ),
+                                          child: Center(
+                                            child: Text(
+                                              'NANTI SAJA',
+                                              style: TextStyle(
+                                                color: Colors.grey[600],
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 12,
+                                                letterSpacing: 0.5,
                                               ),
                                             ),
                                           ),
-                                        ],
+                                        ),
                                       ),
-                                    ],
-                                  );
-                                })
-                          else
-                            Row(
-                              children: [
-                                if (!isForce) ...[
+                                    ),
+                                    const SizedBox(width: 12),
+                                  ],
                                   Expanded(
                                     child: InkWell(
-                                      onTap: () => Navigator.pop(context),
+                                      onTap: () => startUpdate(context, url),
                                       borderRadius: BorderRadius.circular(16),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                             vertical: 16),
                                         decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                          border: Border.all(
-                                              color:
-                                                  Colors.grey.withOpacity(0.2)),
+                                          color: isForce
+                                              ? AppColors.expense
+                                              : AppColors.primary,
+                                          borderRadius: BorderRadius.circular(16),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: (isForce
+                                                      ? AppColors.expense
+                                                      : AppColors.primary)
+                                                  .withOpacity(0.3),
+                                              blurRadius: 15,
+                                              offset: const Offset(0, 8),
+                                            ),
+                                          ],
                                         ),
                                         child: Center(
                                           child: Text(
-                                            'NANTI SAJA',
-                                            style: TextStyle(
-                                              color: Colors.grey[600],
+                                            isForce ? 'PERBARUI' : 'UPDATE',
+                                            style: const TextStyle(
+                                              color: Colors.white,
                                               fontWeight: FontWeight.w900,
                                               fontSize: 12,
                                               letterSpacing: 0.5,
@@ -408,53 +456,21 @@ class UpdateService {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
                                 ],
-                                Expanded(
-                                  child: InkWell(
-                                    onTap: () => startUpdate(context, url),
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 16),
-                                      decoration: BoxDecoration(
-                                        color: isForce
-                                            ? AppColors.expense
-                                            : AppColors.primary,
-                                        borderRadius: BorderRadius.circular(16),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: (isForce
-                                                    ? AppColors.expense
-                                                    : AppColors.primary)
-                                                .withOpacity(0.3),
-                                            blurRadius: 15,
-                                            offset: const Offset(0, 8),
-                                          ),
-                                        ],
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          isForce ? 'PERBARUI' : 'UPDATE',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 12,
-                                            letterSpacing: 0.5,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      );
-                    },
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ),
+                );
+
+                if (!PerformanceService.isBlurEnabled) return content;
+                return BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                  child: content,
+                );
+              },
             ),
           ),
         ),

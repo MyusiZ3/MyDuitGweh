@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import '../utils/app_theme.dart';
 import '../utils/tone_dictionary.dart';
 import '../utils/navigator_key.dart';
+import '../services/performance_service.dart';
 
 class UIHelper {
   static OverlayEntry? _connectivityOverlayEntry;
@@ -94,52 +95,98 @@ class UIHelper {
                     },
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(100),
-                      child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: toastBg,
-                            borderRadius: BorderRadius.circular(100),
-                            border: Border.all(color: borderColor, width: 1.0),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black
-                                    .withOpacity(isDark ? 0.35 : 0.08),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(4),
+                      child: PerformanceService.isBlurEnabled
+                          ? BackdropFilter(
+                              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: color.withOpacity(0.15),
-                                  shape: BoxShape.circle,
+                                  color: toastBg,
+                                  borderRadius: BorderRadius.circular(100),
+                                  border: Border.all(color: borderColor, width: 1.0),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black
+                                          .withOpacity(isDark ? 0.35 : 0.08),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
                                 ),
-                                child: Icon(icon, color: color, size: 14),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: color.withOpacity(0.15),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(icon, color: color, size: 14),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        message,
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  message,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.2,
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF1C1C22)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(color: borderColor, width: 1.0),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black
+                                        .withOpacity(isDark ? 0.25 : 0.06),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4),
                                   ),
-                                ),
+                                ],
                               ),
-                              const SizedBox(width: 4),
-                            ],
-                          ),
-                        ),
-                      ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: color.withOpacity(0.15),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(icon, color: color, size: 14),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      message,
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -348,28 +395,48 @@ class UIHelper {
           margin: const EdgeInsets.symmetric(horizontal: 28),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: cardBg.withOpacity(isDark ? 0.94 : 0.96),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: borderColor, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(isDark ? 0.35 : 0.1),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
+            child: PerformanceService.isBlurEnabled
+                ? BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                    child: Container(
+                      padding: const EdgeInsets.all(28),
+                      decoration: BoxDecoration(
+                        color: cardBg.withOpacity(isDark ? 0.94 : 0.96),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(color: borderColor, width: 1),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(isDark ? 0.35 : 0.1),
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: child,
+                      ),
                     ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: child,
-                ),
-              ),
-            ),
+                  )
+                : Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: borderColor, width: 1),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.25 : 0.08),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: child,
+                    ),
+                  ),
           ),
         ),
       ),
@@ -436,46 +503,84 @@ class UIHelper {
       builder: (context) => Center(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              decoration: BoxDecoration(
-                color: cardBg.withOpacity(isDark ? 0.92 : 0.95),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withOpacity(0.08)
-                      : Colors.black.withOpacity(0.06),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.35 : 0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CupertinoActivityIndicator(radius: 16),
-                  const SizedBox(height: 16),
-                  Text(
-                    effectiveMessage,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: isDark ? Colors.white70 : const Color(0xFF3F3F46),
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.none,
+          child: PerformanceService.isBlurEnabled
+              ? BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                    decoration: BoxDecoration(
+                      color: cardBg.withOpacity(isDark ? 0.92 : 0.95),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withOpacity(0.08)
+                            : Colors.black.withOpacity(0.06),
+                        width: 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.35 : 0.1),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CupertinoActivityIndicator(radius: 16),
+                        const SizedBox(height: 16),
+                        Text(
+                          effectiveMessage,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: isDark ? Colors.white70 : const Color(0xFF3F3F46),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                )
+              : Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withOpacity(0.08)
+                          : Colors.black.withOpacity(0.06),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(isDark ? 0.25 : 0.08),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CupertinoActivityIndicator(radius: 16),
+                      const SizedBox(height: 16),
+                      Text(
+                        effectiveMessage,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isDark ? Colors.white70 : const Color(0xFF3F3F46),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     );
@@ -805,24 +910,26 @@ class UIHelper {
       isScrollControlled: isScrollControlled,
       elevation: 0,
       showDragHandle: false,
-      builder: (ctx) => BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: SafeArea(
+      builder: (ctx) {
+        final useBlur = PerformanceService.isBlurEnabled;
+        final sheetContent = SafeArea(
           bottom: false,
           child: Container(
             margin: EdgeInsets.fromLTRB(
                 16, 0, 16, MediaQuery.of(ctx).padding.bottom + 16),
             decoration: BoxDecoration(
-              color: Theme.of(ctx).cardColor.withOpacity(0.8),
+              color: useBlur
+                  ? Theme.of(ctx).cardColor.withOpacity(0.8)
+                  : Theme.of(ctx).cardColor,
               borderRadius: BorderRadius.circular(32),
               border: Border.all(
-                  color: Theme.of(ctx).dividerColor.withOpacity(0.1),
+                  color: Theme.of(ctx).dividerColor.withOpacity(useBlur ? 0.1 : 0.08),
                   width: 1.5),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
-                  blurRadius: 32,
-                  offset: const Offset(0, 8),
+                  color: Colors.black.withOpacity(useBlur ? 0.12 : 0.08),
+                  blurRadius: useBlur ? 32 : 12,
+                  offset: const Offset(0, 6),
                 )
               ],
             ),
@@ -831,8 +938,15 @@ class UIHelper {
               child: child,
             ),
           ),
-        ),
-      ),
+        );
+
+        if (!useBlur) return sheetContent;
+
+        return BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: sheetContent,
+        );
+      },
     );
   }
 
