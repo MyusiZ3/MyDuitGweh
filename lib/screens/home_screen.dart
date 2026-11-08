@@ -66,10 +66,16 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isAdmin = false;
   bool _isSuperAdmin = false;
   late Stream<List<WalletModel>> _walletsStream;
+  late Stream<List<DebtModel>> _debtsStream;
+  late Stream<double> _todayExpenseStream;
+  late Stream<DocumentSnapshot> _maintenanceConfigStream;
+  late Stream<List<Map<String, dynamic>>> _broadcastsBannerStream;
   StreamSubscription? _broadcastSub;
   int _unreadBroadcasts = 0;
   int _unreadPersonal = 0;
   List<Map<String, dynamic>> _currentActiveBroadcasts = [];
+  final Set<String> _shownPopupBroadcastIds = {};
+  bool _isBroadcastPopupOpen = false;
 
   bool _isCheckingSurvey = false;
   bool _isSurveyOpen = false;
@@ -79,6 +85,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // VITAL: Inisialisasi stream SECEPATNYA sebelum build pertama berjalan
     _walletsStream = _firestoreService.getWalletsStream(_uid);
+    _debtsStream = _debtService.getUserDebts(_uid);
+    _todayExpenseStream = _firestoreService.getTodayExpenseStream(_uid);
+    _maintenanceConfigStream = _firestoreService.getMaintenanceConfigStream();
+    _broadcastsBannerStream = _firestoreService.getBroadcastsStream();
     _handleInit();
   }
 
@@ -141,8 +151,9 @@ class _HomeScreenState extends State<HomeScreen> {
             body: message.replaceAll('*', '').replaceAll('_', ''),
           );
 
-          // Premium In-App Dialog
-          if (displayCount < 2) {
+          // Premium In-App Dialog (hanya untuk notifikasi sistem/broadcast, bukan undangan dompet)
+          final notifType = data['type']?.toString() ?? 'info';
+          if (displayCount < 2 && notifType != 'invite') {
             _showPremiumBroadcast(docId, title, message,
                 currentCount: displayCount);
           }
@@ -221,7 +232,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showPremiumBroadcast(String? docId, String title, String message,
       {int? currentCount}) {
-    if (!mounted) return;
+    if (!mounted || _isBroadcastPopupOpen) return;
+    _isBroadcastPopupOpen = true;
 
     if (docId != null && currentCount != null) {
       FirebaseFirestore.instance
@@ -241,6 +253,9 @@ class _HomeScreenState extends State<HomeScreen> {
       pageBuilder: (ctx, anim1, anim2) => Center(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 24),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+          ),
           child: Container(
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
@@ -259,62 +274,66 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      height: 4,
-                      width: 40,
-                      decoration: BoxDecoration(
-                          color: Colors.black12,
-                          borderRadius: BorderRadius.circular(2)),
-                    ),
-                    const SizedBox(height: 24),
-                    Icon(CupertinoIcons.sparkles,
-                        color: AppColors.primary, size: 32),
-                    const SizedBox(height: 16),
-                    Text(title.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
-                            color: AppColors.primary,
-                            decoration: TextDecoration.none)),
-                    const SizedBox(height: 12),
-                    Material(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 4,
+                  width: 40,
+                  decoration: BoxDecoration(
+                      color: Colors.black12,
+                      borderRadius: BorderRadius.circular(2)),
+                ),
+                const SizedBox(height: 24),
+                Icon(CupertinoIcons.sparkles,
+                    color: AppColors.primary, size: 32),
+                const SizedBox(height: 16),
+                Text(title.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                        color: AppColors.primary,
+                        decoration: TextDecoration.none)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Material(
                         color: Colors.transparent,
                         child: _renderMarkdown(message)),
-                    const SizedBox(height: 32),
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        width: double.infinity,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : Colors.black,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Center(
-                          child: Text('OK, UNDERSTOOD',
-                              style: TextStyle(
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.black
-                                      : Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                  fontSize: 13,
-                                  decoration: TextDecoration.none)),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 32),
+                GestureDetector(
+                  onTap: () => Navigator.pop(ctx),
+                  child: Container(
+                    width: double.infinity,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : Colors.black,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Center(
+                      child: Text('OK, UNDERSTOOD',
+                          style: TextStyle(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.black
+                                  : Colors.white,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              fontSize: 13,
+                              decoration: TextDecoration.none)),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+      ),
       transitionBuilder: (ctx, anim1, anim2, child) => FadeTransition(
         opacity: anim1,
         child: SlideTransition(
@@ -324,7 +343,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: child,
         ),
       ),
-    );
+    ).whenComplete(() => _isBroadcastPopupOpen = false);
   }
 
   Widget _renderMarkdown(String text) {
@@ -618,10 +637,12 @@ class _HomeScreenState extends State<HomeScreen> {
         // Source of Truth Repair: Recalculate all balances from transactions
         await _firestoreService.syncAllBalances(_uid);
         await _loadSettings();
+        if (!mounted) return;
         UIHelper.showSuccessSnackBar(
             context, 'Data berhasil disinkronkan & diperbarui!');
       } else {
         await _loadSettings();
+        if (!mounted) return;
         UIHelper.showInfoSnackBar(context, 'Data dimuat dari cache (Offline)');
       }
     }
@@ -635,6 +656,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (id != null) _seenBroadcasts.add(id);
     }
     await prefs.setStringList('seen_broadcasts', _seenBroadcasts.toList());
+    if (!mounted) return;
     setState(() => _unreadBroadcasts = 0);
 
     await Navigator.push(
@@ -643,7 +665,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     // Refresh after returning (in case they deleted some personal notifs or seen broadcasts)
-    _loadSettings();
+    if (mounted) _loadSettings();
   }
 
 
@@ -673,7 +695,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   wallets.fold<double>(0, (acc, w) => acc + w.balance);
 
               return StreamBuilder<List<DebtModel>>(
-                stream: _debtService.getUserDebts(_uid),
+                stream: _debtsStream,
                 builder: (context, debtSnapshot) {
                   double totalDebt = 0;
                   double totalReceivable = 0;
@@ -722,7 +744,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                           sliver: SliverToBoxAdapter(
                             child: StreamBuilder<double>(
-                              stream: _firestoreService.getTodayExpenseStream(_uid),
+                              stream: _todayExpenseStream,
                               builder: (context, todayExpenseSnapshot) {
                                 final todayExpense = todayExpenseSnapshot.data ?? 0.0;
 
@@ -826,15 +848,15 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => Container(
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) => Container(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.8,
+            maxHeight: MediaQuery.of(modalCtx).size.height * 0.8,
           ),
           padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).padding.bottom + 24),
+              bottom: MediaQuery.of(modalCtx).padding.bottom + 24),
           decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(modalCtx).cardColor,
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(32))),
           child: Column(
@@ -845,7 +867,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
+                      color: Theme.of(modalCtx).brightness == Brightness.dark
                           ? Colors.white24
                           : Colors.grey[300],
                       borderRadius: BorderRadius.circular(2))),
@@ -856,7 +878,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? NetworkImage(user!.photoURL!)
                     : null,
                 child: user?.photoURL == null
-                    ? Icon(CupertinoIcons.person_fill, size: 40)
+                    ? const Icon(CupertinoIcons.person_fill, size: 40)
                     : null,
               ),
               const SizedBox(height: 16),
@@ -866,7 +888,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Flexible(
                     child: Text(user?.displayName ?? 'User',
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
                   if (_isAdmin) ...[
@@ -894,7 +916,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : CupertinoIcons.checkmark_shield_fill,
                             size: 10,
                             color: _isSuperAdmin
-                                ? (Theme.of(context).brightness ==
+                                ? (Theme.of(modalCtx).brightness ==
                                         Brightness.dark
                                     ? Colors.amber[300]
                                     : Colors.amber[900])
@@ -907,7 +929,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontSize: 9,
                               fontWeight: FontWeight.w900,
                               color: _isSuperAdmin
-                                  ? (Theme.of(context).brightness ==
+                                  ? (Theme.of(modalCtx).brightness ==
                                           Brightness.dark
                                       ? Colors.amber[300]
                                       : Colors.amber[900])
@@ -933,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: 'Admin Control Tools',
                           subtitle: 'Maintenance & Broadcast',
                           onTap: () {
-                            Navigator.pop(context);
+                            Navigator.pop(modalCtx);
                             Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -949,13 +971,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           final newVal = !_isBiometricEnabled;
                           final canAuth =
                               await _securityService.isBiometricAvailable();
-                          if (!canAuth) return;
+                          if (!canAuth || !mounted) return;
                           final authSuccess =
                               await _securityService.authenticate(context);
                           if (authSuccess) {
                             await _securityService.setBiometricEnabled(newVal);
-                            setModalState(() => _isBiometricEnabled = newVal);
-                            setState(() => _isBiometricEnabled = newVal);
+                            if (modalCtx.mounted) {
+                              setModalState(() => _isBiometricEnabled = newVal);
+                            }
+                            if (mounted) {
+                              setState(() => _isBiometricEnabled = newVal);
+                            }
                           }
                         },
                         trailing: Switch(
@@ -963,13 +989,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           onChanged: (val) async {
                             final canAuth =
                                 await _securityService.isBiometricAvailable();
-                            if (!canAuth) return;
+                            if (!canAuth || !mounted) return;
                             final authSuccess =
                                 await _securityService.authenticate(context);
                             if (authSuccess) {
                               await _securityService.setBiometricEnabled(val);
-                              setModalState(() => _isBiometricEnabled = val);
-                              setState(() => _isBiometricEnabled = val);
+                              if (modalCtx.mounted) {
+                                setModalState(() => _isBiometricEnabled = val);
+                              }
+                              if (mounted) {
+                                setState(() => _isBiometricEnabled = val);
+                              }
                             }
                           },
                           activeColor: const Color(0xFF60A5FA),
@@ -980,7 +1010,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: CupertinoIcons.flag,
                         label: 'Target Budget Bulanan',
                         onTap: () {
-                          Navigator.pop(context);
+                          Navigator.pop(modalCtx);
                           _showBudgetDialog();
                         },
                         trailing: Text(
@@ -996,13 +1026,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: CupertinoIcons.bell,
                         label: 'Pengingat Harian',
                         subtitle: _isNotificationEnabled
-                            ? 'Ingatkan setiap pukul ${_reminderTime.format(context)}'
+                            ? 'Ingatkan setiap pukul ${_reminderTime.format(modalCtx)}'
                             : 'Ketuk untuk aktifkan',
-                        onTap: () => _handleDailyReminderToggle(setModalState),
+                        onTap: () =>
+                            _handleDailyReminderToggle(modalCtx, setModalState),
                         trailing: Switch(
                           value: _isNotificationEnabled,
-                          onChanged: (_) =>
-                              _handleDailyReminderToggle(setModalState),
+                          onChanged: (_) => _handleDailyReminderToggle(
+                              modalCtx, setModalState),
                           activeColor: const Color(0xFF60A5FA),
                           activeTrackColor: const Color(0xFF60A5FA).withOpacity(0.3),
                         ),
@@ -1013,7 +1044,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         subtitle:
                             _getThemeModeLabel(ThemeManager.notifier.value),
                         onTap: () {
-                          Navigator.pop(context);
+                          Navigator.pop(modalCtx);
                           _showThemeSelector();
                         },
                         trailing: const Icon(CupertinoIcons.chevron_forward,
@@ -1024,7 +1055,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: CupertinoIcons.globe,
                         label: ToneManager.t('profile_tone'),
                         onTap: () {
-                          Navigator.pop(context);
+                          Navigator.pop(modalCtx);
                           _showToneSelector();
                         },
                         trailing: Text(
@@ -1058,7 +1089,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: CupertinoIcons.square_pencil,
                         label: 'Survei Kepuasan',
                         onTap: () {
-                          Navigator.pop(context);
+                          Navigator.pop(modalCtx);
                           _checkAndShowSurvey();
                         },
                       ),
@@ -1069,7 +1100,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           textColor: const Color(0xFFFF746C),
                           onTap: () async {
                             final confirm = await UIHelper.showConfirmDialog(
-                              context: context,
+                              context: modalCtx,
                               title: ToneManager.t('dialog_logout_title'),
                               message: ToneManager.t('dialog_logout_msg'),
                               confirmText: ToneManager.t('dialog_yes'),
@@ -1078,8 +1109,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   false, // Logout isn't scary like a deletion
                             );
                             if (confirm == true) {
-                              if (Navigator.canPop(context)) {
-                                Navigator.pop(context);
+                              if (modalCtx.mounted &&
+                                  Navigator.canPop(modalCtx)) {
+                                Navigator.pop(modalCtx);
                               }
                               debugPrint('LOGOUT: Memulai proses sign out...');
                               await _authService.signOut();
@@ -1105,8 +1137,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isCheckingSurvey || _isSurveyOpen) return;
 
     _isCheckingSurvey = true;
+    bool isLoadingDialogOpen = false;
 
     if (mounted) {
+      isLoadingDialogOpen = true;
       UIHelper.showLoadingDialog(context, message: 'Memeriksa kriteria...');
     }
 
@@ -1133,7 +1167,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final userDoc = results[1] as DocumentSnapshot;
       final txCountResult = results[2] as AggregateQuerySnapshot;
 
-      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      if (mounted && isLoadingDialogOpen) {
+        isLoadingDialogOpen = false;
+        Navigator.of(context, rootNavigator: true).pop();
+      }
 
       if (config == null || !config.isAvailable) {
         if (mounted) {
@@ -1184,7 +1221,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) _showSurveySheet();
     } catch (e) {
       if (mounted) {
-        if (Navigator.canPop(context)) Navigator.pop(context);
+        if (isLoadingDialogOpen) {
+          isLoadingDialogOpen = false;
+          Navigator.of(context, rootNavigator: true).pop();
+        }
         UIHelper.showErrorSnackBar(context, 'Gagal memuat kriteria: $e');
       }
       debugPrint('SURVEY ERROR: $e');
@@ -1193,26 +1233,33 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _handleDailyReminderToggle(StateSetter setModalState) async {
+  Future<void> _handleDailyReminderToggle(
+      BuildContext modalCtx, StateSetter setModalState) async {
     final prefs = await SharedPreferences.getInstance();
 
     if (!_isNotificationEnabled) {
+      if (!mounted) return;
       // Step 1: Open iOS style time picker modal
-      final TimeOfDay? pickedTime = await _showIOSTimePicker(context, _reminderTime);
+      final TimeOfDay? pickedTime =
+          await _showIOSTimePicker(context, _reminderTime);
 
       if (pickedTime != null) {
         // Step 2: Optimistic UI Update
         final oldState = _isNotificationEnabled;
         final oldTime = _reminderTime;
 
-        setModalState(() {
-          _isNotificationEnabled = true;
-          _reminderTime = pickedTime;
-        });
-        setState(() {
-          _isNotificationEnabled = true;
-          _reminderTime = pickedTime;
-        });
+        if (modalCtx.mounted) {
+          setModalState(() {
+            _isNotificationEnabled = true;
+            _reminderTime = pickedTime;
+          });
+        }
+        if (mounted) {
+          setState(() {
+            _isNotificationEnabled = true;
+            _reminderTime = pickedTime;
+          });
+        }
 
         try {
           // Step 3: Persistence & Service Init
@@ -1229,23 +1276,29 @@ class _HomeScreenState extends State<HomeScreen> {
         } catch (e) {
           debugPrint('--- Daily Reminder Fail: $e');
           // Rollback if failure
-          setModalState(() {
-            _isNotificationEnabled = oldState;
-            _reminderTime = oldTime;
-          });
-          setState(() {
-            _isNotificationEnabled = oldState;
-            _reminderTime = oldTime;
-          });
+          if (modalCtx.mounted) {
+            setModalState(() {
+              _isNotificationEnabled = oldState;
+              _reminderTime = oldTime;
+            });
+          }
           if (mounted) {
+            setState(() {
+              _isNotificationEnabled = oldState;
+              _reminderTime = oldTime;
+            });
             UIHelper.showErrorSnackBar(context, 'Gagal menjadwalkan: $e');
           }
         }
       }
     } else {
       // Step 2: Optimistic UI Update (Turning OFF)
-      setModalState(() => _isNotificationEnabled = false);
-      setState(() => _isNotificationEnabled = false);
+      if (modalCtx.mounted) {
+        setModalState(() => _isNotificationEnabled = false);
+      }
+      if (mounted) {
+        setState(() => _isNotificationEnabled = false);
+      }
 
       try {
         await prefs.setBool('use_notifications', false);
@@ -1696,7 +1749,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         // 1. Maintenance Stream
         StreamBuilder<DocumentSnapshot>(
-          stream: _firestoreService.getMaintenanceConfigStream(),
+          stream: _maintenanceConfigStream,
           builder: (context, snapshot) {
             if (!snapshot.hasData || !snapshot.data!.exists)
               return const SizedBox();
@@ -1807,7 +1860,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         // 2. Broadcast Stream
         StreamBuilder<List<Map<String, dynamic>>>(
-          stream: _firestoreService.getBroadcastsStream(),
+          stream: _broadcastsBannerStream,
           builder: (context, snapshot) {
             if (!snapshot.hasData || snapshot.data!.isEmpty)
               return const SizedBox();
@@ -1815,8 +1868,9 @@ class _HomeScreenState extends State<HomeScreen> {
             // Filter: Ongoing broadcasts only, and not dismissed yet
             final activeBroadcasts = snapshot.data!.where((b) {
               final id = b['id'] as String;
-              final String status = b['status'] ?? 'ONGOING';
-              return status == 'ONGOING' && !_dismissedBroadcasts.contains(id);
+              final String status =
+                  (b['status']?.toString() ?? 'ongoing').toLowerCase();
+              return status == 'ongoing' && !_dismissedBroadcasts.contains(id);
             }).toList();
 
             if (activeBroadcasts.isEmpty) return const SizedBox();
@@ -1832,11 +1886,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 type == 'alert' ||
                 type == 'news' ||
                 type == 'reminder') {
-              Future.delayed(const Duration(milliseconds: 800), () {
-                if (mounted && !_dismissedBroadcasts.contains(id)) {
-                  _showPremiumBroadcastPopup(latest);
-                }
-              });
+              if (!_shownPopupBroadcastIds.contains(id) &&
+                  !_isBroadcastPopupOpen) {
+                _shownPopupBroadcastIds.add(id);
+                Future.delayed(const Duration(milliseconds: 800), () {
+                  if (mounted &&
+                      !_dismissedBroadcasts.contains(id) &&
+                      !_isBroadcastPopupOpen) {
+                    _showPremiumBroadcastPopup(latest);
+                  }
+                });
+              }
               return const SizedBox(); // Hide banner if it's a popup type
             }
 
@@ -1895,7 +1955,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showPremiumBroadcastPopup(Map<String, dynamic> broadcast) {
-    if (!mounted) return;
+    if (!mounted || _isBroadcastPopupOpen) return;
+    _isBroadcastPopupOpen = true;
     final id = broadcast['id'] as String;
     final type = broadcast['type'] ?? 'info';
     IconData displayIcon = CupertinoIcons.bell_fill;
@@ -1925,6 +1986,9 @@ class _HomeScreenState extends State<HomeScreen> {
       pageBuilder: (ctx, anim1, anim2) => Center(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 32),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+          ),
           child: Container(
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
@@ -1944,40 +2008,41 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: displayColor.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        displayIcon,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: displayColor.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    displayIcon,
+                    color: displayColor,
+                    size: 36,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(type.toUpperCase().replaceAll('_', ' '),
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
                         color: displayColor,
-                        size: 36,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(type.toUpperCase().replaceAll('_', ' '),
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
-                            color: displayColor,
-                            decoration: TextDecoration.none)),
-                    const SizedBox(height: 12),
-                    Text(title,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color:
-                                Theme.of(context).textTheme.titleLarge?.color,
-                            decoration: TextDecoration.none,
-                            letterSpacing: -0.5)),
-                    const SizedBox(height: 16),
-                    Text(message,
+                        decoration: TextDecoration.none)),
+                const SizedBox(height: 12),
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: Theme.of(context).textTheme.titleLarge?.color,
+                        decoration: TextDecoration.none,
+                        letterSpacing: -0.5)),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Text(message,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 14,
@@ -1986,50 +2051,51 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 1.6,
                             fontWeight: FontWeight.normal,
                             decoration: TextDecoration.none)),
-                    const SizedBox(height: 32),
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          _saveDismissedBroadcast(id);
-                          Navigator.pop(ctx);
-                        },
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      _saveDismissedBroadcast(id);
+                      Navigator.pop(ctx);
+                    },
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      width: double.infinity,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : Colors.black,
                         borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          width: double.infinity,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4))
-                            ],
-                          ),
-                          child: Center(
-                            child: Text(ToneManager.t('understood_button'),
-                                style: TextStyle(
-                                    color: Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? Colors.black
-                                        : Colors.white,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1,
-                                    fontSize: 13)),
-                          ),
-                        ),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4))
+                        ],
+                      ),
+                      child: Center(
+                        child: Text(ToneManager.t('understood_button'),
+                            style: TextStyle(
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.black
+                                    : Colors.white,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1,
+                                fontSize: 13)),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
+        ),
+      ),
       transitionBuilder: (ctx, anim1, anim2, child) => FadeTransition(
         opacity: anim1,
         child: ScaleTransition(
@@ -2038,7 +2104,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: child,
         ),
       ),
-    );
+    ).whenComplete(() => _isBroadcastPopupOpen = false);
   }
 
   Widget _buildQuickActionsRow(BuildContext context) {
@@ -2068,62 +2134,73 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _quickActionItem(
-            context,
-            icon: CupertinoIcons.arrow_up_right,
-            label: ToneManager.t('quick_expense'),
-            circleBgColor: circleBgColor,
-            iconColor: iconColor,
-            textColor: textColor,
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => const AddTransactionScreen(initialType: 'expense'),
-              );
-            },
+          Expanded(
+            child: _quickActionItem(
+              context,
+              icon: CupertinoIcons.arrow_up_right,
+              label: ToneManager.t('quick_expense'),
+              circleBgColor: circleBgColor,
+              iconColor: iconColor,
+              textColor: textColor,
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) =>
+                      const AddTransactionScreen(initialType: 'expense'),
+                );
+              },
+            ),
           ),
-          _quickActionItem(
-            context,
-            icon: CupertinoIcons.arrow_down_left,
-            label: ToneManager.t('quick_income'),
-            circleBgColor: circleBgColor,
-            iconColor: iconColor,
-            textColor: textColor,
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => const AddTransactionScreen(initialType: 'income'),
-              );
-            },
+          Expanded(
+            child: _quickActionItem(
+              context,
+              icon: CupertinoIcons.arrow_down_left,
+              label: ToneManager.t('quick_income'),
+              circleBgColor: circleBgColor,
+              iconColor: iconColor,
+              textColor: textColor,
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) =>
+                      const AddTransactionScreen(initialType: 'income'),
+                );
+              },
+            ),
           ),
-          _quickActionItem(
-            context,
-            icon: CupertinoIcons.arrow_right_arrow_left,
-            label: ToneManager.t('quick_transfer'),
-            circleBgColor: circleBgColor,
-            iconColor: iconColor,
-            textColor: textColor,
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => const AddTransactionScreen(initialType: 'transfer'),
-              );
-            },
+          Expanded(
+            child: _quickActionItem(
+              context,
+              icon: CupertinoIcons.arrow_right_arrow_left,
+              label: ToneManager.t('quick_transfer'),
+              circleBgColor: circleBgColor,
+              iconColor: iconColor,
+              textColor: textColor,
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) =>
+                      const AddTransactionScreen(initialType: 'transfer'),
+                );
+              },
+            ),
           ),
-          _quickActionItem(
-            context,
-            icon: CupertinoIcons.viewfinder,
-            label: 'Scan',
-            circleBgColor: circleBgColor,
-            iconColor: iconColor,
-            textColor: textColor,
-            onTap: () => MainNav.of(context)?.startOCRScan(),
+          Expanded(
+            child: _quickActionItem(
+              context,
+              icon: CupertinoIcons.viewfinder,
+              label: 'Scan',
+              circleBgColor: circleBgColor,
+              iconColor: iconColor,
+              textColor: textColor,
+              onTap: () => MainNav.of(context)?.startOCRScan(),
+            ),
           ),
         ],
       ),
@@ -2161,6 +2238,9 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 6),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,

@@ -205,30 +205,39 @@ class HomeBalanceCard extends StatelessWidget {
                             const Spacer(),
 
                             // Bottom Info: Today's Expense
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  ToneManager.t('date_today'),
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.75),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                            Padding(
+                              padding: const EdgeInsets.only(right: 132),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ToneManager.t('date_today'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.75),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  todayExpense > 0
-                                      ? '- ${CurrencyFormatter.formatCurrency(todayExpense)}'
-                                      : CurrencyFormatter.formatCurrency(0),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
+                                  const SizedBox(height: 2),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      todayExpense > 0
+                                          ? '- ${CurrencyFormatter.formatCurrency(todayExpense)}'
+                                          : CurrencyFormatter.formatCurrency(0),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.3,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),

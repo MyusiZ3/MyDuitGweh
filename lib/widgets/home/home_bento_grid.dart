@@ -3,7 +3,7 @@ import '../../services/firestore_service.dart';
 import 'home_budget_tracker.dart';
 import 'home_observer_card.dart';
 
-class HomeBentoGrid extends StatelessWidget {
+class HomeBentoGrid extends StatefulWidget {
   final String uid;
   final double monthlyBudget;
   final double netWorth;
@@ -18,20 +18,49 @@ class HomeBentoGrid extends StatelessWidget {
   });
 
   @override
+  State<HomeBentoGrid> createState() => _HomeBentoGridState();
+}
+
+class _HomeBentoGridState extends State<HomeBentoGrid> {
+  late Stream<double> _monthlyExpenseStream;
+  late Stream<double> _monthlyIncomeStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStreams();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeBentoGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid) {
+      _initStreams();
+    }
+  }
+
+  void _initStreams() {
+    _monthlyExpenseStream =
+        widget.firestoreService.getMonthlyExpenseStream(widget.uid);
+    _monthlyIncomeStream =
+        widget.firestoreService.getMonthlyIncomeStream(widget.uid);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
 
     return StreamBuilder<double>(
-      stream: firestoreService.getMonthlyExpenseStream(uid),
+      stream: _monthlyExpenseStream,
       builder: (context, monthlySnapshot) {
         final totalMonthlySpent = monthlySnapshot.data ?? 0.0;
 
         return StreamBuilder<double>(
-          stream: firestoreService.getMonthlyIncomeStream(uid),
+          stream: _monthlyIncomeStream,
           builder: (context, incomeSnapshot) {
             final totalMonthlyIncome = incomeSnapshot.data ?? 0.0;
-            final hasBudget = monthlyBudget > 0;
+            final hasBudget = widget.monthlyBudget > 0;
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -59,7 +88,7 @@ class HomeBentoGrid extends StatelessWidget {
                   children: [
                     if (hasBudget) ...[
                       HomeBudgetTracker(
-                        monthlyBudget: monthlyBudget,
+                        monthlyBudget: widget.monthlyBudget,
                         totalExpense: totalMonthlySpent,
                         isEmbedded: true,
                       ),
@@ -73,7 +102,7 @@ class HomeBentoGrid extends StatelessWidget {
                       const SizedBox(height: 16),
                     ],
                     HomeObserverCard(
-                      netWorth: netWorth,
+                      netWorth: widget.netWorth,
                       monthlyIncome: totalMonthlyIncome,
                       isEmbedded: true,
                     ),

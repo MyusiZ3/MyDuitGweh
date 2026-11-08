@@ -83,6 +83,15 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark
+        ? const Color(0xFF1C1C1E).withOpacity(0.92)
+        : Colors.white.withOpacity(0.85);
+    final titleColor = isDark ? Colors.white : AppColors.textPrimary;
+    final subtitleColor = isDark ? Colors.white70 : AppColors.textSecondary;
+    final chipBg = isDark ? const Color(0xFF2C2C2E) : Colors.white;
+    final chipBorder = isDark ? Colors.white12 : Colors.grey[300]!;
+
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -101,10 +110,14 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
               ),
               padding: const EdgeInsets.all(28),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.85),
+                color: sheetBg,
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(32)),
-                border: Border.all(color: Colors.white.withOpacity(0.5)),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withOpacity(0.1)
+                      : Colors.white.withOpacity(0.5),
+                ),
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -116,7 +129,7 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.black12,
+                          color: isDark ? Colors.white24 : Colors.black12,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -124,18 +137,18 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                     const SizedBox(height: 24),
                     Text(
                       ToneManager.t('survey_title'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.textPrimary,
+                        color: titleColor,
                         letterSpacing: -0.5,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       ToneManager.t('survey_subtitle'),
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: subtitleColor,
                         fontSize: 14,
                       ),
                     ),
@@ -143,26 +156,32 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
 
                     // Star Rating
                     Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(5, (index) {
-                          return GestureDetector(
-                            onTap: () => setState(() => _rating = index + 1.0),
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4),
-                              child: Icon(
-                                _rating > index
-                                    ? CupertinoIcons.star_fill
-                                    : CupertinoIcons.star,
-                                color: _rating > index
-                                    ? Colors.amber
-                                    : Colors.grey[400],
-                                size: 48,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(5, (index) {
+                            return GestureDetector(
+                              onTap: () =>
+                                  setState(() => _rating = index + 1.0),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(
+                                  _rating > index
+                                      ? CupertinoIcons.star_fill
+                                      : CupertinoIcons.star,
+                                  color: _rating > index
+                                      ? Colors.amber
+                                      : (isDark
+                                          ? Colors.white24
+                                          : Colors.grey[400]),
+                                  size: 48,
+                                ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          }),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -180,9 +199,10 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                     const SizedBox(height: 32),
                     Text(
                       ToneManager.t('survey_impress_title'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
+                        color: titleColor,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -206,13 +226,11 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 10),
                             decoration: BoxDecoration(
-                              color:
-                                  isSelected ? AppColors.primary : Colors.white,
+                              color: isSelected ? AppColors.primary : chipBg,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : Colors.grey[300]!,
+                                color:
+                                    isSelected ? AppColors.primary : chipBorder,
                               ),
                               boxShadow: isSelected
                                   ? [
@@ -230,9 +248,7 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.textSecondary,
+                                color: isSelected ? Colors.white : subtitleColor,
                               ),
                             ),
                           ),
@@ -243,27 +259,32 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                     const SizedBox(height: 24),
                     Text(
                       ToneManager.t('survey_detail_title'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
+                        color: titleColor,
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _commentController,
                       maxLines: 3,
+                      style: TextStyle(color: titleColor),
                       decoration: InputDecoration(
                         hintText: ToneManager.t('survey_hint'),
-                        hintStyle: const TextStyle(fontSize: 14),
+                        hintStyle: TextStyle(
+                          fontSize: 14,
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: chipBg,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.grey[200]!),
+                          borderSide: BorderSide(color: chipBorder),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.grey[200]!),
+                          borderSide: BorderSide(color: chipBorder),
                         ),
                       ),
                     ),

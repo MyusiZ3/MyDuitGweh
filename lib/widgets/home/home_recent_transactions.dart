@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import '../../services/firestore_service.dart';
@@ -9,7 +10,7 @@ import '../../utils/tone_dictionary.dart';
 import '../empty_state_widget.dart';
 import '../notched_section_card.dart';
 
-class HomeRecentTransactions extends StatelessWidget {
+class HomeRecentTransactions extends StatefulWidget {
   final List<String> walletIds;
   final FirestoreService firestoreService;
 
@@ -20,9 +21,32 @@ class HomeRecentTransactions extends StatelessWidget {
   });
 
   @override
+  State<HomeRecentTransactions> createState() => _HomeRecentTransactionsState();
+}
+
+class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
+  late Stream<List<TransactionModel>> _transactionsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _transactionsStream =
+        widget.firestoreService.getAllTransactionsStream(widget.walletIds);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeRecentTransactions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.walletIds, widget.walletIds)) {
+      _transactionsStream =
+          widget.firestoreService.getAllTransactionsStream(widget.walletIds);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<TransactionModel>>(
-      stream: firestoreService.getAllTransactionsStream(walletIds),
+      stream: _transactionsStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
