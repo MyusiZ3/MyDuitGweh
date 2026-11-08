@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/connectivity_service.dart';
 import '../services/security_service.dart';
 import '../services/notification_service.dart';
+import '../services/performance_service.dart';
 import '../models/wallet_model.dart';
 import '../widgets/shimmer_loading.dart';
 import '../models/debt_model.dart';
@@ -192,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
               scheduledTime: time,
             );
           } catch (e) {
-            print('Error scheduling locally: $e');
+            debugPrint('Error scheduling locally: $e');
           }
         }
       }
@@ -532,6 +533,159 @@ class _HomeScreenState extends State<HomeScreen> {
         ThemeManager.setThemeMode(mode);
         Navigator.pop(context);
       },
+    );
+  }
+
+  void _showPerformanceSelector() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => Container(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 20,
+                offset: const Offset(0, -5),
+              )
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 24),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).dividerColor.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(CupertinoIcons.speedometer,
+                          color: AppColors.primary, size: 24),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Grafis & Performa',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: Theme.of(context).textTheme.titleLarge?.color,
+                            ),
+                          ),
+                          Text(
+                            'Chip: ${PerformanceService.detectedChipName}${PerformanceService.totalRamMb > 0 ? ' • ${(PerformanceService.totalRamMb / 1024).toStringAsFixed(1)} GB RAM' : ''}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).textTheme.bodySmall?.color,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildPerformanceOption(
+                title: 'Otomatis Sesuai Spek HP (Rekomendasi)',
+                subtitle: PerformanceService.isLowMidEndDetected
+                    ? 'Mode hemat efek aktif otomatis untuk hardware Anda'
+                    : 'Kualitas grafis penuh aktif otomatis untuk hardware Anda',
+                icon: CupertinoIcons.wand_stars,
+                isSelected: PerformanceService.currentMode == GraphicMode.auto,
+                onSelected: () async {
+                  await PerformanceService.setGraphicMode(GraphicMode.auto);
+                  if (sheetCtx.mounted) setSheetState(() {});
+                  if (mounted) setState(() {});
+                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+              ),
+              _buildPerformanceOption(
+                title: 'Kualitas Grafis (Efek Penuh)',
+                subtitle: 'Blur kaca (glassmorphism) & animasi aktif',
+                icon: CupertinoIcons.sparkles,
+                isSelected: PerformanceService.currentMode == GraphicMode.quality,
+                onSelected: () async {
+                  await PerformanceService.setGraphicMode(GraphicMode.quality);
+                  if (sheetCtx.mounted) setSheetState(() {});
+                  if (mounted) setState(() {});
+                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+              ),
+              _buildPerformanceOption(
+                title: 'Performa Tinggi (Smooth & Ringan)',
+                subtitle: 'Tanpa blur, 60 FPS stabil & sangat hemat daya',
+                icon: CupertinoIcons.bolt_fill,
+                isSelected: PerformanceService.currentMode == GraphicMode.performance,
+                onSelected: () async {
+                  await PerformanceService.setGraphicMode(GraphicMode.performance);
+                  if (sheetCtx.mounted) setSheetState(() {});
+                  if (mounted) setState(() {});
+                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPerformanceOption({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onSelected,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      leading: Icon(icon,
+          color: isSelected
+              ? AppColors.primary
+              : Theme.of(context).iconTheme.color),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected
+              ? AppColors.primary
+              : Theme.of(context).textTheme.bodyLarge?.color,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          fontSize: 12,
+          color: Theme.of(context).textTheme.bodySmall?.color,
+        ),
+      ),
+      trailing: isSelected
+          ? const Icon(CupertinoIcons.checkmark_circle_fill, color: AppColors.primary)
+          : null,
+      onTap: onSelected,
     );
   }
 
@@ -1050,6 +1204,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         trailing: const Icon(CupertinoIcons.chevron_forward,
                             size: 16, color: Color(0xFF60A5FA)),
                       ),
+                      _buildProfileMenuItem(
+                        icon: CupertinoIcons.speedometer,
+                        label: 'Grafis & Performa',
+                        subtitle: PerformanceService.getStatusLabel(),
+                        onTap: () {
+                          Navigator.pop(modalCtx);
+                          _showPerformanceSelector();
+                        },
+                        trailing: const Icon(CupertinoIcons.chevron_forward,
+                            size: 16, color: Color(0xFF60A5FA)),
+                      ),
                       const Divider(),
                       _buildProfileMenuItem(
                         icon: CupertinoIcons.globe,
@@ -1324,9 +1489,8 @@ class _HomeScreenState extends State<HomeScreen> {
       barrierLabel: '',
       barrierColor: Colors.black.withOpacity(0.55),
       transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (ctx, anim1, anim2) => BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Scaffold(
+      pageBuilder: (ctx, anim1, anim2) {
+        final content = Scaffold(
           backgroundColor: Colors.transparent,
           body: Center(
             child: Container(
@@ -1334,8 +1498,12 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: isDark
-                    ? const Color(0xFF1C1C1E).withOpacity(0.92)
-                    : Colors.white.withOpacity(0.95),
+                    ? (PerformanceService.isBlurEnabled
+                        ? const Color(0xFF1C1C1E).withOpacity(0.92)
+                        : const Color(0xFF1C1C1E))
+                    : (PerformanceService.isBlurEnabled
+                        ? Colors.white.withOpacity(0.95)
+                        : Colors.white),
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
                   color: isDark
@@ -1472,8 +1640,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-        ),
-      ),
+        );
+
+        if (!PerformanceService.isBlurEnabled) return content;
+        return BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: content,
+        );
+      },
       transitionBuilder: (ctx, anim1, anim2, child) => FadeTransition(
         opacity: anim1,
         child: ScaleTransition(
@@ -1510,9 +1684,8 @@ class _HomeScreenState extends State<HomeScreen> {
       barrierLabel: '',
       barrierColor: Colors.black.withOpacity(0.55),
       transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (ctx, anim1, anim2) => BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Scaffold(
+      pageBuilder: (ctx, anim1, anim2) {
+        final content = Scaffold(
           backgroundColor: Colors.transparent,
           body: Center(
             child: SingleChildScrollView(
@@ -1524,8 +1697,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF1C1C1E).withOpacity(0.92)
-                        : Colors.white.withOpacity(0.95),
+                        ? (PerformanceService.isBlurEnabled
+                            ? const Color(0xFF1C1C1E).withOpacity(0.92)
+                            : const Color(0xFF1C1C1E))
+                        : (PerformanceService.isBlurEnabled
+                            ? Colors.white.withOpacity(0.95)
+                            : Colors.white),
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(
                       color: isDark
@@ -1691,8 +1868,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-        ),
-      ),
+        );
+
+        if (!PerformanceService.isBlurEnabled) return content;
+        return BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: content,
+        );
+      },
       transitionBuilder: (ctx, anim1, anim2, child) => FadeTransition(
         opacity: anim1,
         child: ScaleTransition(
@@ -1751,8 +1934,9 @@ class _HomeScreenState extends State<HomeScreen> {
         StreamBuilder<DocumentSnapshot>(
           stream: _maintenanceConfigStream,
           builder: (context, snapshot) {
-            if (!snapshot.hasData || !snapshot.data!.exists)
+            if (!snapshot.hasData || !snapshot.data!.exists) {
               return const SizedBox();
+            }
             final config = snapshot.data!.data() as Map<String, dynamic>? ?? {};
             final isMaintenance = config['isMaintenance'] ?? false;
             final startTime =
@@ -1862,8 +2046,9 @@ class _HomeScreenState extends State<HomeScreen> {
         StreamBuilder<List<Map<String, dynamic>>>(
           stream: _broadcastsBannerStream,
           builder: (context, snapshot) {
-            if (!snapshot.hasData || snapshot.data!.isEmpty)
+            if (!snapshot.hasData || snapshot.data!.isEmpty) {
               return const SizedBox();
+            }
 
             // Filter: Ongoing broadcasts only, and not dismissed yet
             final activeBroadcasts = snapshot.data!.where((b) {
