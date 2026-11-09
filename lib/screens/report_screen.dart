@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,6 +13,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
 import '../services/firestore_service.dart';
 import '../services/pdf_service.dart';
+import '../services/performance_service.dart';
 import '../models/wallet_model.dart';
 import '../models/transaction_model.dart';
 import '../widgets/shimmer_loading.dart';
@@ -58,9 +60,17 @@ class _ReportScreenState extends State<ReportScreen> {
   );
 
   late Stream<List<WalletModel>> _walletStream;
+  Stream<double>? _monthlyExpenseStream;
   Stream<List<TransactionModel>>? _txnStream;
   List<String>? _lastWalletIds;
   DateTimeRange? _lastDateRange;
+
+  String get _userAiApiKeyPref =>
+      _uid.isNotEmpty ? 'user_ai_api_key_$_uid' : 'user_ai_api_key';
+  String get _userAiPlatformPref =>
+      _uid.isNotEmpty ? 'user_ai_api_platform_$_uid' : 'user_ai_api_platform';
+  String get _userAllKeysPref =>
+      _uid.isNotEmpty ? 'user_all_api_keys_v2_$_uid' : 'user_all_api_keys_v2';
 
   int _touchedPieIndex = -1;
   int _touchedTrendIndex = -1;
@@ -108,6 +118,9 @@ class _ReportScreenState extends State<ReportScreen> {
     _walletStream = uid.isNotEmpty
         ? _firestoreService.getWalletsStream(uid)
         : Stream.value([]);
+    _monthlyExpenseStream = uid.isNotEmpty
+        ? _firestoreService.getMonthlyExpenseStream(uid)
+        : Stream.value(0.0);
     _loadAIKey();
     _checkNotifStatus();
   }
@@ -135,7 +148,7 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   Future<void> _calculatePreviousPeriodData() async {
-    if (_currentWalletIds.isEmpty) return;
+    if (_currentWalletIds.isEmpty || _isLoadingPrev) return;
 
     final duration = selectedDateRange.duration;
     final prevStart = selectedDateRange.start.subtract(duration);
@@ -212,25 +225,44 @@ class _ReportScreenState extends State<ReportScreen> {
           break;
       }
     });
-    _calculatePreviousPeriodData();
   }
 
   Future<void> _loadAIKey() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    setState(() {
-      _aiApiKey = prefs.getString('user_ai_api_key');
-      _aiApiPlatform = prefs.getString('user_ai_api_platform') ?? 'gemini';
-      _allApiKeys = prefs.getStringList('user_all_api_keys_v2') ?? [];
 
-      // Robust Migration / Synchronization
-      // 1. Check for REALLY old key name
+    // Scoped per-user (Fix Multi-tenancy Isolation CWE-200)
+    String? loadedKey = prefs.getString(_userAiApiKeyPref);
+    String? loadedPlatform = prefs.getString(_userAiPlatformPref);
+    List<String> loadedAll = prefs.getStringList(_userAllKeysPref) ?? [];
+
+    // Fallback migration from legacy unnamespaced key
+    if (loadedKey == null && prefs.containsKey('user_ai_api_key')) {
+      final legacyKey = prefs.getString('user_ai_api_key');
+      final legacyPlatform = prefs.getString('user_ai_api_platform') ?? 'gemini';
+      final legacyAll = prefs.getStringList('user_all_api_keys_v2') ?? [];
+      if (legacyKey != null && legacyKey.isNotEmpty) {
+        loadedKey = legacyKey;
+        loadedPlatform = legacyPlatform;
+        loadedAll = legacyAll;
+        await prefs.setString(_userAiApiKeyPref, legacyKey);
+        await prefs.setString(_userAiPlatformPref, legacyPlatform);
+        await prefs.setStringList(_userAllKeysPref, legacyAll);
+      }
+    }
+
+    setState(() {
+      _aiApiKey = loadedKey;
+      _aiApiPlatform = loadedPlatform ?? 'gemini';
+      _allApiKeys = loadedAll;
+
+      // 1. Check for legacy single key name if still empty
       final oldKeyName = prefs.getString('gemini_api_key');
       if (oldKeyName != null && _aiApiKey == null) {
         _aiApiKey = oldKeyName;
         _aiApiPlatform = 'gemini';
-        prefs.setString('user_ai_api_key', oldKeyName);
-        prefs.setString('user_ai_api_platform', 'gemini');
+        prefs.setString(_userAiApiKeyPref, oldKeyName);
+        prefs.setString(_userAiPlatformPref, 'gemini');
         prefs.remove('gemini_api_key');
       }
 
@@ -239,7 +271,7 @@ class _ReportScreenState extends State<ReportScreen> {
         final entry = '$_aiApiKey|$_aiApiPlatform';
         if (!_allApiKeys.contains(entry)) {
           _allApiKeys.add(entry);
-          prefs.setStringList('user_all_api_keys_v2', _allApiKeys);
+          prefs.setStringList(_userAllKeysPref, _allApiKeys);
         }
       }
     });
@@ -248,8 +280,8 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _saveAIKey(String key, String platform) async {
     final trimmedKey = key.trim();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_ai_api_key', trimmedKey);
-    await prefs.setString('user_ai_api_platform', platform);
+    await prefs.setString(_userAiApiKeyPref, trimmedKey);
+    await prefs.setString(_userAiPlatformPref, platform);
 
     if (trimmedKey.isNotEmpty) {
       final entry = '$trimmedKey|$platform';
@@ -259,7 +291,7 @@ class _ReportScreenState extends State<ReportScreen> {
             _allApiKeys = [entry, ..._allApiKeys];
           });
         }
-        await prefs.setStringList('user_all_api_keys_v2', _allApiKeys);
+        await prefs.setStringList(_userAllKeysPref, _allApiKeys);
       }
     }
 
@@ -274,7 +306,7 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _deleteStoredKey(String entry) async {
     final prefs = await SharedPreferences.getInstance();
     _allApiKeys.remove(entry);
-    await prefs.setStringList('user_all_api_keys_v2', _allApiKeys);
+    await prefs.setStringList(_userAllKeysPref, _allApiKeys);
 
     final parts = entry.split('|');
     final key = parts[0];
@@ -282,8 +314,8 @@ class _ReportScreenState extends State<ReportScreen> {
     if (_aiApiKey == key) {
       _aiApiKey = null;
       _aiApiPlatform = null;
-      await prefs.remove('user_ai_api_key');
-      await prefs.remove('user_ai_api_platform');
+      await prefs.remove(_userAiApiKeyPref);
+      await prefs.remove(_userAiPlatformPref);
     }
     if (mounted) {
       setState(() {});
@@ -292,8 +324,8 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Future<void> _removeAIKey() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('user_ai_api_key');
-    await prefs.remove('user_ai_api_platform');
+    await prefs.remove(_userAiApiKeyPref);
+    await prefs.remove(_userAiPlatformPref);
     if (mounted) {
       setState(() {
         _aiApiKey = null;
@@ -551,36 +583,32 @@ class _ReportScreenState extends State<ReportScreen> {
     // Check if AI is globally enabled
     final isEnabled = await AIService.isGlobalAiEnabled();
 
-    if (!context.mounted) return;
+    if (!mounted) return;
     setState(() {
       _isCheckingAi = false;
     });
 
     if (isEnabled) {
-      if (context.mounted) {
-        showModalBottomSheet(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          builder: (context) => _AIAdvisorSheet(
-            apiKey: _aiApiKey,
-            apiPlatform: _aiApiPlatform,
-            allApiKeys: _allApiKeys,
-            onSaveKey: _saveAIKey,
-            onDeleteKey: _deleteStoredKey,
-            onRemoveKey: _removeAIKey,
-            selectedDateRange: selectedDateRange,
-            uid: _uid,
-            firestoreService: _firestoreService,
-            walletIds: _currentWalletIds,
-            wallets: _allWallets,
-          ),
-        );
-      }
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => _AIAdvisorSheet(
+          apiKey: _aiApiKey,
+          apiPlatform: _aiApiPlatform,
+          allApiKeys: _allApiKeys,
+          onSaveKey: _saveAIKey,
+          onDeleteKey: _deleteStoredKey,
+          onRemoveKey: _removeAIKey,
+          selectedDateRange: selectedDateRange,
+          uid: _uid,
+          firestoreService: _firestoreService,
+          walletIds: _currentWalletIds,
+          wallets: _allWallets,
+        ),
+      );
     } else {
-      if (context.mounted) {
-        UIHelper.showAiMaintenanceDialog(context);
-      }
+      UIHelper.showAiMaintenanceDialog(context);
     }
   }
 
@@ -1255,7 +1283,7 @@ class _ReportScreenState extends State<ReportScreen> {
     if (_monthlyBudget == 0) return const SizedBox.shrink();
 
     return StreamBuilder<double>(
-      stream: _firestoreService.getMonthlyExpenseStream(_uid),
+      stream: _monthlyExpenseStream,
       builder: (context, snapshot) {
         final currentExpense = snapshot.data ?? 0.0;
         final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1397,6 +1425,149 @@ class _ReportScreenState extends State<ReportScreen> {
     final sortedDates = dailyData.keys.toList()..sort();
     final colors = _getChartColors(isDark);
 
+    final double maxDailyExpense = dailyData.values.isEmpty
+        ? 0.0
+        : dailyData.values
+            .map((e) => e.values.fold(0.0, (prev, curr) => prev + curr))
+            .fold(0.0, (a, b) => a > b ? a : b);
+    final double safeMaxY = math.max(100.0, maxDailyExpense * 1.1);
+
+    final timelineChartData = BarChartData(
+      alignment: BarChartAlignment.spaceAround,
+      maxY: safeMaxY,
+      barTouchData: BarTouchData(
+        enabled: true,
+        touchTooltipData: BarTouchTooltipData(
+          tooltipBgColor: const Color(0xFFFFEE8C), // Pastel Yellow background
+          tooltipRoundedRadius: 10,
+          getTooltipItem: (group, groupIndex, rod, rodIndex) {
+            final date = sortedDates[groupIndex];
+            final total = rod.toY;
+            return BarTooltipItem(
+              '$date\n',
+              const TextStyle(
+                color: Color(0xFF18181B), // Crisp Dark Black text
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+              ),
+              children: [
+                TextSpan(
+                  text: CurrencyFormatter.formatCurrency(total),
+                  style: const TextStyle(
+                    color: Color(0xFF27272A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+      titlesData: FlTitlesData(
+        show: true,
+        bottomTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            getTitlesWidget: (value, meta) {
+              if (value.toInt() >= 0 &&
+                  value.toInt() < sortedDates.length) {
+                final dateStr = sortedDates[value.toInt()];
+                final day = dateStr.split('-').last;
+                bool showLabel = true;
+                if (sortedDates.length > 7) {
+                  showLabel =
+                      value.toInt() % (sortedDates.length ~/ 4 + 1) ==
+                          0;
+                }
+
+                if (!showLabel) return const SizedBox.shrink();
+
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Text(
+                    day,
+                    style: TextStyle(
+                      color: isDark ? Colors.white38 : Colors.black38,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+            reservedSize: 24,
+          ),
+        ),
+        leftTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            getTitlesWidget: (value, meta) {
+              if (value == 0) return const SizedBox.shrink();
+              return Text(
+                CurrencyFormatter.formatCompact(value),
+                style: TextStyle(
+                  color: isDark ? Colors.white24 : Colors.black26,
+                  fontSize: 9,
+                ),
+              );
+            },
+            reservedSize: 32,
+          ),
+        ),
+        topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false)),
+        rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false)),
+      ),
+      gridData: FlGridData(
+        show: true,
+        drawVerticalLine: false,
+        getDrawingHorizontalLine: (value) => FlLine(
+          color: isDark
+              ? Colors.white.withOpacity(0.06)
+              : Colors.black.withOpacity(0.05),
+          strokeWidth: 1,
+          dashArray: [4, 4],
+        ),
+      ),
+      borderData: FlBorderData(show: false),
+      barGroups: sortedDates.asMap().entries.map((entry) {
+        final index = entry.key;
+        final dateKey = entry.value;
+        final catAmounts = dailyData[dateKey]!;
+
+        double currentY = 0;
+        List<BarChartRodStackItem> stackItems = [];
+
+        for (int i = 0; i < categories.length; i++) {
+          final cat = categories[i];
+          final amount = catAmounts[cat] ?? 0;
+          if (amount > 0) {
+            stackItems.add(BarChartRodStackItem(
+              currentY,
+              currentY + amount,
+              colors[i % colors.length],
+            ));
+            currentY += amount;
+          }
+        }
+
+        return BarChartGroupData(
+          x: index,
+          barRods: [
+            BarChartRodData(
+              toY: currentY,
+              width: sortedDates.length > 8 ? 14 : 18,
+              borderRadius: BorderRadius.circular(4),
+              rodStackItems: stackItems,
+            ),
+          ],
+        );
+      }).toList(),
+    );
+
     return NotchedSectionCard(
       radius: 28,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
@@ -1450,149 +1621,19 @@ class _ReportScreenState extends State<ReportScreen> {
           const SizedBox(height: 20),
           SizedBox(
             height: 220,
-            child: BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                maxY: dailyData.values.isEmpty
-                    ? 100
-                    : dailyData.values
-                            .map((e) =>
-                                e.values.fold(0.0, (prev, curr) => prev + curr))
-                            .reduce((a, b) => a > b ? a : b) *
-                        1.1,
-                barTouchData: BarTouchData(
-                  enabled: true,
-                  touchTooltipData: BarTouchTooltipData(
-                    tooltipBgColor: const Color(0xFFFFEE8C), // Pastel Yellow background
-                    tooltipRoundedRadius: 10,
-                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                      final date = sortedDates[groupIndex];
-                      final total = rod.toY;
-                      return BarTooltipItem(
-                        '$date\n',
-                        const TextStyle(
-                          color: Color(0xFF18181B), // Crisp Dark Black text
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: CurrencyFormatter.formatCurrency(total),
-                            style: const TextStyle(
-                              color: Color(0xFF27272A),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                titlesData: FlTitlesData(
-                  show: true,
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (value, meta) {
-                        if (value.toInt() >= 0 &&
-                            value.toInt() < sortedDates.length) {
-                          final dateStr = sortedDates[value.toInt()];
-                          final day = dateStr.split('-').last;
-                          bool showLabel = true;
-                          if (sortedDates.length > 7) {
-                            showLabel =
-                                value.toInt() % (sortedDates.length ~/ 4 + 1) ==
-                                    0;
-                          }
-
-                          if (!showLabel) return const SizedBox.shrink();
-
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: Text(
-                              day,
-                              style: TextStyle(
-                                color: isDark ? Colors.white38 : Colors.black38,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      },
-                      reservedSize: 24,
-                    ),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (value, meta) {
-                        if (value == 0) return const SizedBox.shrink();
-                        return Text(
-                          CurrencyFormatter.formatCompact(value),
-                          style: TextStyle(
-                            color: isDark ? Colors.white24 : Colors.black26,
-                            fontSize: 9,
-                          ),
-                        );
-                      },
-                      reservedSize: 32,
-                    ),
-                  ),
-                  topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
-                ),
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  getDrawingHorizontalLine: (value) => FlLine(
-                    color: isDark
-                        ? Colors.white.withOpacity(0.06)
-                        : Colors.black.withOpacity(0.05),
-                    strokeWidth: 1,
-                    dashArray: [4, 4],
-                  ),
-                ),
-                borderData: FlBorderData(show: false),
-                barGroups: sortedDates.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final dateKey = entry.value;
-                  final catAmounts = dailyData[dateKey]!;
-
-                  double currentY = 0;
-                  List<BarChartRodStackItem> stackItems = [];
-
-                  for (int i = 0; i < categories.length; i++) {
-                    final cat = categories[i];
-                    final amount = catAmounts[cat] ?? 0;
-                    if (amount > 0) {
-                      stackItems.add(BarChartRodStackItem(
-                        currentY,
-                        currentY + amount,
-                        colors[i % colors.length],
-                      ));
-                      currentY += amount;
-                    }
-                  }
-
-                  return BarChartGroupData(
-                    x: index,
-                    barRods: [
-                      BarChartRodData(
-                        toY: currentY,
-                        width: sortedDates.length > 10 ? 8 : 16,
-                        borderRadius: BorderRadius.circular(4),
-                        rodStackItems: stackItems,
+            child: sortedDates.length > 8
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: SizedBox(
+                      width: math.max(
+                        MediaQuery.of(context).size.width - 64,
+                        sortedDates.length * 36.0,
                       ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
+                      child: BarChart(timelineChartData),
+                    ),
+                  )
+                : BarChart(timelineChartData),
           ),
           const SizedBox(height: 16),
           // Solid Full Pastel Legend Pills (No Outline & No Transparency)
@@ -1651,7 +1692,11 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget _buildActivityHeatmap(List<TransactionModel> transactions) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    // Anchor 28-day window to selectedDateRange.end (capped at today)
+    final anchor = selectedDateRange.end.isBefore(now)
+        ? selectedDateRange.end
+        : now;
+    final anchorDate = DateTime(anchor.year, anchor.month, anchor.day);
 
     Map<DateTime, int> dailyCounts = {};
     for (var tx in transactions) {
@@ -1691,7 +1736,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
               ),
               Text(
-                '4 Minggu Terakhir',
+                '28 Hari (${DateFormat('dd/MM').format(anchorDate.subtract(const Duration(days: 27)))} - ${DateFormat('dd/MM').format(anchorDate)})',
                 style:
                     TextStyle(fontSize: 10, color: Theme.of(context).hintColor),
               ),
@@ -1702,7 +1747,7 @@ class _ReportScreenState extends State<ReportScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: List.generate(28, (index) {
-                final date = today.subtract(Duration(days: 27 - index));
+                final date = anchorDate.subtract(Duration(days: 27 - index));
                 final count = dailyCounts[date] ?? 0;
 
                 Color cellColor;
@@ -2037,14 +2082,20 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
     ];
 
-    final bool isTouched = _summaryTouchedIndex >= 0 && _summaryTouchedIndex < items.length;
-    final _SummaryChartItemData? activeItem = isTouched ? items[_summaryTouchedIndex] : null;
+    return StatefulBuilder(
+      builder: (context, setSummaryState) {
+        final bool isTouched =
+            _summaryTouchedIndex >= 0 && _summaryTouchedIndex < items.length;
+        final _SummaryChartItemData? activeItem =
+            isTouched ? items[_summaryTouchedIndex] : null;
 
-    final String centerLabel = activeItem?.label ?? 'Total Saldo';
-    final String centerValue = activeItem?.formattedValue ?? CurrencyFormatter.formatCurrency(balance);
-    final Color centerColor = activeItem?.color ?? const Color(0xFF6C5CE7); // Solid purple/indigo like reference image
+        final String centerLabel = activeItem?.label ?? 'Total Saldo';
+        final String centerValue = activeItem?.formattedValue ??
+            CurrencyFormatter.formatCurrency(balance);
+        final Color centerColor = activeItem?.color ??
+            const Color(0xFF6C5CE7); // Solid purple/indigo like reference image
 
-    return NotchedSectionCard(
+        return NotchedSectionCard(
       radius: 28,
       backgroundColor: cardBg,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
@@ -2149,7 +2200,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                 pieTouchResponse == null ||
                                 pieTouchResponse.touchedSection == null) {
                               if (_summaryTouchedIndex != -1) {
-                                setState(() => _summaryTouchedIndex = -1);
+                                setSummaryState(() => _summaryTouchedIndex = -1);
                               }
                               return;
                             }
@@ -2159,7 +2210,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                 newIndex < items.length &&
                                 newIndex != _summaryTouchedIndex) {
                               HapticFeedback.selectionClick();
-                              setState(() => _summaryTouchedIndex = newIndex);
+                              setSummaryState(() => _summaryTouchedIndex = newIndex);
                             }
                           },
                         ),
@@ -2316,6 +2367,8 @@ class _ReportScreenState extends State<ReportScreen> {
         ],
       ),
     );
+  },
+);
   }
 
   Widget _buildMetricTile({
@@ -2951,8 +3004,9 @@ class _ReportScreenState extends State<ReportScreen> {
                               reservedSize: 28,
                               getTitlesWidget: (value, meta) {
                                 final idx = value.toInt();
-                                if (idx < 0 || idx >= 7)
+                                if (idx < 0 || idx >= 7) {
                                   return const SizedBox();
+                                }
                                 final dayName = dayLabels[idx] ?? '';
                                 final isSelected = idx == activeIndex;
                                 return Padding(
@@ -3717,6 +3771,21 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   @override
+  void dispose() {
+    _queryController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  String get _sessionsListPref => widget.uid.isNotEmpty
+      ? 'ai_chat_sessions_${widget.uid}'
+      : 'ai_chat_sessions';
+
+  String _sessionHistoryPref(String sid) => widget.uid.isNotEmpty
+      ? 'ai_chat_history_${widget.uid}_$sid'
+      : 'ai_chat_history_$sid';
+
+  @override
   void didUpdateWidget(_AIAdvisorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.apiKey != oldWidget.apiKey) {
@@ -3732,26 +3801,39 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
 
   Future<void> _loadSessionsList() async {
     final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString('ai_chat_sessions');
-    if (data != null) {
+    String? data = prefs.getString(_sessionsListPref);
+    // Fallback migration from legacy unnamespaced key
+    if (data == null && prefs.containsKey('ai_chat_sessions')) {
+      data = prefs.getString('ai_chat_sessions');
+      if (data != null) {
+        await prefs.setString(_sessionsListPref, data);
+      }
+    }
+    if (data != null && mounted) {
       setState(() {
-        _allSessions = List<Map<String, dynamic>>.from(jsonDecode(data));
+        _allSessions = List<Map<String, dynamic>>.from(jsonDecode(data!));
       });
     }
   }
 
   Future<void> _saveSessionsList() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('ai_chat_sessions', jsonEncode(_allSessions));
+    await prefs.setString(_sessionsListPref, jsonEncode(_allSessions));
   }
 
   Future<void> _loadSession(String sessionId) async {
     final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString('ai_chat_history_$sessionId');
-    if (data != null) {
+    String? data = prefs.getString(_sessionHistoryPref(sessionId));
+    if (data == null && prefs.containsKey('ai_chat_history_$sessionId')) {
+      data = prefs.getString('ai_chat_history_$sessionId');
+      if (data != null) {
+        await prefs.setString(_sessionHistoryPref(sessionId), data);
+      }
+    }
+    if (data != null && mounted) {
       setState(() {
         _currentSessionId = sessionId;
-        _messages = List<Map<String, dynamic>>.from(jsonDecode(data));
+        _messages = List<Map<String, dynamic>>.from(jsonDecode(data!));
       });
       _scrollToBottom();
     }
@@ -3761,7 +3843,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     if (_currentSessionId == null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        'ai_chat_history_$_currentSessionId', jsonEncode(_messages));
+        _sessionHistoryPref(_currentSessionId!), jsonEncode(_messages));
 
     final sessionIndex =
         _allSessions.indexWhere((s) => s['id'] == _currentSessionId);
@@ -3775,13 +3857,15 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
       'lastUpdate': DateTime.now().toIso8601String(),
     };
 
-    setState(() {
-      if (sessionIndex >= 0) {
-        _allSessions[sessionIndex] = sessionMeta;
-      } else {
-        _allSessions.insert(0, sessionMeta);
-      }
-    });
+    if (mounted) {
+      setState(() {
+        if (sessionIndex >= 0) {
+          _allSessions[sessionIndex] = sessionMeta;
+        } else {
+          _allSessions.insert(0, sessionMeta);
+        }
+      });
+    }
     _saveSessionsList();
   }
 
@@ -3794,14 +3878,17 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
 
   Future<void> _deleteSession(String sessionId) async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_sessionHistoryPref(sessionId));
     await prefs.remove('ai_chat_history_$sessionId');
-    setState(() {
-      _allSessions.removeWhere((s) => s['id'] == sessionId);
-      if (_currentSessionId == sessionId) {
-        _currentSessionId = null;
-        _messages = [];
-      }
-    });
+    if (mounted) {
+      setState(() {
+        _allSessions.removeWhere((s) => s['id'] == sessionId);
+        if (_currentSessionId == sessionId) {
+          _currentSessionId = null;
+          _messages = [];
+        }
+      });
+    }
     _saveSessionsList();
   }
 
@@ -4445,7 +4532,9 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
           );
         });
       },
-    );
+    ).whenComplete(() {
+      controller.dispose();
+    });
   }
 
   @override
@@ -4575,112 +4664,127 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                 ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(32),
-                                  child: BackdropFilter(
-                                    filter: ui.ImageFilter.blur(
-                                        sigmaX: 15, sigmaY: 15),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(32),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.grey[900]?.withOpacity(0.9)
-                                            : Colors.white.withOpacity(0.9),
-                                        borderRadius: BorderRadius.circular(32),
-                                        border: Border.all(
-                                            color:
-                                                Colors.white.withOpacity(0.5),
-                                            width: 1),
-                                      ),
-                                      child: Material(
-                                        color: Colors.transparent,
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.all(16),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.expense
-                                                    .withOpacity(0.1),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Icon(
-                                                CupertinoIcons
-                                                    .exclamationmark_triangle_fill,
-                                                color: AppColors.expense,
-                                                size: 32,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 24),
-                                            Text('Baca Yaaa!',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                    fontSize: 20,
-                                                    fontWeight: FontWeight.w900,
-                                                    letterSpacing: -0.5,
-                                                    color: Theme.of(context)
-                                                            .textTheme
-                                                            .bodyLarge
-                                                            ?.color ??
-                                                        Colors.black87)),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                                'Ni AI gweh buat untuk manage uang di APP ini, bukan malah buat curhat anjerr, limit coo... *Archen',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                    color: Theme.of(context)
-                                                            .textTheme
-                                                            .bodyMedium
-                                                            ?.color ??
-                                                        Colors.grey,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                    height: 1.5)),
-                                            const SizedBox(height: 32),
-                                            InkWell(
-                                              onTap: () =>
-                                                  Navigator.pop(context),
-                                              child: Container(
-                                                width: double.infinity,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 16),
-                                                decoration: BoxDecoration(
-                                                  color: Theme.of(context)
-                                                              .brightness ==
-                                                          Brightness.dark
-                                                      ? Colors.indigoAccent
-                                                      : Theme.of(context)
-                                                          .primaryColor,
-                                                  borderRadius:
-                                                      BorderRadius.circular(16),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                        color: Colors.black
-                                                            .withOpacity(0.1),
-                                                        blurRadius: 10,
-                                                        offset:
-                                                            const Offset(0, 4)),
-                                                  ],
-                                                ),
-                                                child: Center(
-                                                  child: Text('Siap Kak!',
-                                                      style: TextStyle(
-                                                          color: Theme.of(context)
-                                                                      .brightness ==
-                                                                  Brightness
-                                                                      .dark
-                                                              ? Colors.white
-                                                              : Colors.white,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          fontSize: 14)),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                  child: Builder(
+                                    builder: (dialogCtx) {
+                                      final content = Container(
+                                        padding: const EdgeInsets.all(32),
+                                        decoration: BoxDecoration(
+                                          color: PerformanceService.isBlurEnabled
+                                              ? (Theme.of(context).brightness ==
+                                                      Brightness.dark
+                                                  ? Colors.grey[900]?.withOpacity(0.9)
+                                                  : Colors.white.withOpacity(0.9))
+                                              : (Theme.of(context).brightness ==
+                                                      Brightness.dark
+                                                  ? const Color(0xFF1E1E24)
+                                                  : Colors.white),
+                                          borderRadius: BorderRadius.circular(32),
+                                          border: Border.all(
+                                              color: PerformanceService.isBlurEnabled
+                                                  ? Colors.white.withOpacity(0.5)
+                                                  : Theme.of(context).dividerColor.withOpacity(0.1),
+                                              width: 1),
                                         ),
-                                      ),
-                                    ),
+                                        child: Material(
+                                          color: Colors.transparent,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.all(16),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.expense
+                                                      .withOpacity(0.1),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Icon(
+                                                  CupertinoIcons
+                                                      .exclamationmark_triangle_fill,
+                                                  color: AppColors.expense,
+                                                  size: 32,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 24),
+                                              Text('Baca Yaaa!',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                      fontSize: 20,
+                                                      fontWeight: FontWeight.w900,
+                                                      letterSpacing: -0.5,
+                                                      color: Theme.of(context)
+                                                              .textTheme
+                                                              .bodyLarge
+                                                              ?.color ??
+                                                          Colors.black87)),
+                                              const SizedBox(height: 12),
+                                              Text(
+                                                  'Ni AI gweh buat untuk manage uang di APP ini, bukan malah buat curhat anjerr, limit coo... *Archen',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                      color: Theme.of(context)
+                                                              .textTheme
+                                                              .bodyMedium
+                                                              ?.color ??
+                                                          Colors.grey,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w600,
+                                                      height: 1.5)),
+                                              const SizedBox(height: 32),
+                                              InkWell(
+                                                onTap: () =>
+                                                    Navigator.pop(context),
+                                                child: Container(
+                                                  width: double.infinity,
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                          vertical: 16),
+                                                  decoration: BoxDecoration(
+                                                    color: Theme.of(context)
+                                                                .brightness ==
+                                                            Brightness.dark
+                                                        ? Colors.indigoAccent
+                                                        : Theme.of(context)
+                                                            .primaryColor,
+                                                    borderRadius:
+                                                        BorderRadius.circular(16),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                          color: Colors.black
+                                                              .withOpacity(0.1),
+                                                          blurRadius: 10,
+                                                          offset:
+                                                              const Offset(0, 4)),
+                                                    ],
+                                                  ),
+                                                  child: Center(
+                                                    child: Text('Siap Kak!',
+                                                        style: TextStyle(
+                                                            color: Theme.of(context)
+                                                                        .brightness ==
+                                                                    Brightness
+                                                                        .dark
+                                                                ? Colors.white
+                                                                : Colors.white,
+                                                            fontWeight:
+                                                                FontWeight.w900,
+                                                            fontSize: 14)),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+
+                                      if (!PerformanceService.isBlurEnabled) {
+                                        return content;
+                                      }
+                                      return BackdropFilter(
+                                        filter: ui.ImageFilter.blur(
+                                            sigmaX: 15, sigmaY: 15),
+                                        child: content,
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
@@ -5551,15 +5655,18 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     if (confirm == true) {
       final prefs = await SharedPreferences.getInstance();
       for (var session in _allSessions) {
+        await prefs.remove(_sessionHistoryPref(session['id']));
         await prefs.remove('ai_chat_history_${session['id']}');
       }
-      setState(() {
-        _allSessions.clear();
-        if (_currentSessionId != null) {
-          _currentSessionId = null;
-          _messages = [];
-        }
-      });
+      if (mounted) {
+        setState(() {
+          _allSessions.clear();
+          if (_currentSessionId != null) {
+            _currentSessionId = null;
+            _messages = [];
+          }
+        });
+      }
       _saveSessionsList();
     }
   }
@@ -5725,6 +5832,16 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
             if (isAI)
               MarkdownBody(
                 data: text,
+                onTapLink: (text, href, title) {
+                  if (href != null) {
+                    final uri = Uri.tryParse(href);
+                    // Validasi skema URL: hanya izinkan http dan https untuk keamanan
+                    if (uri != null &&
+                        (uri.scheme == 'http' || uri.scheme == 'https')) {
+                      debugPrint('Safe markdown link tapped: $href');
+                    }
+                  }
+                },
                 styleSheet: MarkdownStyleSheet(
                   p: TextStyle(
                       fontSize: 14,
@@ -5965,13 +6082,10 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
 class _StaggeredReveal extends StatefulWidget {
   final Widget child;
   final int index;
-  final Duration delayStep;
 
   const _StaggeredReveal({
-    super.key,
     required this.child,
     required this.index,
-    this.delayStep = const Duration(milliseconds: 65),
   });
 
   @override
@@ -6005,7 +6119,7 @@ class _StaggeredRevealState extends State<_StaggeredReveal>
       curve: Curves.easeOutCubic,
     ));
 
-    Future.delayed(widget.delayStep * widget.index, () {
+    Future.delayed(const Duration(milliseconds: 65) * widget.index, () {
       if (mounted) {
         _controller.forward();
       }
@@ -6035,7 +6149,6 @@ class _BouncingScaleButton extends StatefulWidget {
   final VoidCallback onTap;
 
   const _BouncingScaleButton({
-    super.key,
     required this.child,
     required this.onTap,
   });
