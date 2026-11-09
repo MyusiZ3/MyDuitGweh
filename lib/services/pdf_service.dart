@@ -117,8 +117,8 @@ class PdfService {
         dateFormat.format(t.date),
         timeFormat.format(t.date),
         t.isIncome ? 'Pemasukan' : 'Pengeluaran',
-        t.category,
-        t.note.isEmpty ? '-' : t.note,
+        _sanitizeCsvField(t.category),
+        t.note.isEmpty ? '-' : _sanitizeCsvField(t.note),
         t.isIncome ? t.amount : -t.amount,
       ]);
     }
@@ -135,6 +135,25 @@ class PdfService {
       filename:
           'Laporan_Keuangan_${DateFormat('yyyyMMdd').format(startDate)}.csv',
     );
+  }
+
+  /// Mitigasi CSV Formula Injection (CWE-1236):
+  /// Menghindari spreadsheet mengeksekusi DDE atau macro berbahaya
+  /// bila teks diawali karakter formula (=, +, -, @, tab, CR).
+  static String _sanitizeCsvField(String text) {
+    if (text.isEmpty) return text;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return text;
+    final firstChar = trimmed[0];
+    if (firstChar == '=' ||
+        firstChar == '+' ||
+        firstChar == '-' ||
+        firstChar == '@' ||
+        firstChar == '\t' ||
+        firstChar == '\r') {
+      return "'$text";
+    }
+    return text;
   }
 
   static pw.Widget _buildPageHeader(DateTime start, DateTime end) {
