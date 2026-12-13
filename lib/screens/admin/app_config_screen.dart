@@ -715,20 +715,20 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           onPressed: () {
                             setState(() {
                               _downloadUrlController.text =
-                                  'https://github.com/myusiZ3/MyDuitGweh/releases/latest/download/app-release.apk';
+                                  'https://github.com/MyusiZ3/MyDuitGweh/releases/latest/download/app-release.apk';
                             });
                           },
                           style: TextButton.styleFrom(
                             backgroundColor:
                                 Theme.of(context).colorScheme.primary.withOpacity(0.08),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+                                horizontal: 14, vertical: 8),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: Icon(CupertinoIcons.rocket_fill,
                               size: 14, color: Theme.of(context).colorScheme.primary),
-                          label: Text('Use GitHub Release',
+                          label: Text('Use GitHub Latest',
                               style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -737,21 +737,28 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                         const SizedBox(width: 8),
                         TextButton.icon(
                           onPressed: () {
+                            final rawVer = _latestVersionController.text.trim();
+                            final cleanVer = rawVer.split('+').first;
+                            if (cleanVer.isEmpty) {
+                              UIHelper.showErrorSnackBar(
+                                  context, 'Isi Latest Version terlebih dahulu.');
+                              return;
+                            }
                             setState(() {
                               _downloadUrlController.text =
-                                  'https://myduitgweh.web.app/bin/app-release.apk';
+                                  'https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
                             });
                           },
                           style: TextButton.styleFrom(
                             backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+                                horizontal: 14, vertical: 8),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
-                          icon: Icon(CupertinoIcons.cloud_upload_fill,
-                              size: 14, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6)),
-                          label: Text('Use Firebase Bin',
+                          icon: Icon(CupertinoIcons.tag_fill,
+                              size: 14, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)),
+                          label: Text('Use Named Release',
                               style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,

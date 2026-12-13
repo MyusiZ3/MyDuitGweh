@@ -142,7 +142,7 @@ if (Test-Path $indexPath) {
     $newContent = $newContent -replace '\{\{VERSION\}\}', $versionName
 
     # Ganti link download rilis APK (baik di tombol download maupun QR code)
-    $newContent = $newContent -replace 'releases/download/v[^/]+/[^"''\s`&]+\.apk', "releases/download/v$versionName/app-release.apk"
+    $newContent = $newContent -replace 'releases/download/v[^/]+/[^"''\s`&]+\.apk', "releases/download/v$versionName/$namedApkName"
 
     # Ganti badge versi, teks tombol download, dan label QR
     $newContent = $newContent -replace '(id="app-version-badge"[^>]*>\s*)v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9]+)?', "`${1}v$versionName"

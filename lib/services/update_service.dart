@@ -21,6 +21,20 @@ class UpdateService {
   static bool _sessionUpdateSkipped = false;
   static String? _skippedVersion;
 
+  static const Set<String> _allowedDownloadHosts = {
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+    'myduitgweh.web.app',
+    'myusiz3.github.io',
+  };
+
+  static String _formatCurrentVersion(PackageInfo info) {
+    return info.buildNumber.isNotEmpty
+        ? '${info.version}+${info.buildNumber}'
+        : info.version;
+  }
+
   /// Cek update secara manual dari UI (misal: About Screen)
   static Future<void> checkUpdateManual(BuildContext context) async {
     UIHelper.showLoadingDialog(context, message: 'toast_update_checking'.tr);
@@ -37,7 +51,7 @@ class UpdateService {
 
       final config = doc.data()!;
       final packageInfo = await PackageInfo.fromPlatform();
-      final currentVersion = packageInfo.version;
+      final currentVersion = _formatCurrentVersion(packageInfo);
       final latestVersion = config['latestVersion'] ?? currentVersion;
       final downloadUrl = config['downloadUrl'] ?? '';
 
@@ -66,7 +80,7 @@ class UpdateService {
   static void syncUpdateDialog(BuildContext context, Map<String, dynamic> config) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
-      final currentVersion = packageInfo.version;
+      final currentVersion = _formatCurrentVersion(packageInfo);
 
       final latestVersion = config['latestVersion'] ?? currentVersion;
       final minVersion = config['minVersion'] ?? currentVersion;
@@ -122,14 +136,11 @@ class UpdateService {
       if (lVal < cVal) return false;
     }
 
-    // Jika versi dasar sama, cek build number jika ada
+    // Bandingkan build number hanya jika keduanya mencantumkan build number
     if (current.contains('+') && latest.contains('+')) {
       int cBuild = int.tryParse(current.split('+')[1]) ?? 0;
       int lBuild = int.tryParse(latest.split('+')[1]) ?? 0;
       return lBuild > cBuild;
-    } else if (latest.contains('+')) {
-      // Latest punya build number, current tidak
-      return true;
     }
 
     return false;
@@ -141,7 +152,10 @@ class UpdateService {
 
     try {
       final parsedUri = Uri.tryParse(url.trim());
-      if (parsedUri == null || parsedUri.scheme.toLowerCase() != 'https' || parsedUri.host.isEmpty) {
+      final isTrustedHost = parsedUri != null &&
+          parsedUri.scheme.toLowerCase() == 'https' &&
+          _allowedDownloadHosts.contains(parsedUri.host.toLowerCase());
+      if (!isTrustedHost) {
         if (context.mounted) {
           UIHelper.showErrorSnackBar(context, 'toast_update_invalid_url'.tr);
         }
@@ -232,38 +246,53 @@ class UpdateService {
       context: context,
       barrierDismissible: false,
       barrierLabel: '',
-      barrierColor: Colors.black.withOpacity(0.5),
-      transitionDuration: const Duration(milliseconds: 300),
+      barrierColor: Colors.black.withOpacity(0.55),
+      transitionDuration: const Duration(milliseconds: 260),
       pageBuilder: (context, anim1, anim2) => Center(
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 32),
+          margin: const EdgeInsets.symmetric(horizontal: 28),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 30,
+                color: Colors.black.withOpacity(0.24),
+                blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(24),
             child: Builder(
               builder: (context) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                final surfaceColor = isDark
+                    ? (PerformanceService.isBlurEnabled
+                        ? const Color(0xEB141416)
+                        : const Color(0xFF141416))
+                    : (PerformanceService.isBlurEnabled
+                        ? Colors.white.withOpacity(0.96)
+                        : Colors.white);
+                final borderColor =
+                    isDark ? AppColors.borderDark : AppColors.borderLight;
+                final textPrimary =
+                    isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+                final textSecondary = isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondary;
+                final primaryBg = isForce
+                    ? AppColors.expense
+                    : (isDark ? AppColors.pastelLime : AppColors.textPrimary);
+                final primaryFg = isForce
+                    ? Colors.white
+                    : (isDark ? AppColors.textOnPastel : Colors.white);
+
                 final content = Container(
-                  padding: const EdgeInsets.all(32),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: PerformanceService.isBlurEnabled
-                        ? Colors.white.withOpacity(0.95)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(32),
-                    border: Border.all(
-                      color: PerformanceService.isBlurEnabled
-                          ? Colors.white.withOpacity(0.5)
-                          : Colors.grey.withOpacity(0.2),
-                      width: 1,
-                    ),
+                    color: surfaceColor,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: borderColor, width: 0.9),
                   ),
                   child: Material(
                     color: Colors.transparent,
@@ -274,106 +303,109 @@ class UpdateService {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(16),
+                              width: 56,
+                              height: 56,
                               decoration: BoxDecoration(
-                                color: (isForce ? Colors.red : Colors.blue)
-                                    .withOpacity(0.1),
+                                color: isForce
+                                    ? AppColors.expense.withOpacity(0.14)
+                                    : (isDark
+                                        ? Colors.white.withOpacity(0.08)
+                                        : Colors.black.withOpacity(0.06)),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 isForce
-                                    ? CupertinoIcons.exclamationmark_triangle_fill
-                                    : CupertinoIcons.arrow_2_circlepath_circle_fill,
-                                color: isForce ? Colors.red : Colors.blue,
-                                size: 40,
+                                    ? CupertinoIcons
+                                        .exclamationmark_triangle_fill
+                                    : CupertinoIcons.arrow_down_circle_fill,
+                                color: isForce
+                                    ? AppColors.expense
+                                    : (isDark
+                                        ? AppColors.pastelLime
+                                        : AppColors.textPrimary),
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              isForce
+                                  ? 'update_force_title'.tr
+                                  : 'update_avail_title'
+                                      .trParams({'version': version}),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                color: textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              downloading
+                                  ? 'update_downloading_desc'.tr
+                                  : isForce
+                                      ? 'update_force_desc'
+                                          .trParams({'version': version})
+                                      : 'update_avail_desc'.tr,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 13.5,
+                                height: 1.45,
                               ),
                             ),
                             const SizedBox(height: 24),
-                            Text(
-                              isForce
-                                  ? 'Pembaruan Wajib!'
-                                  : 'Versi $version Tersedia!',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -1,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              downloading
-                                  ? 'Sedang mengunduh pembaruan. Silakan tunggu sebentar...'
-                                  : isForce
-                                      ? 'Versi saat ini sudah tidak didukung. Silakan perbarui aplikasi ke versi $version untuk tetap bisa menggunakan My Duit Gweh.'
-                                      : 'Ada fitur baru nih! Yuk update aplikasi kamu ke versi terbaru untuk pengalaman yang lebih lancar.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.grey[700],
-                                fontSize: 14,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 32),
                             if (downloading)
                               ValueListenableBuilder<double>(
                                   valueListenable: downloadProgress,
                                   builder: (context, progress, child) {
                                     return Column(
                                       children: [
-                                        Stack(
-                                          alignment: Alignment.center,
-                                          children: [
-                                            SizedBox(
-                                              height: 12,
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                child: LinearProgressIndicator(
-                                                  value: progress < 0 ? null : progress, // null membuat loading jalan terus (indeterminate)
-                                                  backgroundColor: AppColors
-                                                      .primary
-                                                      .withOpacity(0.1),
-                                                  valueColor:
-                                                      const AlwaysStoppedAnimation<
-                                                              Color>(
-                                                          AppColors.primary),
-                                                  minHeight: 12,
-                                                ),
-                                              ),
+                                        ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          child: LinearProgressIndicator(
+                                            value:
+                                                progress < 0 ? null : progress,
+                                            backgroundColor: borderColor,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                              isDark
+                                                  ? AppColors.pastelLime
+                                                  : AppColors.textPrimary,
                                             ),
-                                            // Shimmer reflection effect on the progress bar could be here
-                                          ],
+                                            minHeight: 8,
+                                          ),
                                         ),
-                                        const SizedBox(height: 16),
+                                        const SizedBox(height: 12),
                                         Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.spaceBetween,
                                           children: [
                                             Text(
-                                              progress < 0 ? 'MENGUNDUH...' : 'PERSENTASE',
+                                              progress < 0
+                                                  ? 'update_downloading_label'
+                                                      .tr
+                                                  : 'update_progress_label'.tr,
                                               style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w900,
-                                                letterSpacing: 1.5,
-                                                color: Colors.grey[500],
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.8,
+                                                color: textSecondary,
                                               ),
                                             ),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 10, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.primary,
-                                                borderRadius:
-                                                    BorderRadius.circular(20),
-                                              ),
-                                              child: Text(
-                                                progress < 0 ? '...' : '${(progress * 100).toStringAsFixed(0)}%',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w900,
-                                                  color: Colors.white,
-                                                ),
+                                            Text(
+                                              progress < 0
+                                                  ? '...'
+                                                  : '${(progress * 100).toStringAsFixed(0)}%',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: textPrimary,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures()
+                                                ],
                                               ),
                                             ),
                                           ],
@@ -386,71 +418,57 @@ class UpdateService {
                                 children: [
                                   if (!isForce) ...[
                                     Expanded(
-                                      child: InkWell(
-                                        onTap: () {
-                                          _sessionUpdateSkipped = true;
-                                          _skippedVersion = version;
-                                          Navigator.pop(context);
-                                        },
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 16),
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                            border: Border.all(
-                                                color:
-                                                    Colors.grey.withOpacity(0.2)),
+                                      child: SizedBox(
+                                        height: 46,
+                                        child: OutlinedButton(
+                                          onPressed: () {
+                                            _sessionUpdateSkipped = true;
+                                            _skippedVersion = version;
+                                            Navigator.pop(context);
+                                          },
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: textPrimary,
+                                            side: BorderSide(
+                                                color: borderColor, width: 1),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                            ),
                                           ),
-                                          child: Center(
-                                            child: Text(
-                                              'NANTI SAJA',
-                                              style: TextStyle(
-                                                color: Colors.grey[600],
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 12,
-                                                letterSpacing: 0.5,
-                                              ),
+                                          child: Text(
+                                            'update_later'.tr,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13.5,
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 10),
                                   ],
                                   Expanded(
-                                    child: InkWell(
-                                      onTap: () => startUpdate(context, url),
-                                      borderRadius: BorderRadius.circular(16),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 16),
-                                        decoration: BoxDecoration(
-                                          color: isForce
-                                              ? AppColors.expense
-                                              : AppColors.primary,
-                                          borderRadius: BorderRadius.circular(16),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: (isForce
-                                                      ? AppColors.expense
-                                                      : AppColors.primary)
-                                                  .withOpacity(0.3),
-                                              blurRadius: 15,
-                                              offset: const Offset(0, 8),
-                                            ),
-                                          ],
+                                    child: SizedBox(
+                                      height: 46,
+                                      child: ElevatedButton(
+                                        onPressed: () =>
+                                            startUpdate(context, url),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: primaryBg,
+                                          foregroundColor: primaryFg,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
                                         ),
-                                        child: Center(
-                                          child: Text(
-                                            isForce ? 'PERBARUI' : 'UPDATE',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 12,
-                                              letterSpacing: 0.5,
-                                            ),
+                                        child: Text(
+                                          isForce
+                                              ? 'update_force_btn'.tr
+                                              : 'update_now'.tr,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13.5,
                                           ),
                                         ),
                                       ),
@@ -467,7 +485,7 @@ class UpdateService {
 
                 if (!PerformanceService.isBlurEnabled) return content;
                 return BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                   child: content,
                 );
               },
