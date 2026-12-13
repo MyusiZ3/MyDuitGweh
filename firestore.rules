@@ -107,7 +107,7 @@ service cloud.firestore {
         request.resource.data.owner == request.auth.uid &&
         request.resource.data.walletId is string;
       allow update: if false;
-      allow delete: if request.auth != null && (resource.data.owner == request.auth.uid || isAdmin());
+      allow delete: if request.auth != null && (resource == null || resource.data.owner == request.auth.uid || isAdmin());
     }
 
     match /users/{userId} {

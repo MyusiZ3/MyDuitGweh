@@ -1314,9 +1314,16 @@ class WalletScreenState extends State<WalletScreen>
                                     context, 'wallet_del_success'.tr);
                               } catch (e) {
                                 if (context.mounted) {
-                                  Navigator.of(context).pop();
-                                  UIHelper.showInfoSnackBar(
-                                      context, 'wallet_del_slow'.tr);
+                                  if (e is TimeoutException) {
+                                    Navigator.of(context).pop();
+                                    UIHelper.showInfoSnackBar(
+                                        context, 'wallet_del_slow'.tr);
+                                  } else {
+                                    UIHelper.showErrorSnackBar(
+                                      context,
+                                      'sub_del_failed'.trParams({'error': '$e'}),
+                                    );
+                                  }
                                 }
                               }
                             }

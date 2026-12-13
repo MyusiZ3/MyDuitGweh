@@ -106,15 +106,34 @@ class FirestoreService {
         .collection('transactions')
         .where('walletId', isEqualTo: walletId)
         .get();
-    final batch = _firestore.batch();
-    for (var doc in transactions.docs) {
-      batch.delete(doc.reference);
+
+    // Chunk transaction deletes (Firestore batch max is 500 ops)
+    final docs = transactions.docs;
+    for (int i = 0; i < docs.length; i += 450) {
+      final chunk = docs.sublist(i, i + 450 > docs.length ? docs.length : i + 450);
+      final txBatch = _firestore.batch();
+      for (final doc in chunk) {
+        txBatch.delete(doc.reference);
+      }
+      await txBatch.commit();
     }
+
+    // Delete wallet document itself
+    await walletRef.delete();
+
+    // Best-effort cleanup of wallet_invites (legacy colab wallets may not have this doc)
     if (inviteCode != null && inviteCode.isNotEmpty) {
-      batch.delete(_firestore.collection('wallet_invites').doc(inviteCode));
+      try {
+        final inviteRef =
+            _firestore.collection('wallet_invites').doc(inviteCode);
+        final inviteSnap = await inviteRef.get();
+        if (inviteSnap.exists) {
+          await inviteRef.delete();
+        }
+      } catch (e) {
+        debugPrint('wallet_invites cleanup skipped: $e');
+      }
     }
-    batch.delete(walletRef);
-    await batch.commit();
   }
 
   Future<void> renameWallet(String walletId, String newName) async {
