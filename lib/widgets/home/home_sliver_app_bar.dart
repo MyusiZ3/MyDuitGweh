@@ -49,7 +49,7 @@ class HomeSliverAppBar extends StatelessWidget {
       stretch: true,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      backgroundColor: isDark ? const Color(0xFF121214) : const Color(0xFFF3F1F7),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       expandedHeight: 140,
       collapsedHeight: 70,
       automaticallyImplyLeading: false,
@@ -77,7 +77,7 @@ class HomeSliverAppBar extends StatelessWidget {
         centerTitle: false,
         titlePadding: EdgeInsets.zero,
         background: Container(
-          color: isDark ? const Color(0xFF121214) : const Color(0xFFF3F1F7),
+          color: Theme.of(context).scaffoldBackgroundColor,
         ),
         title: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
