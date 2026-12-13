@@ -566,6 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: AppColors.primary,
                     backgroundColor: Colors.white,
                     child: CustomScrollView(
+                      cacheExtent: 450,
                       physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics()),
                       slivers: [
@@ -595,21 +596,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                 final todayExpense =
                                     todayExpenseSnapshot.data ?? 0.0;
 
-                                return HomeBalanceCard(
-                                  totalBalance: totalBalance,
-                                  netWorth: netWorth,
-                                  todayExpense: todayExpense,
-                                  isBalanceVisible: _isBalanceVisible,
-                                  onToggleVisibility: () {
-                                    setState(() {
-                                      _isBalanceVisible = !_isBalanceVisible;
-                                    });
-                                    SharedPreferences.getInstance()
-                                        .then((prefs) {
-                                      prefs.setBool('${_uid}_show_balance',
-                                          _isBalanceVisible);
-                                    });
-                                  },
+                                return RepaintBoundary(
+                                  child: HomeBalanceCard(
+                                    totalBalance: totalBalance,
+                                    netWorth: netWorth,
+                                    todayExpense: todayExpense,
+                                    isBalanceVisible: _isBalanceVisible,
+                                    onToggleVisibility: () {
+                                      setState(() {
+                                        _isBalanceVisible = !_isBalanceVisible;
+                                      });
+                                      SharedPreferences.getInstance()
+                                          .then((prefs) {
+                                        prefs.setBool('${_uid}_show_balance',
+                                            _isBalanceVisible);
+                                      });
+                                    },
+                                  ),
                                 );
                               },
                             ),
@@ -629,11 +632,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         SliverPadding(
                           padding: const EdgeInsets.only(top: 16),
                           sliver: SliverToBoxAdapter(
-                            child: HomeBentoGrid(
-                              uid: _uid,
-                              monthlyBudget: _monthlyBudget,
-                              netWorth: netWorth,
-                              firestoreService: _firestoreService,
+                            child: RepaintBoundary(
+                              child: HomeBentoGrid(
+                                uid: _uid,
+                                monthlyBudget: _monthlyBudget,
+                                netWorth: netWorth,
+                                firestoreService: _firestoreService,
+                              ),
                             ),
                           ),
                         ),
@@ -659,9 +664,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         SliverPadding(
                           padding: const EdgeInsets.only(bottom: 8),
                           sliver: SliverToBoxAdapter(
-                            child: HomeWalletList(
-                              wallets: wallets,
-                              isBalanceVisible: _isBalanceVisible,
+                            child: RepaintBoundary(
+                              child: HomeWalletList(
+                                wallets: wallets,
+                                isBalanceVisible: _isBalanceVisible,
+                              ),
                             ),
                           ),
                         ),

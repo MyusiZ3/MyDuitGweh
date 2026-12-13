@@ -43,7 +43,7 @@ class NotchedSectionCard extends StatelessWidget {
     final border = borderColor ??
         (isDark ? AppColors.borderDark : AppColors.borderLight);
     final shadow =
-        shadowColor ?? Colors.black.withOpacity(isDark ? 0.25 : 0.04);
+        shadowColor ?? (isDark ? Colors.transparent : Colors.black.withOpacity(0.04));
 
     final pill = pillColor ?? cardBg;
 
@@ -83,7 +83,7 @@ class NotchedSectionCard extends StatelessWidget {
       );
     }
 
-    return cardWidget;
+    return RepaintBoundary(child: cardWidget);
   }
 }
 
@@ -122,8 +122,10 @@ class TopNotchedCardPainter extends CustomPainter {
       notchHeight: notchHeight,
     );
 
-    // 1. Draw Drop Shadow following the notched contour
-    canvas.drawShadow(path, shadowColor, 10, false);
+    // 1. Draw Drop Shadow following the notched contour (skip when transparent)
+    if (shadowColor.alpha > 0) {
+      canvas.drawShadow(path, shadowColor, 10, false);
+    }
 
     // 2. Fill Card
     final fillPaint = Paint()

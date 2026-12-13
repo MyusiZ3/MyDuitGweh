@@ -19,34 +19,61 @@ class HomeWalletList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (wallets.isEmpty) return const SizedBox.shrink();
+    final bgColor = Theme.of(context).scaffoldBackgroundColor;
 
-    return ShaderMask(
-      shaderCallback: (Rect bounds) {
-        return const LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [
-            Colors.transparent,
-            Colors.white,
-            Colors.white,
-            Colors.transparent,
-          ],
-          stops: [0.0, 0.03, 0.97, 1.0],
-        ).createShader(bounds);
-      },
-      blendMode: BlendMode.dstIn,
-      child: SizedBox(
-        height: 76,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          itemCount: wallets.length,
-          itemBuilder: (context, index) {
-            final w = wallets[index];
-            return _buildWalletCard(context, w);
-          },
-        ),
+    return SizedBox(
+      height: 76,
+      child: Stack(
+        children: [
+          ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            cacheExtent: 300,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: wallets.length,
+            itemBuilder: (context, index) {
+              final w = wallets[index];
+              return RepaintBoundary(
+                child: _buildWalletCard(context, w),
+              );
+            },
+          ),
+          // Lightweight edge fades (replaces GPU-heavy ShaderMask saveLayer)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 16,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [bgColor, bgColor.withOpacity(0.0)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 16,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                    colors: [bgColor, bgColor.withOpacity(0.0)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
