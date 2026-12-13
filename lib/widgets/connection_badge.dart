@@ -13,40 +13,71 @@ class ConnectionBadge extends StatefulWidget {
   State<ConnectionBadge> createState() => _ConnectionBadgeState();
 }
 
-class _ConnectionBadgeState extends State<ConnectionBadge> {
+class _ConnectionBadgeState extends State<ConnectionBadge>
+    with WidgetsBindingObserver {
+  static const Duration _pingInterval = Duration(seconds: 30);
   ConnectionQuality _quality = ConnectionQuality.good;
   Timer? _pingTimer;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  bool _isAppActive = true;
+  bool _hasNetwork = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initConnectionCheck();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _isAppActive = true;
+      if (_hasNetwork) {
+        _checkPing();
+        _startPingTimer();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _isAppActive = false;
+      _pingTimer?.cancel();
+      _pingTimer = null;
+    }
+  }
+
+  void _startPingTimer() {
+    _pingTimer?.cancel();
+    if (!_isAppActive || !_hasNetwork) return;
+    _pingTimer = Timer.periodic(_pingInterval, (_) => _checkPing());
   }
 
   void _initConnectionCheck() async {
     // Dengarkan perubahan koneksi
     _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
       if (results.contains(ConnectivityResult.none)) {
+        _hasNetwork = false;
         if (mounted) setState(() => _quality = ConnectionQuality.disconnected);
         _pingTimer?.cancel();
       } else {
-        _checkPing();
-        // Cek secara berkala tiap 10 detik
-        _pingTimer?.cancel();
-        _pingTimer =
-            Timer.periodic(const Duration(seconds: 10), (_) => _checkPing());
+        _hasNetwork = true;
+        if (_isAppActive) {
+          _checkPing();
+          _startPingTimer();
+        }
       }
     });
 
     // Initial check
     final results = await Connectivity().checkConnectivity();
     if (results.contains(ConnectivityResult.none)) {
+      _hasNetwork = false;
       if (mounted) setState(() => _quality = ConnectionQuality.disconnected);
     } else {
-      _checkPing();
-      _pingTimer =
-          Timer.periodic(const Duration(seconds: 10), (_) => _checkPing());
+      _hasNetwork = true;
+      if (_isAppActive) {
+        _checkPing();
+        _startPingTimer();
+      }
     }
   }
 
@@ -82,6 +113,7 @@ class _ConnectionBadgeState extends State<ConnectionBadge> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _connectivitySub?.cancel();
     _pingTimer?.cancel();
     super.dispose();

@@ -26,6 +26,7 @@ class ExpandableTransactionTile extends StatefulWidget {
 
 class _ExpandableTransactionTileState
     extends State<ExpandableTransactionTile> {
+  static final DateFormat _dateFormat = DateFormat('dd MMM yyyy • HH:mm');
   bool _isExpanded = false;
 
   @override
@@ -45,7 +46,7 @@ class _ExpandableTransactionTileState
         ? (t.walletId == wallet.id ? '-' : '+')
         : (t.isIncome ? '+' : '-');
 
-    final dateStr = DateFormat('dd MMM yyyy • HH:mm').format(t.date);
+    final dateStr = _dateFormat.format(t.date);
     final dateSubtitle =
         wallet.isColab ? '$dateStr • ${t.createdByName}' : dateStr;
     final hasNote = t.note.trim().isNotEmpty;

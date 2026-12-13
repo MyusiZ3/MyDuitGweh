@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -256,7 +255,7 @@ class HomeSliverAppBar extends StatelessWidget {
                 radius: 19,
                 backgroundColor: AppColors.primary.withOpacity(0.1),
                 backgroundImage: user?.photoURL != null
-                    ? NetworkImage(user!.photoURL!)
+                    ? ResizeImage(NetworkImage(user!.photoURL!), width: 120)
                     : null,
                 child: user?.photoURL == null
                     ? const Icon(CupertinoIcons.person_fill,

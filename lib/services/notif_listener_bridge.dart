@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,10 @@ class NotifListenerBridge {
   static const _prefKeyEnabled = 'notif_listener_enabled';
 
   static Stream<CapturedNotification>? _notifStream;
+  static StreamSubscription<bool>? _globalConfigSub;
+  static StreamSubscription<CapturedNotification>? _notifEventSub;
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+      _forceSyncSub;
 
   // ─── Singleton-like stream ──────────────────────────────
   static Stream<CapturedNotification> get notificationStream {
@@ -122,8 +127,9 @@ class NotifListenerBridge {
 
   // ─── Init saat app start — sesuaikan dengan status global ──
   static Future<void> initOnAppStart() async {
+    await _globalConfigSub?.cancel();
     // Listen status global
-    globalConfigStream.listen((globalEnabled) async {
+    _globalConfigSub = globalConfigStream.listen((globalEnabled) async {
       if (globalEnabled) {
         final granted = await isAccessGranted();
         if (granted) {
@@ -131,14 +137,16 @@ class NotifListenerBridge {
           // Mulai sync periodic jika belum
           final interval = await NotifSyncService.getSavedInterval();
           await NotifSyncService.scheduleSync(intervalMinutes: interval);
-          
-          // Mulai listen stream data
-          notificationStream.listen((_) {});
+
+          // Mulai listen stream data (pastikan hanya 1 subscription aktif)
+          await _notifEventSub?.cancel();
+          _notifEventSub = notificationStream.listen((_) {});
 
           // Listen for remote force-sync requests from admin
+          await _forceSyncSub?.cancel();
           final uid = FirebaseAuth.instance.currentUser?.uid;
           if (uid != null) {
-            FirebaseFirestore.instance
+            _forceSyncSub = FirebaseFirestore.instance
                 .collection('users')
                 .doc(uid)
                 .collection('notif_config')
@@ -155,9 +163,21 @@ class NotifListenerBridge {
         }
       } else {
         // Matikan total jika admin menonaktifkan fitur secara global
+        await _notifEventSub?.cancel();
+        _notifEventSub = null;
+        await _forceSyncSub?.cancel();
+        _forceSyncSub = null;
         await setEnabled(false);
         await NotifSyncService.cancelSync();
       }
     });
+  }
+
+  /// Hentikan seluruh listener aktif (dipanggil saat logout)
+  static Future<void> stopListening() async {
+    await _notifEventSub?.cancel();
+    _notifEventSub = null;
+    await _forceSyncSub?.cancel();
+    _forceSyncSub = null;
   }
 }

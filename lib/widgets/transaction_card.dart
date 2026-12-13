@@ -5,6 +5,7 @@ import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 
 class TransactionCard extends StatelessWidget {
+  static final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   final TransactionModel transaction;
   final String walletId;
   final bool isFlat;
@@ -87,7 +88,7 @@ class TransactionCard extends StatelessWidget {
                 ),
                 Text(
                   transaction.note.isEmpty
-                      ? DateFormat('dd MMM yyyy').format(transaction.date)
+                      ? _dateFormat.format(transaction.date)
                       : transaction.note,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

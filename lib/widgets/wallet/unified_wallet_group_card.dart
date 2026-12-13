@@ -97,29 +97,21 @@ class UnifiedWalletGroupCard extends StatelessWidget {
             ),
           ),
           Divider(height: 1, thickness: 1, color: dividerColor),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.zero,
-            itemCount: wallets.length,
-            separatorBuilder: (context, index) => Divider(
-              height: 1,
-              thickness: 1,
-              indent: 68,
-              endIndent: 16,
-              color: dividerColor,
+          for (int index = 0; index < wallets.length; index++) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 68,
+                endIndent: 16,
+                color: dividerColor,
+              ),
+            WalletRowItem(
+              wallet: wallets[index],
+              isLast: index == wallets.length - 1,
+              onTap: () => onWalletTap(wallets[index]),
             ),
-            itemBuilder: (context, index) {
-              final wallet = wallets[index];
-              final isLast = index == wallets.length - 1;
-
-              return WalletRowItem(
-                wallet: wallet,
-                isLast: isLast,
-                onTap: () => onWalletTap(wallet),
-              );
-            },
-          ),
+          ],
         ],
       ),
     );

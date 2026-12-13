@@ -25,21 +25,24 @@ class HomeRecentTransactions extends StatefulWidget {
 }
 
 class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
+  static final DateFormat _dateFormat = DateFormat('dd MMMM yyyy');
   late Stream<List<TransactionModel>> _transactionsStream;
+  List<TransactionModel>? _lastTxns;
+  List<_TransactionGroup> _cachedGrouped = const [];
 
   @override
   void initState() {
     super.initState();
-    _transactionsStream =
-        widget.firestoreService.getAllTransactionsStream(widget.walletIds);
+    _transactionsStream = widget.firestoreService
+        .getAllTransactionsStream(widget.walletIds, limit: 80);
   }
 
   @override
   void didUpdateWidget(covariant HomeRecentTransactions oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.walletIds, widget.walletIds)) {
-      _transactionsStream =
-          widget.firestoreService.getAllTransactionsStream(widget.walletIds);
+      _transactionsStream = widget.firestoreService
+          .getAllTransactionsStream(widget.walletIds, limit: 80);
     }
   }
 
@@ -59,7 +62,11 @@ class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
         }
 
         final txns = snapshot.data ?? [];
-        final grouped = _groupTransactions(txns);
+        if (!identical(_lastTxns, txns)) {
+          _lastTxns = txns;
+          _cachedGrouped = _groupTransactions(txns);
+        }
+        final grouped = _cachedGrouped;
         if (grouped.isEmpty) {
           return _buildEmptyState(context);
         }
@@ -165,7 +172,7 @@ class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
     if (date == today) return ToneManager.t('date_today');
     if (date == yesterday) return ToneManager.t('date_yesterday');
 
-    return DateFormat('dd MMMM yyyy').format(date);
+    return _dateFormat.format(date);
   }
 }
 
