@@ -49,10 +49,14 @@ class ReceiptItem {
       qty: rawQty is num ? rawQty.toInt().clamp(1, 999) : 1,
       price: rawPrice is num
           ? rawPrice.toDouble()
-          : (double.tryParse(rawPrice.toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0),
+          : (double.tryParse(
+                  rawPrice.toString().replaceAll(RegExp(r'[^0-9.]'), '')) ??
+              0),
       discount: rawDiscount is num
           ? rawDiscount.toDouble()
-          : (double.tryParse(rawDiscount.toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0),
+          : (double.tryParse(
+                  rawDiscount.toString().replaceAll(RegExp(r'[^0-9.]'), '')) ??
+              0),
       category: (json['category'] ?? fallbackCategory).toString().trim().isEmpty
           ? fallbackCategory
           : (json['category'] ?? fallbackCategory).toString().trim(),
@@ -119,7 +123,9 @@ class ReceiptData {
     return ReceiptData(
       amount: parseNum(json['amount'] ?? json['grand_total']),
       merchant: merchantStr,
-      date: json['date'] != null ? DateTime.tryParse(json['date'].toString()) : null,
+      date: json['date'] != null
+          ? DateTime.tryParse(json['date'].toString())
+          : null,
       category: fallbackCat,
       items: parsedItems,
       totalDiscount: parseNum(json['total_discount']) ?? 0,
@@ -138,10 +144,11 @@ class AIService {
     var cleaned = text;
     // Hapus blok <think>...</think> (biasanya dari model reasoning/R1)
     cleaned = cleaned.replaceAll(RegExp(r'<think>[\s\S]*?<\/think>'), '');
-    
+
     // Hapus jika ada teks "Thought:" atau sejenisnya di awal (opsional)
-    cleaned = cleaned.replaceAll(RegExp(r'^Thought:\s*', caseSensitive: false, multiLine: true), '');
-    
+    cleaned = cleaned.replaceAll(
+        RegExp(r'^Thought:\s*', caseSensitive: false, multiLine: true), '');
+
     return cleaned.trim();
   }
 
@@ -1173,7 +1180,8 @@ $languageInstruction
         }
       }
 
-      return AIService.cleanMessage(finalResponse?.text ?? 'Maaf, jawaban kosong.');
+      return AIService.cleanMessage(
+          finalResponse?.text ?? 'Maaf, jawaban kosong.');
     } catch (e) {
       if (e.toString().contains('QUOTA_EXCEEDED')) rethrow;
       if (e.toString().contains('Invalid API key')) {

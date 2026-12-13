@@ -143,7 +143,9 @@ class DebtCard extends StatelessWidget {
                               fontSize: 12.5,
                               color: accentColor,
                               fontWeight: FontWeight.w600,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
                             ),
                           ),
                         ],

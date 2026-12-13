@@ -35,7 +35,7 @@ import 'services/performance_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // FIX: Force Camera2 implementation to avoid CameraX "Unsupported value" crash on some devices (like Xiaomi)
   if (defaultTargetPlatform == TargetPlatform.android) {
     CameraPlatform.instance = AndroidCamera();
@@ -161,7 +161,8 @@ class _AuthGateState extends State<AuthGate> {
           initialData: FirebaseAuth.instance.currentUser,
           builder: (context, snapshot) {
             final user = snapshot.data;
-            debugPrint('--- AUTH GATE LOG: user=$user, connState=${snapshot.connectionState} ---');
+            debugPrint(
+                '--- AUTH GATE LOG: user=$user, connState=${snapshot.connectionState} ---');
 
             if (snapshot.connectionState == ConnectionState.waiting &&
                 user == null) {
@@ -306,7 +307,7 @@ class _MaintenanceGateWrapperState extends State<MaintenanceGateWrapper> {
           final error = snapshot.error?.toString().toLowerCase() ?? '';
           debugPrint(
               '--- MAINTENANCE GATE: Handling error/missing data: $error ---');
-          
+
           // Fallback to MainNav instead of being stuck in SplashView
           return BiometricLockGate(
             uid: widget.user.uid,
@@ -318,14 +319,15 @@ class _MaintenanceGateWrapperState extends State<MaintenanceGateWrapper> {
         final isMaintenance = data['isMaintenance'] ?? false;
         final maintenanceMsg = data['maintenanceMessage'] ??
             'Aplikasi sedang dalam pemeliharaan rutin.';
-            
+
         // Selalu cek admin untuk menyalakan Security Listener di background
         return FutureBuilder<bool>(
           future: _adminFuture,
           builder: (context, adminSnapshot) {
             final isAdmin = adminSnapshot.data ?? false;
-            debugPrint('--- AUTH GATE: User=${widget.user.email}, isAdmin=$isAdmin');
-            
+            debugPrint(
+                '--- AUTH GATE: User=${widget.user.email}, isAdmin=$isAdmin');
+
             if (isAdmin) {
               SecurityListenerService().startListening(widget.user.uid);
             }
@@ -547,5 +549,3 @@ class SplashView extends StatelessWidget {
     );
   }
 }
-
-

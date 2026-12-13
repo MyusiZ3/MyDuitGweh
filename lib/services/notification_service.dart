@@ -20,7 +20,8 @@ class NotificationService {
     try {
       final String timeZoneName = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(timeZoneName));
-      debugPrint('--- NotificationService: Timezone initialized to $timeZoneName');
+      debugPrint(
+          '--- NotificationService: Timezone initialized to $timeZoneName');
     } catch (e) {
       debugPrint('--- NotificationService: Timezone init error: $e');
       // Fallback ke Asia/Jakarta jika gagal deteksi otomatis

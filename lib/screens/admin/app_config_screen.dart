@@ -448,15 +448,18 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                       style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
-                                          color: Theme.of(context).brightness == Brightness.dark 
-                                              ? Colors.amber.shade200 
+                                          color: Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? Colors.amber.shade200
                                               : Colors.brown)),
                                   Text(
                                       "Jika kamu isi vMin lebih tinggi dari versi yang dipakai user, user TIDAK BISA pakai aplikasi sebelum dia update (WAJIB UPDATE). Gunakan ini hanya untuk update kritikal!",
                                       style: TextStyle(
-                                          fontSize: 10, 
-                                          color: Theme.of(context).brightness == Brightness.dark 
-                                              ? Colors.amber.shade100.withOpacity(0.9) 
+                                          fontSize: 10,
+                                          color: Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? Colors.amber.shade100
+                                                  .withOpacity(0.9)
                                               : Colors.brown)),
                                 ],
                               ),
@@ -525,8 +528,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                 Text(desc,
                     style: TextStyle(
                         fontSize: 12,
-                        color: Theme.of(context).brightness == Brightness.dark 
-                            ? Colors.white70 
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white70
                             : AppColors.textSecondary,
                         height: 1.4)),
               ],
@@ -542,7 +545,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('Global Settings', style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color, fontWeight: FontWeight.w900)),
+        title: Text('Global Settings',
+            style: TextStyle(
+                color: Theme.of(context).textTheme.titleLarge?.color,
+                fontWeight: FontWeight.w900)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -560,8 +566,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionHeader('System & Utility',
-                CupertinoIcons.gear, Colors.black),
+            _buildSectionHeader(
+                'System & Utility', CupertinoIcons.gear, Colors.black),
             _buildPremiumCard(
               child: Column(
                 children: [
@@ -599,8 +605,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           ),
                           child: Icon(
                             _maintenanceMode
-                              ? CupertinoIcons.hammer_fill
-                              : CupertinoIcons.checkmark_circle_fill,
+                                ? CupertinoIcons.hammer_fill
+                                : CupertinoIcons.checkmark_circle_fill,
                             color: _maintenanceMode
                                 ? Colors.white
                                 : Colors.blue.shade700,
@@ -620,8 +626,13 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                     fontWeight: FontWeight.w900,
                                     fontSize: 16,
                                     color: _maintenanceMode
-                                        ? Theme.of(context).colorScheme.onPrimaryContainer
-                                        : Theme.of(context).textTheme.bodyLarge?.color,
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .onPrimaryContainer
+                                        : Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.color,
                                     letterSpacing: -0.5),
                               ),
                               Text(
@@ -631,15 +642,25 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                   style: TextStyle(
                                       fontSize: 11,
                                       color: _maintenanceMode
-                                          ? Theme.of(context).colorScheme.onPrimaryContainer.withOpacity(0.7)
-                                          : Theme.of(context).textTheme.bodySmall?.color)),
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .onPrimaryContainer
+                                              .withOpacity(0.7)
+                                          : Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color)),
                             ],
                           ),
                         ),
                         Switch.adaptive(
                           value: _maintenanceMode,
-                          activeColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                          activeTrackColor: Theme.of(context).colorScheme.onPrimaryContainer.withOpacity(0.2),
+                          activeColor:
+                              Theme.of(context).colorScheme.onPrimaryContainer,
+                          activeTrackColor: Theme.of(context)
+                              .colorScheme
+                              .onPrimaryContainer
+                              .withOpacity(0.2),
                           onChanged: (v) =>
                               setState(() => _maintenanceMode = v),
                         ),
@@ -651,7 +672,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     controller: _maintenanceMsgController,
                     label: 'Pesan Maintenance',
                     icon: CupertinoIcons.chat_bubble_fill,
-                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black,
+                    color: Theme.of(context).textTheme.bodyMedium?.color ??
+                        Colors.black,
                     maxLines: 2,
                   ),
                   const SizedBox(height: 16),
@@ -680,8 +702,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader('Versioning & Update',
-                CupertinoIcons.arrow_down_circle_fill, Theme.of(context).textTheme.titleMedium?.color ?? Colors.black),
+            _buildSectionHeader(
+                'Versioning & Update',
+                CupertinoIcons.arrow_down_circle_fill,
+                Theme.of(context).textTheme.titleMedium?.color ?? Colors.black),
             _buildPremiumCard(
               child: Column(
                 children: [
@@ -689,21 +713,24 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     controller: _minVersionController,
                     label: 'Force Update vMin',
                     icon: CupertinoIcons.checkmark_seal_fill,
-                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black,
+                    color: Theme.of(context).textTheme.bodyMedium?.color ??
+                        Colors.black,
                   ),
                   const SizedBox(height: 16),
                   _buildModernTextField(
                     controller: _latestVersionController,
                     label: 'Latest Version',
                     icon: CupertinoIcons.sparkles,
-                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black,
+                    color: Theme.of(context).textTheme.bodyMedium?.color ??
+                        Colors.black,
                   ),
                   const SizedBox(height: 16),
                   _buildModernTextField(
                     controller: _downloadUrlController,
                     label: 'Download URL (Direct)',
                     icon: CupertinoIcons.link,
-                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black,
+                    color: Theme.of(context).textTheme.bodyMedium?.color ??
+                        Colors.black,
                   ),
                   const SizedBox(height: 8),
                   Align(
@@ -719,20 +746,24 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                             });
                           },
                           style: TextButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withOpacity(0.08),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 8),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: Icon(CupertinoIcons.rocket_fill,
-                              size: 14, color: Theme.of(context).colorScheme.primary),
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary),
                           label: Text('Use GitHub Latest',
                               style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.primary)),
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                         ),
                         const SizedBox(width: 8),
                         TextButton.icon(
@@ -740,8 +771,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                             final rawVer = _latestVersionController.text.trim();
                             final cleanVer = rawVer.split('+').first;
                             if (cleanVer.isEmpty) {
-                              UIHelper.showErrorSnackBar(
-                                  context, 'Isi Latest Version terlebih dahulu.');
+                              UIHelper.showErrorSnackBar(context,
+                                  'Isi Latest Version terlebih dahulu.');
                               return;
                             }
                             setState(() {
@@ -750,19 +781,28 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                             });
                           },
                           style: TextButton.styleFrom(
-                            backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
+                            backgroundColor:
+                                Theme.of(context).dividerColor.withOpacity(0.1),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 8),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: Icon(CupertinoIcons.tag_fill,
-                              size: 14, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)),
+                              size: 14,
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withOpacity(0.7)),
                           label: Text('Use Named Release',
                               style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).textTheme.bodyMedium?.color)),
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.color)),
                         ),
                       ],
                     ),
@@ -773,12 +813,18 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: _isForceUpdate
-                          ? Theme.of(context).colorScheme.errorContainer.withOpacity(0.3)
+                          ? Theme.of(context)
+                              .colorScheme
+                              .errorContainer
+                              .withOpacity(0.3)
                           : Theme.of(context).dividerColor.withOpacity(0.03),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: _isForceUpdate
-                            ? Theme.of(context).colorScheme.error.withOpacity(0.2)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .error
+                                .withOpacity(0.2)
                             : Colors.transparent,
                       ),
                     ),
@@ -788,7 +834,13 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           _isForceUpdate
                               ? CupertinoIcons.exclamationmark_circle
                               : CupertinoIcons.info_circle,
-                          color: _isForceUpdate ? Theme.of(context).colorScheme.error : Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
+                          color: _isForceUpdate
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.color
+                                  ?.withOpacity(0.6),
                           size: 20,
                         ),
                         const SizedBox(width: 12),
@@ -803,7 +855,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                   fontWeight: FontWeight.bold,
                                   color: _isForceUpdate
                                       ? Theme.of(context).colorScheme.error
-                                      : Theme.of(context).textTheme.bodyMedium?.color,
+                                      : Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.color,
                                 ),
                               ),
                               Text(
@@ -812,7 +867,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                     : 'User masih bisa memilih "Nanti Saja"',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Theme.of(context).textTheme.bodySmall?.color,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.color,
                                 ),
                               ),
                             ],
@@ -831,7 +889,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
             ),
             const SizedBox(height: 32),
             _buildSectionHeader(
-                'AI Global Advisor', CupertinoIcons.lightbulb_fill, Theme.of(context).textTheme.titleMedium?.color ?? Colors.black),
+                'AI Global Advisor',
+                CupertinoIcons.lightbulb_fill,
+                Theme.of(context).textTheme.titleMedium?.color ?? Colors.black),
             _buildPremiumCard(
               child: Column(
                 children: [
@@ -840,7 +900,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     decoration: BoxDecoration(
                       color: _advisorEnabled
                           ? Colors.blue.shade700
-                          : Theme.of(context).colorScheme.errorContainer.withOpacity(0.1),
+                          : Theme.of(context)
+                              .colorScheme
+                              .errorContainer
+                              .withOpacity(0.1),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: _advisorEnabled
                           ? [
@@ -859,14 +922,19 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           decoration: BoxDecoration(
                             color: _advisorEnabled
                                 ? Colors.white.withOpacity(0.2)
-                                : Theme.of(context).colorScheme.error.withOpacity(0.1),
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .error
+                                    .withOpacity(0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             _advisorEnabled
                                 ? CupertinoIcons.lightbulb_fill
                                 : CupertinoIcons.power,
-                            color: _advisorEnabled ? Colors.white : Theme.of(context).colorScheme.error,
+                            color: _advisorEnabled
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.error,
                             size: 22,
                           ),
                         ),
@@ -876,23 +944,29 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                  _advisorEnabled
-                                      ? 'Engine Active'
-                                      : 'Engine Suspended',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 16,
-                                      color: _advisorEnabled
-                                          ? Colors.white
-                                          : Theme.of(context).textTheme.bodyLarge?.color,
-                                      letterSpacing: -0.5),
-                                ),
+                                _advisorEnabled
+                                    ? 'Engine Active'
+                                    : 'Engine Suspended',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                    color: _advisorEnabled
+                                        ? Colors.white
+                                        : Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.color,
+                                    letterSpacing: -0.5),
+                              ),
                               Text('Global toggle untuk AI Advisor',
                                   style: TextStyle(
                                       fontSize: 11,
                                       color: _advisorEnabled
                                           ? Colors.white.withOpacity(0.8)
-                                          : Theme.of(context).textTheme.bodySmall?.color)),
+                                          : Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color)),
                             ],
                           ),
                         ),
@@ -910,7 +984,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     value: _advisorProvider,
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: Theme.of(context).dividerColor.withOpacity(0.04),
+                      fillColor:
+                          Theme.of(context).dividerColor.withOpacity(0.04),
                       labelText: 'Engine Provider',
                       labelStyle: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -944,19 +1019,24 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     height: 52,
                     child: ElevatedButton.icon(
                       icon: Icon(CupertinoIcons.lock_fill,
-                          size: 18, color: Theme.of(context).textTheme.bodyMedium?.color),
+                          size: 18,
+                          color: Theme.of(context).textTheme.bodyMedium?.color),
                       label: const Text('MANAGE API KEYS',
                           style: TextStyle(
                               fontWeight: FontWeight.w900, letterSpacing: 0.5)),
                       onPressed: _showAdvisorKeysManager,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).dividerColor.withOpacity(0.05),
-                        foregroundColor: Theme.of(context).textTheme.bodyMedium?.color,
+                        backgroundColor:
+                            Theme.of(context).dividerColor.withOpacity(0.05),
+                        foregroundColor:
+                            Theme.of(context).textTheme.bodyMedium?.color,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                             side: BorderSide(
-                                color: Theme.of(context).dividerColor.withOpacity(0.1))),
+                                color: Theme.of(context)
+                                    .dividerColor
+                                    .withOpacity(0.1))),
                       ),
                     ),
                   ),
@@ -969,7 +1049,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           label: 'Trigger (Trans)',
                           helper: 'Min. tx baru',
                           icon: CupertinoIcons.arrow_right_arrow_left,
-                          color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black,
+                          color:
+                              Theme.of(context).textTheme.bodyMedium?.color ??
+                                  Colors.black,
                           isNumber: true,
                         ),
                       ),
@@ -980,7 +1062,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           label: 'Cooldown (Jam)',
                           helper: 'Jeda analisa',
                           icon: CupertinoIcons.hourglass,
-                          color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black,
+                          color:
+                              Theme.of(context).textTheme.bodyMedium?.color ??
+                                  Colors.black,
                           isNumber: true,
                         ),
                       ),
@@ -990,8 +1074,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            _buildSectionHeader('User Survey (Satisfaction)',
-                CupertinoIcons.hand_thumbsup_fill, Theme.of(context).textTheme.titleMedium?.color ?? Colors.black),
+            _buildSectionHeader(
+                'User Survey (Satisfaction)',
+                CupertinoIcons.hand_thumbsup_fill,
+                Theme.of(context).textTheme.titleMedium?.color ?? Colors.black),
             _buildPremiumCard(
               child: Column(
                 children: [
@@ -1024,13 +1110,16 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           decoration: BoxDecoration(
                             color: _surveyEnabled
                                 ? Colors.white.withOpacity(0.2)
-                                : Theme.of(context).dividerColor.withOpacity(0.1),
+                                : Theme.of(context)
+                                    .dividerColor
+                                    .withOpacity(0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             CupertinoIcons.hand_thumbsup_fill,
-                            color:
-                                _surveyEnabled ? Colors.white : Theme.of(context).hintColor,
+                            color: _surveyEnabled
+                                ? Colors.white
+                                : Theme.of(context).hintColor,
                             size: 22,
                           ),
                         ),
@@ -1048,7 +1137,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                     fontSize: 16,
                                     color: _surveyEnabled
                                         ? Colors.white
-                                        : Theme.of(context).textTheme.bodyLarge?.color,
+                                        : Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.color,
                                     letterSpacing: -0.5),
                               ),
                               Text('Aktifkan survei kepuasan user',
@@ -1056,7 +1148,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                       fontSize: 11,
                                       color: _surveyEnabled
                                           ? Colors.white.withOpacity(0.8)
-                                          : Theme.of(context).textTheme.bodySmall?.color)),
+                                          : Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color)),
                             ],
                           ),
                         ),
@@ -1088,7 +1183,7 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     label: 'Umur Akun (Hari)',
                     value:
                         double.tryParse(_surveyMinAccountAgeController.text) ??
-                        0,
+                            0,
                     min: 0,
                     max: 30,
                     divisions: 30,
@@ -1111,8 +1206,10 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
-                            color: Theme.of(context).colorScheme.onPrimary, strokeWidth: 2))
-                    : Icon(CupertinoIcons.floppy_disk, color: Theme.of(context).colorScheme.onPrimary),
+                            color: Theme.of(context).colorScheme.onPrimary,
+                            strokeWidth: 2))
+                    : Icon(CupertinoIcons.floppy_disk,
+                        color: Theme.of(context).colorScheme.onPrimary),
                 label: Text(_isSaving ? 'Saving...' : 'Publish Configurations'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
@@ -1159,7 +1256,11 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8))),
+                    color: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.color
+                        ?.withOpacity(0.8))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
@@ -1234,7 +1335,11 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
             fontWeight: FontWeight.bold, color: Theme.of(context).hintColor),
         helperText: helper,
         helperStyle: const TextStyle(fontSize: 10),
-        prefixIcon: Icon(icon, color: color == Colors.black ? Theme.of(context).iconTheme.color : color, size: 20),
+        prefixIcon: Icon(icon,
+            color: color == Colors.black
+                ? Theme.of(context).iconTheme.color
+                : color,
+            size: 20),
         filled: true,
         fillColor: Theme.of(context).dividerColor.withOpacity(0.04),
         border: OutlineInputBorder(
@@ -1263,7 +1368,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
               blurRadius: 15,
               offset: const Offset(0, 8)),
         ],
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        border:
+            Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
       ),
       child: child,
     );
@@ -1283,7 +1389,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
         decoration: BoxDecoration(
           color: Theme.of(context).dividerColor.withOpacity(0.04),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          border: Border.all(
+              color: Theme.of(context).dividerColor.withOpacity(0.1)),
         ),
         child: Row(
           children: [
@@ -1298,8 +1405,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     children: [
                       Icon(CupertinoIcons.time,
                           size: 14,
-                          color:
-                              value != null ? Theme.of(context).colorScheme.primary : Colors.grey),
+                          color: value != null
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.grey),
                       const SizedBox(width: 4),
                       Text(
                         value != null
@@ -1308,7 +1416,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: value != null ? Theme.of(context).textTheme.bodyMedium?.color : Colors.grey,
+                          color: value != null
+                              ? Theme.of(context).textTheme.bodyMedium?.color
+                              : Colors.grey,
                         ),
                       ),
                     ],
@@ -1406,7 +1516,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                border: Border.all(
+                    color: Theme.of(context).dividerColor.withOpacity(0.1)),
               ),
               child: ListTile(
                 contentPadding:
@@ -1487,7 +1598,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
               height: MediaQuery.of(context).size.height * 0.85,
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
                 children: [
@@ -1504,8 +1616,7 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                     padding: EdgeInsets.all(16.0),
                     child: Text('Kelola API Keys Advisor',
                         style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold)),
+                            fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
                   Expanded(
                       child: ListView(
@@ -1515,10 +1626,14 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).dividerColor.withOpacity(0.05),
+                              color: Theme.of(context)
+                                  .dividerColor
+                                  .withOpacity(0.05),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                  color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                                  color: Theme.of(context)
+                                      .dividerColor
+                                      .withOpacity(0.1)),
                             ),
                             child: Column(
                               children: [
@@ -1526,10 +1641,12 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                   children: [
                                     DropdownButtonFormField<String>(
                                       value: addType,
-                                      dropdownColor: Theme.of(context).cardColor,
+                                      dropdownColor:
+                                          Theme.of(context).cardColor,
                                       decoration: InputDecoration(
                                         labelText: 'Tipe Key',
-                                        labelStyle: TextStyle(color: Theme.of(context).hintColor),
+                                        labelStyle: TextStyle(
+                                            color: Theme.of(context).hintColor),
                                         filled: true,
                                         fillColor: Theme.of(context).cardColor,
                                         border: OutlineInputBorder(
@@ -1550,10 +1667,15 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                     const SizedBox(height: 12),
                                     TextField(
                                       controller: newKeyController,
-                                      style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
+                                      style: TextStyle(
+                                          color: Theme.of(context)
+                                              .textTheme
+                                              .bodyLarge
+                                              ?.color),
                                       decoration: InputDecoration(
                                         labelText: 'API Key',
-                                        labelStyle: TextStyle(color: Theme.of(context).hintColor),
+                                        labelStyle: TextStyle(
+                                            color: Theme.of(context).hintColor),
                                         filled: true,
                                         fillColor: Theme.of(context).cardColor,
                                         border: OutlineInputBorder(
@@ -1631,8 +1753,12 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                               }
                                             },
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: Theme.of(context).colorScheme.primary,
-                                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        foregroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimary,
                                         shape: RoundedRectangleBorder(
                                             borderRadius:
                                                 BorderRadius.circular(12)),
@@ -1642,7 +1768,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                                               width: 16,
                                               height: 16,
                                               child: CircularProgressIndicator(
-                                                  color: Theme.of(context).colorScheme.onPrimary,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onPrimary,
                                                   strokeWidth: 2))
                                           : const Text('Simpan Key'),
                                     ),
@@ -1665,8 +1793,12 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                               onPressed: () =>
                                   setModalState(() => isAdding = true),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: Theme.of(context).textTheme.bodyMedium?.color,
-                                side: BorderSide(color: Theme.of(context).dividerColor),
+                                foregroundColor: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.color,
+                                side: BorderSide(
+                                    color: Theme.of(context).dividerColor),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14)),
                               ),
@@ -1680,7 +1812,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                         const SizedBox(height: 8),
                         if (_geminiKeys.isEmpty)
                           Text('Belum ada data.',
-                              style: TextStyle(color: Theme.of(context).hintColor)),
+                              style: TextStyle(
+                                  color: Theme.of(context).hintColor)),
                         ..._geminiKeys.asMap().entries.map((entry) =>
                             _buildKeyItem(entry.value, 'gemini', entry.key,
                                 () async {
@@ -1764,10 +1897,12 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
+          border: Border.all(
+              color: Theme.of(context).dividerColor.withOpacity(0.04)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.02),
+              color: Colors.black.withOpacity(
+                  Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.02),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -1797,7 +1932,8 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
               ),
               subtitle: Text(
                 '${isGroq ? "Groq" : "Gemini"} Config #${index + 1}',
-                style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
+                style:
+                    TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline_rounded,

@@ -42,12 +42,12 @@ void showCreateWalletSheet(BuildContext context) {
         final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
         final backgroundColor =
             isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
-        final sectionColor =
-            isDark ? const Color(0xFF27272A) : Colors.white;
+        final sectionColor = isDark ? const Color(0xFF27272A) : Colors.white;
         final primaryAccent =
             isDark ? const Color(0xFFE4E4E7) : const Color(0xFF18181B);
-        final iconBgColor =
-            isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05);
+        final iconBgColor = isDark
+            ? Colors.white.withOpacity(0.08)
+            : Colors.black.withOpacity(0.05);
         final iconColor =
             isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
         final borderColor = isDark
@@ -64,8 +64,7 @@ void showCreateWalletSheet(BuildContext context) {
           ),
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
@@ -101,7 +100,8 @@ void showCreateWalletSheet(BuildContext context) {
                     TextButton(
                       onPressed: () => Navigator.pop(sbCtx),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -125,8 +125,7 @@ void showCreateWalletSheet(BuildContext context) {
                     TextButton(
                       onPressed: () async {
                         if (nameController.text.isNotEmpty) {
-                          final isOnline =
-                              await ConnectivityService.isOnline();
+                          final isOnline = await ConnectivityService.isOnline();
 
                           if (selectedType == 'debt') {
                             if (totalAmountController.text.isEmpty ||
@@ -169,7 +168,8 @@ void showCreateWalletSheet(BuildContext context) {
                               Navigator.pop(sbCtx);
                               UIHelper.showSuccessSnackBar(
                                 sbCtx,
-                                'wallet_debt_added'.trParams({'title': debtTitle}),
+                                'wallet_debt_added'
+                                    .trParams({'title': debtTitle}),
                               );
                             } catch (e) {
                               if (sbCtx.mounted) {
@@ -229,7 +229,8 @@ void showCreateWalletSheet(BuildContext context) {
                         }
                       },
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -353,10 +354,13 @@ void showCreateWalletSheet(BuildContext context) {
                                             TextCapitalization.words,
                                         style: TextStyle(
                                           fontSize: 15,
-                                          color: isDark ? Colors.white : Colors.black87,
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.black87,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: 'wallet_debt_friend_hint'.tr,
+                                          hintText:
+                                              'wallet_debt_friend_hint'.tr,
                                           hintStyle: TextStyle(
                                               fontSize: 15,
                                               color: isDark
@@ -367,15 +371,19 @@ void showCreateWalletSheet(BuildContext context) {
                                           focusedBorder: InputBorder.none,
                                           filled: false,
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 8, vertical: 10),
                                         ),
                                         onChanged: (val) {
                                           setModalState(() {
                                             if (val.isNotEmpty) {
-                                              nameController.text =
-                                                  debtType == 'payable'
-                                                      ? 'wallet_debt_prefix_payable'.trParams({'name': val})
-                                                      : 'wallet_debt_prefix_receivable'.trParams({'name': val});
+                                              nameController.text = debtType ==
+                                                      'payable'
+                                                  ? 'wallet_debt_prefix_payable'
+                                                      .trParams({'name': val})
+                                                  : 'wallet_debt_prefix_receivable'
+                                                      .trParams({'name': val});
                                             } else {
                                               nameController.text = '';
                                             }
@@ -404,21 +412,27 @@ void showCreateWalletSheet(BuildContext context) {
                                             withThumbnail: false,
                                           );
                                           if (!sbCtx.mounted) return;
-                                          _showContactPicker(
-                                              sbCtx, allContacts, (contact) {
+                                          _showContactPicker(sbCtx, allContacts,
+                                              (contact) {
                                             setModalState(() {
                                               debtorNameController.text =
                                                   contact.displayName;
                                               if (contact.phones.isNotEmpty) {
                                                 debtorPhoneController.text =
-                                                    contact
-                                                        .phones.first.number;
+                                                    contact.phones.first.number;
                                               }
-                                              nameController
-                                                  .text = debtType ==
+                                              nameController.text = debtType ==
                                                       'payable'
-                                                  ? 'wallet_debt_prefix_payable'.trParams({'name': contact.displayName})
-                                                  : 'wallet_debt_prefix_receivable'.trParams({'name': contact.displayName});
+                                                  ? 'wallet_debt_prefix_payable'
+                                                      .trParams({
+                                                      'name':
+                                                          contact.displayName
+                                                    })
+                                                  : 'wallet_debt_prefix_receivable'
+                                                      .trParams({
+                                                      'name':
+                                                          contact.displayName
+                                                    });
                                             });
                                           });
                                         }
@@ -428,9 +442,7 @@ void showCreateWalletSheet(BuildContext context) {
                                 ),
                               ),
                               Divider(
-                                  height: 1,
-                                  indent: 62,
-                                  color: borderColor),
+                                  height: 1, indent: 62, color: borderColor),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 6),
@@ -452,7 +464,9 @@ void showCreateWalletSheet(BuildContext context) {
                                         keyboardType: TextInputType.phone,
                                         style: TextStyle(
                                           fontSize: 15,
-                                          color: isDark ? Colors.white : Colors.black87,
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.black87,
                                         ),
                                         decoration: InputDecoration(
                                           hintText: 'wallet_debt_phone_hint'.tr,
@@ -466,7 +480,9 @@ void showCreateWalletSheet(BuildContext context) {
                                           focusedBorder: InputBorder.none,
                                           filled: false,
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 8, vertical: 10),
                                         ),
                                       ),
                                     ),
@@ -474,21 +490,22 @@ void showCreateWalletSheet(BuildContext context) {
                                 ),
                               ),
                               Divider(
-                                  height: 1,
-                                  indent: 62,
-                                  color: borderColor),
-                              _buildIOSRadioTile(sbCtx, setModalState,
-                                  'wallet_debt_payable'.tr, 'payable', debtType, (v) {
+                                  height: 1, indent: 62, color: borderColor),
+                              _buildIOSRadioTile(
+                                  sbCtx,
+                                  setModalState,
+                                  'wallet_debt_payable'.tr,
+                                  'payable',
+                                  debtType, (v) {
                                 debtType = v;
                                 if (debtorNameController.text.isNotEmpty) {
                                   nameController.text =
-                                      'wallet_debt_prefix_payable'.trParams({'name': debtorNameController.text});
+                                      'wallet_debt_prefix_payable'.trParams(
+                                          {'name': debtorNameController.text});
                                 }
                               }),
                               Divider(
-                                  height: 1,
-                                  indent: 62,
-                                  color: borderColor),
+                                  height: 1, indent: 62, color: borderColor),
                               _buildIOSRadioTile(
                                   sbCtx,
                                   setModalState,
@@ -498,13 +515,12 @@ void showCreateWalletSheet(BuildContext context) {
                                 debtType = v;
                                 if (debtorNameController.text.isNotEmpty) {
                                   nameController.text =
-                                      'wallet_debt_prefix_receivable'.trParams({'name': debtorNameController.text});
+                                      'wallet_debt_prefix_receivable'.trParams(
+                                          {'name': debtorNameController.text});
                                 }
                               }),
                               Divider(
-                                  height: 1,
-                                  indent: 16,
-                                  color: borderColor),
+                                  height: 1, indent: 16, color: borderColor),
                             ],
 
                             // Name Controller Input
@@ -533,17 +549,21 @@ void showCreateWalletSheet(BuildContext context) {
                                   Expanded(
                                     child: TextField(
                                       controller: nameController,
-                                      textCapitalization: TextCapitalization.words,
+                                      textCapitalization:
+                                          TextCapitalization.words,
                                       style: TextStyle(
                                         fontSize: 15,
-                                        color: isDark ? Colors.white : Colors.black87,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black87,
                                       ),
                                       decoration: InputDecoration(
                                         hintText: selectedType == 'colab'
                                             ? 'wallet_name_hint_colab'.tr
                                             : selectedType == 'debt'
                                                 ? 'wallet_name_hint_debt'.tr
-                                                : 'wallet_name_hint_personal'.tr,
+                                                : 'wallet_name_hint_personal'
+                                                    .tr,
                                         hintStyle: TextStyle(
                                             fontSize: 15,
                                             color: isDark
@@ -554,7 +574,9 @@ void showCreateWalletSheet(BuildContext context) {
                                         focusedBorder: InputBorder.none,
                                         filled: false,
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 10),
                                       ),
                                     ),
                                   ),
@@ -613,21 +635,27 @@ void showCreateWalletSheet(BuildContext context) {
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 18,
-                                          color: isDark ? Colors.white : Colors.black,
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.black,
                                         ),
                                         decoration: InputDecoration(
                                           hintText: '0',
                                           hintStyle: TextStyle(
                                             fontWeight: FontWeight.w700,
                                             fontSize: 18,
-                                            color: isDark ? Colors.white38 : Colors.black38,
+                                            color: isDark
+                                                ? Colors.white38
+                                                : Colors.black38,
                                           ),
                                           border: InputBorder.none,
                                           enabledBorder: InputBorder.none,
                                           focusedBorder: InputBorder.none,
                                           filled: false,
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 8, vertical: 10),
                                         ),
                                       ),
                                     ),
@@ -635,18 +663,19 @@ void showCreateWalletSheet(BuildContext context) {
                                 ),
                               ),
                               Divider(
-                                  height: 1,
-                                  indent: 16,
-                                  color: borderColor),
+                                  height: 1, indent: 16, color: borderColor),
                               StreamBuilder<List<WalletModel>>(
                                 stream: walletsStream,
                                 builder: (ctx, snapshot) {
-                                  if (!snapshot.hasData) return const SizedBox.shrink();
+                                  if (!snapshot.hasData) {
+                                    return const SizedBox.shrink();
+                                  }
                                   final wallets = snapshot.data!
                                       .where((w) => !w.isDebt)
                                       .toList();
                                   final WalletModel? selectedWallet =
-                                      (selectedWalletId != null && wallets.isNotEmpty)
+                                      (selectedWalletId != null &&
+                                              wallets.isNotEmpty)
                                           ? wallets.firstWhere(
                                               (w) => w.id == selectedWalletId,
                                               orElse: () => wallets.first)
@@ -656,17 +685,18 @@ void showCreateWalletSheet(BuildContext context) {
                                     onTap: wallets.isEmpty
                                         ? null
                                         : () => _showWalletPicker(
-                                              sbCtx, wallets, (wallet) {
-                                            setModalState(
-                                                () => selectedWalletId = wallet.id);
-                                          }),
+                                                sbCtx, wallets, (wallet) {
+                                              setModalState(() =>
+                                                  selectedWalletId = wallet.id);
+                                            }),
                                     leading: Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
                                         color: iconBgColor,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: Icon(CupertinoIcons.creditcard_fill,
+                                      child: Icon(
+                                          CupertinoIcons.creditcard_fill,
                                           size: 16,
                                           color: iconColor),
                                     ),
@@ -691,8 +721,7 @@ void showCreateWalletSheet(BuildContext context) {
                                                   ? Colors.white38
                                                   : Colors.black38)),
                                     ),
-                                    trailing: Icon(
-                                        CupertinoIcons.chevron_right,
+                                    trailing: Icon(CupertinoIcons.chevron_right,
                                         size: 14,
                                         color: isDark
                                             ? Colors.white38
@@ -715,28 +744,30 @@ void showCreateWalletSheet(BuildContext context) {
                             }
                           },
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                              child: Text.rich(
-                                TextSpan(
-                                  text: 'wallet_have_invite_code'.tr,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark ? Colors.white60 : Colors.black54,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text: 'wallet_join_action'.tr,
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? AppColors.pastelLime
-                                            : AppColors.textPrimary,
-                                        fontWeight: FontWeight.w700,
-                                        decoration: TextDecoration.underline,
-                                      ),
-                                    ),
-                                  ],
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 16),
+                            child: Text.rich(
+                              TextSpan(
+                                text: 'wallet_have_invite_code'.tr,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color:
+                                      isDark ? Colors.white60 : Colors.black54,
                                 ),
+                                children: [
+                                  TextSpan(
+                                    text: 'wallet_join_action'.tr,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? AppColors.pastelLime
+                                          : AppColors.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ),
                           ),
                         ),
                       ),
@@ -779,7 +810,8 @@ void showJoinWalletSheet(BuildContext context) {
         final backgroundColor =
             isDark ? const Color(0xFF18181B) : const Color(0xFFF2F2F7);
         final sectionColor = isDark ? const Color(0xFF27272A) : Colors.white;
-        final primaryAccent = isDark ? AppColors.pastelLime : AppColors.textPrimary;
+        final primaryAccent =
+            isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
         final safeBottom = MediaQuery.of(sbCtx).padding.bottom;
         return Container(
@@ -790,8 +822,7 @@ void showJoinWalletSheet(BuildContext context) {
           ),
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(20)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -853,8 +884,7 @@ void showJoinWalletSheet(BuildContext context) {
                               try {
                                 final success =
                                     await firestoreService.joinWalletByCode(
-                                        codeController.text.toUpperCase(),
-                                        uid);
+                                        codeController.text.toUpperCase(), uid);
                                 if (!sbCtx.mounted) return;
                                 if (success) {
                                   Navigator.pop(sbCtx);
@@ -880,8 +910,7 @@ void showJoinWalletSheet(BuildContext context) {
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2))
+                              child: CircularProgressIndicator(strokeWidth: 2))
                           : Text(
                               'wallet_join_btn'.tr,
                               style: TextStyle(
@@ -1030,7 +1059,8 @@ Widget _buildIOSRadioTile(BuildContext context, StateSetter setState,
     String title, String value, String groupValue, Function(String) onSelect) {
   final isSelected = value == groupValue;
   final isDark = Theme.of(context).brightness == Brightness.dark;
-  final activeColor = isDark ? const Color(0xFFE4E4E7) : const Color(0xFF18181B);
+  final activeColor =
+      isDark ? const Color(0xFFE4E4E7) : const Color(0xFF18181B);
 
   return InkWell(
     onTap: () => setState(() => onSelect(value)),
@@ -1083,8 +1113,7 @@ void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
           height: MediaQuery.of(sbCtx).size.height * 0.75,
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
@@ -1231,8 +1260,8 @@ void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
   );
 }
 
-void _showContactPicker(BuildContext context, List<Contact> contacts,
-    Function(Contact) onSelect) {
+void _showContactPicker(
+    BuildContext context, List<Contact> contacts, Function(Contact) onSelect) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final safeBottom = MediaQuery.of(context).padding.bottom;
 
@@ -1260,7 +1289,8 @@ void _showContactPicker(BuildContext context, List<Contact> contacts,
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text('wallet_pick_contact'.tr,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           ),
           Expanded(
             child: ListView.builder(

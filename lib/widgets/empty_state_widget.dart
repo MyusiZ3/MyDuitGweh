@@ -29,7 +29,8 @@ class EmptyStateWidget extends StatelessWidget {
     final btnText = isDark ? AppColors.textOnPastel : Colors.white;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: paddingVertical),
+      padding:
+          EdgeInsets.symmetric(horizontal: 24.0, vertical: paddingVertical),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

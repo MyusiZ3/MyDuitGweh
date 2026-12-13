@@ -82,7 +82,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-                  primary: isDark ? AppColors.pastelLime : AppColors.textPrimary,
+                  primary:
+                      isDark ? AppColors.pastelLime : AppColors.textPrimary,
                   onPrimary: isDark ? AppColors.textOnPastel : Colors.white,
                 ),
           ),
@@ -195,8 +196,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Widget _buildFormField(TextEditingController controller, String hint) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final focusColor =
-        isDark ? AppColors.pastelLime : AppColors.textPrimary;
+    final focusColor = isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
     return TextFormField(
       controller: controller,
@@ -212,10 +212,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-          color: (isDark
-                  ? AppColors.textSecondaryDark
-                  : AppColors.textSecondary)
-              .withOpacity(0.6),
+          color:
+              (isDark ? AppColors.textSecondaryDark : AppColors.textSecondary)
+                  .withOpacity(0.6),
         ),
         filled: _isEditing,
         fillColor: _isEditing
@@ -306,8 +305,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ],
       ),
       body: _isLoading
-          ? Center(
-              child: CircularProgressIndicator(color: actionColor))
+          ? Center(child: CircularProgressIndicator(color: actionColor))
           : SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: Padding(

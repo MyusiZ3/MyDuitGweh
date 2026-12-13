@@ -8,8 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-
-
 import '../models/transaction_model.dart';
 
 class SecurityService {
@@ -73,7 +71,7 @@ class SecurityService {
         .collection('security_logs')
         .where('isRead', isEqualTo: false)
         .get();
-    
+
     if (unread.docs.isEmpty) return;
 
     final batch = _firestore.batch();
@@ -89,7 +87,7 @@ class SecurityService {
       'isMaintenance': enable,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    
+
     await logEvent(
       type: 'EMERGENCY_ACTION',
       severity: 'critical',

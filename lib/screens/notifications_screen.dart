@@ -187,8 +187,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     required VoidCallback onDismissed,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final deleteColor =
-        isDark ? AppColors.expense : const Color(0xFFDC2626);
+    final deleteColor = isDark ? AppColors.expense : const Color(0xFFDC2626);
 
     return Dismissible(
       key: Key(id),
@@ -263,9 +262,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         color: surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: type == 'urgent'
-              ? accentColor.withOpacity(0.35)
-              : borderColor,
+          color: type == 'urgent' ? accentColor.withOpacity(0.35) : borderColor,
           width: 0.8,
         ),
       ),
@@ -496,8 +493,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor:
                     isDark ? AppColors.pastelLime : AppColors.textPrimary,
-                foregroundColor:
-                    isDark ? AppColors.textOnPastel : Colors.white,
+                foregroundColor: isDark ? AppColors.textOnPastel : Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 minimumSize: const Size(0, 40),
@@ -507,7 +503,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
               child: Text(
                 'notif_accept'.tr,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -529,7 +526,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
               child: Text(
                 'notif_reject'.tr,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
           ),

@@ -27,16 +27,16 @@ class FirestoreService {
         .where('members', arrayContains: uid)
         .snapshots()
         .map((snapshot) {
-          final list = snapshot.docs
-              .map((doc) => WalletModel.fromJson(doc.data(), docId: doc.id))
-              .toList();
-          list.sort((a, b) {
-            final cmp = b.balance.compareTo(a.balance);
-            if (cmp != 0) return cmp;
-            return b.createdAt.compareTo(a.createdAt);
-          });
-          return list;
-        });
+      final list = snapshot.docs
+          .map((doc) => WalletModel.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) {
+        final cmp = b.balance.compareTo(a.balance);
+        if (cmp != 0) return cmp;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+      return list;
+    });
   }
 
   Stream<List<WalletModel>> getPersonalWalletsStream(String uid) {
@@ -46,16 +46,16 @@ class FirestoreService {
         .where('type', isEqualTo: 'personal')
         .snapshots()
         .map((snapshot) {
-          final list = snapshot.docs
-              .map((doc) => WalletModel.fromJson(doc.data(), docId: doc.id))
-              .toList();
-          list.sort((a, b) {
-            final cmp = b.balance.compareTo(a.balance);
-            if (cmp != 0) return cmp;
-            return b.createdAt.compareTo(a.createdAt);
-          });
-          return list;
-        });
+      final list = snapshot.docs
+          .map((doc) => WalletModel.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) {
+        final cmp = b.balance.compareTo(a.balance);
+        if (cmp != 0) return cmp;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+      return list;
+    });
   }
 
   Stream<List<WalletModel>> getColabWalletsStream(String uid) {
@@ -65,16 +65,16 @@ class FirestoreService {
         .where('type', isEqualTo: 'colab')
         .snapshots()
         .map((snapshot) {
-          final list = snapshot.docs
-              .map((doc) => WalletModel.fromJson(doc.data(), docId: doc.id))
-              .toList();
-          list.sort((a, b) {
-            final cmp = b.balance.compareTo(a.balance);
-            if (cmp != 0) return cmp;
-            return b.createdAt.compareTo(a.createdAt);
-          });
-          return list;
-        });
+      final list = snapshot.docs
+          .map((doc) => WalletModel.fromJson(doc.data(), docId: doc.id))
+          .toList();
+      list.sort((a, b) {
+        final cmp = b.balance.compareTo(a.balance);
+        if (cmp != 0) return cmp;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+      return list;
+    });
   }
 
   Future<String> createWallet(WalletModel wallet) async {
@@ -110,7 +110,8 @@ class FirestoreService {
     // Chunk transaction deletes (Firestore batch max is 500 ops)
     final docs = transactions.docs;
     for (int i = 0; i < docs.length; i += 450) {
-      final chunk = docs.sublist(i, i + 450 > docs.length ? docs.length : i + 450);
+      final chunk =
+          docs.sublist(i, i + 450 > docs.length ? docs.length : i + 450);
       final txBatch = _firestore.batch();
       for (final doc in chunk) {
         txBatch.delete(doc.reference);
@@ -145,8 +146,7 @@ class FirestoreService {
   String _generateInviteCode() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     final rng = Random.secure();
-    return List.generate(6, (index) => chars[rng.nextInt(chars.length)])
-        .join();
+    return List.generate(6, (index) => chars[rng.nextInt(chars.length)]).join();
   }
 
   Future<bool> joinWalletByCode(String code, String uid) async {
@@ -172,8 +172,6 @@ class FirestoreService {
     }
   }
 
-
-
   Future<void> addTransaction(TransactionModel transaction) async {
     final customTxId = _generateProfessionalId('TX');
     final batch = _firestore.batch();
@@ -185,15 +183,19 @@ class FirestoreService {
     final userRef = _firestore.collection('users').doc(transaction.createdBy);
 
     batch.set(transactionRef, transaction.copyWith(id: customTxId).toJson());
-    
+
     if (transaction.isTransfer && transaction.targetWalletId != null) {
       // HANDLE TRANSFER: Out from source, In to target
-      final targetWalletRef = _firestore.collection('wallets').doc(transaction.targetWalletId);
-      batch.update(walletRef, {'balance': FieldValue.increment(-transaction.amount)});
-      batch.update(targetWalletRef, {'balance': FieldValue.increment(transaction.amount)});
+      final targetWalletRef =
+          _firestore.collection('wallets').doc(transaction.targetWalletId);
+      batch.update(
+          walletRef, {'balance': FieldValue.increment(-transaction.amount)});
+      batch.update(targetWalletRef,
+          {'balance': FieldValue.increment(transaction.amount)});
     } else {
       // HANDLE INCOME/EXPENSE
-      final incrementVal = transaction.isIncome ? transaction.amount : -transaction.amount;
+      final incrementVal =
+          transaction.isIncome ? transaction.amount : -transaction.amount;
       batch.update(walletRef, {'balance': FieldValue.increment(incrementVal)});
     }
 
@@ -433,12 +435,16 @@ class FirestoreService {
 
     if (transaction.isTransfer && transaction.targetWalletId != null) {
       // REVERSE TRANSFER: In back to source, Out back from target
-      final targetWalletRef = _firestore.collection('wallets').doc(transaction.targetWalletId);
-      batch.update(walletRef, {'balance': FieldValue.increment(transaction.amount)});
-      batch.update(targetWalletRef, {'balance': FieldValue.increment(-transaction.amount)});
+      final targetWalletRef =
+          _firestore.collection('wallets').doc(transaction.targetWalletId);
+      batch.update(
+          walletRef, {'balance': FieldValue.increment(transaction.amount)});
+      batch.update(targetWalletRef,
+          {'balance': FieldValue.increment(-transaction.amount)});
     } else {
       // REVERSE INCOME/EXPENSE
-      final incrementVal = transaction.isIncome ? -transaction.amount : transaction.amount;
+      final incrementVal =
+          transaction.isIncome ? -transaction.amount : transaction.amount;
       batch.update(walletRef, {'balance': FieldValue.increment(incrementVal)});
     }
 
@@ -730,7 +736,7 @@ class FirestoreService {
           .collection('transactions')
           .where('walletId', isEqualTo: walletId)
           .get();
-          
+
       final targetTxSnap = await _firestore
           .collection('transactions')
           .where('targetWalletId', isEqualTo: walletId)
@@ -738,12 +744,14 @@ class FirestoreService {
 
       // Combine both results into a set to avoid duplicates
       Map<String, TransactionModel> allRelatedTxs = {};
-      
+
       for (var doc in sourceTxSnap.docs) {
-        allRelatedTxs[doc.id] = TransactionModel.fromJson(doc.data(), docId: doc.id);
+        allRelatedTxs[doc.id] =
+            TransactionModel.fromJson(doc.data(), docId: doc.id);
       }
       for (var doc in targetTxSnap.docs) {
-        allRelatedTxs[doc.id] = TransactionModel.fromJson(doc.data(), docId: doc.id);
+        allRelatedTxs[doc.id] =
+            TransactionModel.fromJson(doc.data(), docId: doc.id);
       }
 
       double calculatedBalance = 0;
@@ -938,10 +946,7 @@ class FirestoreService {
     final data = feedback.toJson();
     data['id'] = customId;
 
-    await _firestore
-        .collection('user_feedbacks')
-        .doc(customId)
-        .set(data);
+    await _firestore.collection('user_feedbacks').doc(customId).set(data);
 
     // Mark user as having completed the survey
     await _firestore.collection('users').doc(feedback.userId).update({

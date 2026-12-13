@@ -256,37 +256,42 @@ class MainNavState extends State<MainNav> with SingleTickerProviderStateMixin {
                   child: RepaintBoundary(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    height: 58,
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xF218181B), // 0.95 opacity solid
-                      borderRadius: BorderRadius.circular(40),
-                      border: Border.all(
-                        color: const Color(0x1FFFFFFF), // 0.12 opacity white
-                        width: 1,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x59000000), // 0.35 opacity black
-                          blurRadius: 10,
-                          offset: Offset(0, 6),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Container(
+                          height: 58,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 5),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xF218181B), // 0.95 opacity solid
+                            borderRadius: BorderRadius.circular(40),
+                            border: Border.all(
+                              color:
+                                  const Color(0x1FFFFFFF), // 0.12 opacity white
+                              width: 1,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x59000000), // 0.35 opacity black
+                                blurRadius: 10,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable:
+                                PerformanceService.isBlurEnabledNotifier,
+                            builder: (context, isQualityEnabled, _) {
+                              return _buildNavBarContent(
+                                  context, isQualityEnabled);
+                            },
+                          ),
                         ),
-                      ],
-                    ),
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: PerformanceService.isBlurEnabledNotifier,
-                      builder: (context, isQualityEnabled, _) {
-                        return _buildNavBarContent(context, isQualityEnabled);
-                      },
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
         ),
         // Overlays everything including BottomNavigationBar
         const NotificationPermissionFloatingCard(),
@@ -805,7 +810,8 @@ class _FluidLiquidPillPainter extends CustomPainter {
       }
 
       currentLeft = currentLeft.clamp(2.0, totalWidth - pillWidth - 2.0);
-      currentRight = currentRight.clamp(currentLeft + pillHeight, totalWidth - 2.0);
+      currentRight =
+          currentRight.clamp(currentLeft + pillHeight, totalWidth - 2.0);
     }
 
     final width = currentRight - currentLeft;
@@ -813,7 +819,8 @@ class _FluidLiquidPillPainter extends CustomPainter {
     final morphWave = math.sin(t * math.pi);
 
     // Organic metaball waist pinch proportional to liquid stretch
-    final pinchFactor = ((stretchExtra / 52.0) + morphWave * 0.30).clamp(0.0, 1.0);
+    final pinchFactor =
+        ((stretchExtra / 52.0) + morphWave * 0.30).clamp(0.0, 1.0);
     final pinch = (fromIndex == toIndex || t >= 1.0) ? 0.0 : pinchFactor * 11.0;
 
     final top = (size.height - pillHeight) / 2.0;
@@ -905,5 +912,3 @@ class _FluidLiquidPillPainter extends CustomPainter {
         oldDelegate.toIndex != toIndex;
   }
 }
-
-

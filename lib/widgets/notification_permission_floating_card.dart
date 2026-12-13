@@ -99,7 +99,8 @@ class _NotificationPermissionFloatingCardState
                   child: PerformanceService.isBlurEnabled
                       ? BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                          child: Container(color: AppColors.primary.withOpacity(0.12)),
+                          child: Container(
+                              color: AppColors.primary.withOpacity(0.12)),
                         )
                       : Container(color: Colors.black.withOpacity(0.55)),
                 ),
@@ -170,12 +171,13 @@ class _NotificationPermissionFloatingCardState
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: Colors.white.withOpacity(0.15),
+                                            color:
+                                                Colors.white.withOpacity(0.15),
                                             borderRadius:
                                                 BorderRadius.circular(6),
                                             border: Border.all(
-                                                color:
-                                                    Colors.white.withOpacity(0.3),
+                                                color: Colors.white
+                                                    .withOpacity(0.3),
                                                 width: 0.8),
                                           ),
                                           child: Text(

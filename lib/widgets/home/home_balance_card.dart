@@ -4,7 +4,6 @@ import '../../utils/currency_formatter.dart';
 import '../../utils/tone_dictionary.dart';
 import '../bottom_sheets/create_wallet_sheet.dart';
 
-
 import '../../utils/app_theme.dart';
 
 class HomeBalanceCard extends StatelessWidget {
@@ -258,9 +257,8 @@ class HomeBalanceCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(100),
                       side: BorderSide(
-                        color: isDark
-                            ? AppColors.borderDark
-                            : Colors.transparent,
+                        color:
+                            isDark ? AppColors.borderDark : Colors.transparent,
                         width: 0.9,
                       ),
                     ),

@@ -76,7 +76,8 @@ class HomeBudgetTracker extends StatelessWidget {
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final remainingDays = (daysInMonth - now.day + 1).clamp(1, 31);
-    final dailyLimit = remainingBudget > 0 ? remainingBudget / remainingDays : 0.0;
+    final dailyLimit =
+        remainingBudget > 0 ? remainingBudget / remainingDays : 0.0;
     final textPrimary =
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
     final textSecondary =

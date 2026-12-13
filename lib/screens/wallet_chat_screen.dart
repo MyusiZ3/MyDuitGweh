@@ -213,9 +213,11 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                 ),
                 subtitle: Text(
                   'chat_delete_remaining'.trParams({
-                    'min': '${15 - DateTime.now().difference(msg.timestamp).inMinutes}',
+                    'min':
+                        '${15 - DateTime.now().difference(msg.timestamp).inMinutes}',
                   }),
-                  style: const TextStyle(fontSize: 12, color: AppColors.textHint),
+                  style:
+                      const TextStyle(fontSize: 12, color: AppColors.textHint),
                 ),
               ),
             if (!msg.canUnsend)
@@ -237,7 +239,8 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                 ),
                 subtitle: Text(
                   'chat_delete_expired'.tr,
-                  style: const TextStyle(fontSize: 12, color: AppColors.textHint),
+                  style:
+                      const TextStyle(fontSize: 12, color: AppColors.textHint),
                 ),
               ),
           ],
@@ -270,10 +273,13 @@ class _WalletChatScreenState extends State<WalletChatScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navBgColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final dividerColor = isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06);
+    final dividerColor = isDark
+        ? Colors.white.withOpacity(0.08)
+        : Colors.black.withOpacity(0.06);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121214) : const Color(0xFFF4F4F7),
+      backgroundColor:
+          isDark ? const Color(0xFF121214) : const Color(0xFFF4F4F7),
       appBar: AppBar(
         backgroundColor: navBgColor,
         elevation: 0,
@@ -385,7 +391,8 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                           child: Icon(
                             CupertinoIcons.chat_bubble_2_fill,
                             size: 40,
-                            color: isDark ? Colors.white70 : AppColors.textPrimary,
+                            color:
+                                isDark ? Colors.white70 : AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -393,13 +400,16 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                             style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : AppColors.textPrimary)),
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textPrimary)),
                         const SizedBox(height: 6),
-                        Text(
-                            'chat_empty_sub'.tr,
+                        Text('chat_empty_sub'.tr,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                color: isDark ? Colors.white54 : AppColors.textHint,
+                                color: isDark
+                                    ? Colors.white54
+                                    : AppColors.textHint,
                                 fontSize: 13,
                                 height: 1.3)),
                       ],
@@ -438,7 +448,8 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                         if (showDateHeader) _buildDateHeader(msg.timestamp),
                         GestureDetector(
                           onLongPress: () => _showMessageActions(msg),
-                          child: _buildMessageBubble(msg, isMe, showAvatar, isDark),
+                          child: _buildMessageBubble(
+                              msg, isMe, showAvatar, isDark),
                         ),
                       ],
                     );
@@ -476,7 +487,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                         Text('chat_editing_cancel'.tr,
                             style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? Colors.white54 : AppColors.textHint)),
+                                color: isDark
+                                    ? Colors.white54
+                                    : AppColors.textHint)),
                       ],
                     ),
                   ),
@@ -492,7 +505,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                       ),
                       child: Icon(CupertinoIcons.xmark,
                           size: 14,
-                          color: isDark ? Colors.white70 : AppColors.textSecondary),
+                          color: isDark
+                              ? Colors.white70
+                              : AppColors.textSecondary),
                     ),
                   ),
                 ],
@@ -682,7 +697,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                             fontSize: 14.5,
                             color: isMe
                                 ? Colors.white
-                                : (isDark ? Colors.white : const Color(0xFF1C1C1E)),
+                                : (isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1C1C1E)),
                             height: 1.35,
                             letterSpacing: -0.2,
                           ),
@@ -733,7 +750,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
   Widget _buildInputBar(bool isDark) {
     final barBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
     final fieldBg = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
-    final borderCol = isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06);
+    final borderCol = isDark
+        ? Colors.white.withOpacity(0.08)
+        : Colors.black.withOpacity(0.06);
 
     return Container(
       padding: EdgeInsets.only(
@@ -787,8 +806,8 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                     focusedBorder: InputBorder.none,
                     errorBorder: InputBorder.none,
                     disabledBorder: InputBorder.none,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
                     isDense: true,
                   ),
                   onSubmitted: (_) => _sendMessage(),
@@ -815,8 +834,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: (_isEditing ? Colors.orange : const Color(0xFF60A5FA))
-                        .withOpacity(0.35),
+                    color:
+                        (_isEditing ? Colors.orange : const Color(0xFF60A5FA))
+                            .withOpacity(0.35),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -893,4 +913,3 @@ class _WalletChatScreenState extends State<WalletChatScreen>
     return d1.year == d2.year && d1.month == d2.month && d1.day == d2.day;
   }
 }
-

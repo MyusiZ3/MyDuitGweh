@@ -9,7 +9,6 @@ import 'notif_local_db_service.dart';
 import 'notif_listener_bridge.dart';
 import 'firestore_service.dart';
 
-
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn();
@@ -46,14 +45,13 @@ class AuthService {
 
         if (!userDoc.exists) {
           final uid = userCredential.user!.uid;
-          final shortHash = uid.length >= 8 ? uid.substring(0, 8).toUpperCase() : uid.toUpperCase();
+          final shortHash = uid.length >= 8
+              ? uid.substring(0, 8).toUpperCase()
+              : uid.toUpperCase();
           final userCode = 'USR-GGL-$shortHash';
 
           // Hanya buat User baru (Initial Role)
-          await _firestore
-              .collection('users')
-              .doc(uid)
-              .set({
+          await _firestore.collection('users').doc(uid).set({
             'uid': uid,
             'userCode': userCode,
             'provider': 'GOOGLE',
@@ -94,7 +92,9 @@ class AuthService {
 
       if (userCredential.user != null) {
         final uid = userCredential.user!.uid;
-        final shortHash = uid.length >= 8 ? uid.substring(0, 8).toUpperCase() : uid.toUpperCase();
+        final shortHash = uid.length >= 8
+            ? uid.substring(0, 8).toUpperCase()
+            : uid.toUpperCase();
         final userCode = 'USR-EML-$shortHash';
 
         await _firestore.collection('users').doc(uid).set({
@@ -146,7 +146,6 @@ class AuthService {
       );
       throw _getAuthErrorMessage(e);
     }
-
   }
 
   // PASSWORD RESET

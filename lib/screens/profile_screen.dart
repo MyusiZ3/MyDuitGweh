@@ -59,9 +59,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const Color _lightBorder = Color(0xFFE4E4E7);
 
   static const Color _textPrimaryDark = Color(0xFFFAFAFA); // 16.97:1 on #18181B
-  static const Color _textSecondaryDark = Color(0xFFA1A1AA); // 6.91:1 on #18181B
-  static const Color _textPrimaryLight = Color(0xFF09090B); // 19.90:1 on #FFFFFF
-  static const Color _textSecondaryLight = Color(0xFF71717A); // 4.83:1 on #FFFFFF
+  static const Color _textSecondaryDark =
+      Color(0xFFA1A1AA); // 6.91:1 on #18181B
+  static const Color _textPrimaryLight =
+      Color(0xFF09090B); // 19.90:1 on #FFFFFF
+  static const Color _textSecondaryLight =
+      Color(0xFF71717A); // 4.83:1 on #FFFFFF
 
   final AuthService _authService = AuthService();
   final SecurityService _securityService = SecurityService();
@@ -919,9 +922,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: OutlinedButton(
                             onPressed: () => Navigator.pop(ctx),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: isDark
-                                  ? _textPrimaryDark
-                                  : _textPrimaryLight,
+                              foregroundColor:
+                                  isDark ? _textPrimaryDark : _textPrimaryLight,
                               side: BorderSide(color: borderColor, width: 1),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -1021,9 +1023,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? _textSecondaryDark
-                            : _textSecondaryLight,
+                        color:
+                            isDark ? _textSecondaryDark : _textSecondaryLight,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1043,17 +1044,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color:
-                              isDark ? _textPrimaryDark : _textPrimaryLight,
+                          color: isDark ? _textPrimaryDark : _textPrimaryLight,
                         ),
                         decoration: InputDecoration(
                           prefixText: 'Rp ',
                           prefixStyle: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            color: isDark
-                                ? _pastelLime
-                                : _textPrimaryLight,
+                            color: isDark ? _pastelLime : _textPrimaryLight,
                           ),
                           hintText: 'Contoh: 2000000',
                           hintStyle: TextStyle(
@@ -1544,9 +1542,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 child: Icon(
                                   CupertinoIcons.arrow_left,
                                   size: 18,
-                                  color: isDark
-                                      ? Colors.white
-                                      : _darkSurface,
+                                  color: isDark ? Colors.white : _darkSurface,
                                 ),
                               ),
                             ),
@@ -1741,7 +1737,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _buildTile(
                         icon: CupertinoIcons.lock_shield,
                         iconColor: _pastelMint,
-                        title: isEn ? 'Biometric Lock' : 'Kunci Sidik Jari/Wajah',
+                        title:
+                            isEn ? 'Biometric Lock' : 'Kunci Sidik Jari/Wajah',
                         isDark: isDark,
                         onTap: () => _toggleBiometric(!_isBiometricEnabled),
                         trailing: _buildCustomSwitch(
@@ -1754,7 +1751,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _buildTile(
                         icon: CupertinoIcons.chart_pie,
                         iconColor: _pastelLime,
-                        title: isEn ? 'Monthly Budget' : 'Target Budget Bulanan',
+                        title:
+                            isEn ? 'Monthly Budget' : 'Target Budget Bulanan',
                         trailingText: _monthlyBudget > 0
                             ? CurrencyFormatter.formatCurrency(_monthlyBudget)
                             : (isEn ? 'Not set' : 'Belum diatur'),
@@ -2107,9 +2105,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         activeTrackColor: isDark ? _pastelLime : _darkSurface,
         inactiveTrackColor:
             isDark ? const Color(0xFF65656E) : const Color(0xFF8E8E93),
-        thumbColor: isDark
-            ? (value ? _textOnPastel : Colors.white)
-            : Colors.white,
+        thumbColor:
+            isDark ? (value ? _textOnPastel : Colors.white) : Colors.white,
         onChanged: onChanged,
       ),
     );

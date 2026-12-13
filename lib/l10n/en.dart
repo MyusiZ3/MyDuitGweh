@@ -60,7 +60,8 @@ const Map<String, String> enStrings = {
   'colab_join_btn': 'Join with Code',
   'colab_create_btn': 'Create Shared Wallet',
   'colab_join_sheet_title': 'Join Wallet',
-  'colab_join_sheet_sub': 'Enter the 6-character invite code from the wallet owner',
+  'colab_join_sheet_sub':
+      'Enter the 6-character invite code from the wallet owner',
   'colab_join_submit': 'Join Now',
   'colab_join_err_len': 'Invite code must be 6 characters',
   'colab_join_success': 'Successfully joined the wallet',
@@ -96,7 +97,8 @@ const Map<String, String> enStrings = {
   'report_metric_expense': 'Expense',
   'report_metric_balance': 'Net Balance',
   'report_metric_daily_avg': 'Daily Avg',
-  'report_ai_banner_sub': 'Automated spending analysis & smart savings insights',
+  'report_ai_banner_sub':
+      'Automated spending analysis & smart savings insights',
   'report_budget_title': 'Monthly Budget',
   'report_budget_over': 'Over monthly budget',
   'report_toggle_category': 'Categories',
@@ -116,8 +118,7 @@ const Map<String, String> enStrings = {
   'report_heatmap_title': 'TRANSACTION ACTIVITY',
   'report_heatmap_days': '28 Days',
   'report_pick_period': 'Select Period',
-  'report_export_empty':
-      'No transaction data in this period to export.',
+  'report_export_empty': 'No transaction data in this period to export.',
   'report_export_pick_cat': 'Select Categories',
   'report_export_select_all': 'Select All',
 
@@ -349,8 +350,7 @@ const Map<String, String> enStrings = {
   'wallet_member_you': '{name} (You)',
   'wallet_member_loading': 'Loading...',
   'wallet_kick_title': 'Remove Member?',
-  'wallet_kick_msg':
-      'Are you sure you want to remove {name} from this wallet?',
+  'wallet_kick_msg': 'Are you sure you want to remove {name} from this wallet?',
   'wallet_debt_badge_payable': 'I OWE',
   'wallet_debt_badge_receivable': 'THEY OWE ME',
   'wallet_not_specified': 'Not specified',
@@ -389,8 +389,7 @@ const Map<String, String> enStrings = {
   'sub_rollback_msg':
       'Are you sure you want to cancel the payment for {month}?\n\nThe related expense transaction will be deleted and your wallet balance will be refunded automatically.',
   'sub_rollback_loading': 'Cancelling payment...',
-  'sub_rollback_success':
-      'Payment for {month} cancelled and balance refunded!',
+  'sub_rollback_success': 'Payment for {month} cancelled and balance refunded!',
   'sub_rollback_failed': 'Failed to cancel payment: {error}',
   'sub_rollback_confirm': 'Yes, Cancel',
 

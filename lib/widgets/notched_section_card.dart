@@ -40,10 +40,10 @@ class NotchedSectionCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg =
         backgroundColor ?? (isDark ? AppColors.surfaceDark : AppColors.surface);
-    final border = borderColor ??
-        (isDark ? AppColors.borderDark : AppColors.borderLight);
-    final shadow =
-        shadowColor ?? (isDark ? Colors.transparent : Colors.black.withOpacity(0.04));
+    final border =
+        borderColor ?? (isDark ? AppColors.borderDark : AppColors.borderLight);
+    final shadow = shadowColor ??
+        (isDark ? Colors.transparent : Colors.black.withOpacity(0.04));
 
     final pill = pillColor ?? cardBg;
 

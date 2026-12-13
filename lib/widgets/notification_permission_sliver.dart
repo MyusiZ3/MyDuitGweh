@@ -8,10 +8,12 @@ class NotificationPermissionSliver extends StatefulWidget {
   const NotificationPermissionSliver({super.key});
 
   @override
-  State<NotificationPermissionSliver> createState() => _NotificationPermissionSliverState();
+  State<NotificationPermissionSliver> createState() =>
+      _NotificationPermissionSliverState();
 }
 
-class _NotificationPermissionSliverState extends State<NotificationPermissionSliver> {
+class _NotificationPermissionSliverState
+    extends State<NotificationPermissionSliver> {
   bool _isGranted = true; // Default true so it doesn't blink
   bool _globalEnabled = false;
 
@@ -67,7 +69,8 @@ class _NotificationPermissionSliverState extends State<NotificationPermissionSli
               children: [
                 Row(
                   children: [
-                    const Icon(CupertinoIcons.sparkles, color: Colors.white, size: 24),
+                    const Icon(CupertinoIcons.sparkles,
+                        color: Colors.white, size: 24),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -109,7 +112,8 @@ class _NotificationPermissionSliverState extends State<NotificationPermissionSli
                     ),
                     child: Text(
                       'Aktifkan Sekarang',
-                      style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ),
                 ),

@@ -64,8 +64,10 @@ class AppTheme {
   static ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final colors = isDark ? _darkColorScheme : _lightColorScheme;
-    final textPrimary = isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    final textSecondary = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     final textHint = isDark ? AppColors.textHintDark : AppColors.textHint;
     final background = isDark ? AppColors.backgroundDark : AppColors.background;
     final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
@@ -185,7 +187,8 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? AppColors.surfaceVariantDark : AppColors.surfaceVariant,
+        fillColor:
+            isDark ? AppColors.surfaceVariantDark : AppColors.surfaceVariant,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -215,7 +218,8 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        iconTheme: IconThemeData(color: isDark ? Colors.white : AppColors.textPrimary),
+        iconTheme:
+            IconThemeData(color: isDark ? Colors.white : AppColors.textPrimary),
         titleTextStyle: GoogleFonts.plusJakartaSans(
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -243,7 +247,8 @@ class AppTheme {
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        linearTrackColor: isDark ? Colors.white.withOpacity(0.25) : const Color(0xFFE9ECEF),
+        linearTrackColor:
+            isDark ? Colors.white.withOpacity(0.25) : const Color(0xFFE9ECEF),
       ),
     );
   }

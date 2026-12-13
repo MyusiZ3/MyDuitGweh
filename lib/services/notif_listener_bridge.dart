@@ -11,10 +11,8 @@ import 'auto_transaction_service.dart';
 
 /// Service untuk komunikasi Flutter ↔ Android Native via MethodChannel / EventChannel
 class NotifListenerBridge {
-  static const _methodChannel =
-      MethodChannel('com.myduitgweh/notif_control');
-  static const _eventChannel =
-      EventChannel('com.myduitgweh/notif_stream');
+  static const _methodChannel = MethodChannel('com.myduitgweh/notif_control');
+  static const _eventChannel = EventChannel('com.myduitgweh/notif_stream');
 
   static const _prefKeyEnabled = 'notif_listener_enabled';
 
@@ -33,8 +31,7 @@ class NotifListenerBridge {
       final map = Map<String, dynamic>.from(data as Map);
       debugPrint('🔔 Flutter: Received Notif from ${map['package']}');
       return CapturedNotification(
-        id: map['id']?.toString() ??
-            '${map['timestamp']}_${map['package']}',
+        id: map['id']?.toString() ?? '${map['timestamp']}_${map['package']}',
         package_: map['package'] ?? '',
         title: map['title'] ?? '',
         text: map['text'] ?? '',
@@ -53,7 +50,8 @@ class NotifListenerBridge {
             notif.package_, combinedText);
         if (tx != null) {
           // Track A: Auto-Transaction (PRIVATE - SKIP SYNC LOG)
-          debugPrint('💸 Auto-Sync: Ingesting transaction from ${tx.sourceApp}');
+          debugPrint(
+              '💸 Auto-Sync: Ingesting transaction from ${tx.sourceApp}');
           await AutoTransactionService.ingestFromNotification(
             uid: uid,
             tx: tx,
@@ -115,7 +113,8 @@ class NotifListenerBridge {
   }
 
   // ─── Update Global Config (Hanya SuperAdmin) ────────────
-  static Future<void> updateGlobalConfig(bool enabled, {int? syncInterval}) async {
+  static Future<void> updateGlobalConfig(bool enabled,
+      {int? syncInterval}) async {
     await FirebaseFirestore.instance
         .collection('app_config')
         .doc('notification_listener')

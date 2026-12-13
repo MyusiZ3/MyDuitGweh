@@ -369,4 +369,3 @@ class _AnimatedActionCardState extends State<_AnimatedActionCard>
     );
   }
 }
-

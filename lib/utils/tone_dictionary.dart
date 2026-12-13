@@ -76,7 +76,8 @@ class ToneManager {
     'home_empty_msg': {
       AppTone.normal: 'Belum ada transaksi, yuk mulai catat sekarang!',
       AppTone.genZ: 'Sepi amat, belom jajan ya? Click + yuk!',
-      AppTone.milenial: 'Belum ada transaksi, yuk mulai catat transaksi keuanganmu!',
+      AppTone.milenial:
+          'Belum ada transaksi, yuk mulai catat transaksi keuanganmu!',
       AppTone.boomer: 'Hari ini tidak ada pengumuman belanja.',
       AppTone.pasangan: 'Yuk catat belanja kita hari ini ^_^',
     },
@@ -1263,15 +1264,19 @@ class ToneManager {
     'dialog_logout_title': 'Log Out?',
     'dialog_logout_msg': 'Are you sure you want to log out of your account?',
     'dialog_del_wallet_title': 'Delete Wallet?',
-    'dialog_del_wallet_msg': 'This wallet and all its transactions will be permanently deleted.',
+    'dialog_del_wallet_msg':
+        'This wallet and all its transactions will be permanently deleted.',
     'dialog_leave_wallet_title': 'Leave Wallet?',
-    'dialog_leave_wallet_msg': 'You will no longer have access to this shared wallet.',
+    'dialog_leave_wallet_msg':
+        'You will no longer have access to this shared wallet.',
     'dialog_del_tx_title': 'Delete Transaction?',
-    'dialog_del_tx_msg': 'This transaction will be removed and wallet balance updated.',
+    'dialog_del_tx_msg':
+        'This transaction will be removed and wallet balance updated.',
     'dialog_del_chat_title': 'Delete Message?',
     'dialog_del_chat_msg': 'Are you sure you want to delete this message?',
     'dialog_del_all_chat_title': 'Clear All Chats?',
-    'dialog_del_all_chat_msg': 'All conversation history will be permanently deleted.',
+    'dialog_del_all_chat_msg':
+        'All conversation history will be permanently deleted.',
     'dialog_api_title': 'AI API Keys',
     'dialog_api_add': 'Add API Key',
     'dialog_api_active': 'Active',
@@ -1284,24 +1289,30 @@ class ToneManager {
     'snack_tx_success': 'Transaction saved successfully.',
     'snack_login_err': 'Sign in failed. Please try again.',
     'dialog_kick_member_title': 'Remove Member?',
-    'dialog_kick_member_msg': 'This member will be removed from the shared wallet.',
+    'dialog_kick_member_msg':
+        'This member will be removed from the shared wallet.',
     'wallet_empty_title': 'No Wallets Yet',
-    'wallet_empty_msg': 'Create your first wallet to start tracking your balance.',
+    'wallet_empty_msg':
+        'Create your first wallet to start tracking your balance.',
     'colab_empty_title': 'No Shared Wallets',
-    'colab_empty_msg': 'Create or join a shared wallet to manage finances together.',
+    'colab_empty_msg':
+        'Create or join a shared wallet to manage finances together.',
     'sub_empty_title': 'No Recurring Bills',
     'sub_empty_msg': 'Add monthly bills or subscriptions to stay on schedule.',
     'btn_add_sub': 'Add Bill',
     'debt_empty_title': 'No Debt Records',
     'debt_empty_msg': 'Track money you owe or lent to others here.',
-    'error_not_creator_delete': 'Only the transaction creator can delete this entry.',
+    'error_not_creator_delete':
+        'Only the transaction creator can delete this entry.',
     'offline_mode_title': 'Offline Mode',
-    'offline_mode_msg': 'You are currently offline. Changes will sync when reconnected.',
+    'offline_mode_msg':
+        'You are currently offline. Changes will sync when reconnected.',
     'online_mode_msg': 'Back online.',
     'loading_msg': 'Loading...',
     'info_button': 'OK',
     'ai_maint_title': 'AI Under Maintenance',
-    'ai_maint_msg': 'Arch AI Advisor is temporarily unavailable. Please check back later.',
+    'ai_maint_msg':
+        'Arch AI Advisor is temporarily unavailable. Please check back later.',
     'ai_maint_button': 'Understood',
     'tone_selector_title': 'Select Language',
     'tone_selector_subtitle': 'Choose your preferred app language',
@@ -1341,7 +1352,8 @@ class ToneManager {
     'debt_due_date_set': 'Due Date',
     'debt_success_update': 'Record updated successfully.',
     'debt_delete_confirm_title': 'Delete Record?',
-    'debt_delete_confirm_msg': 'This debt record and its payment history will be deleted.',
+    'debt_delete_confirm_msg':
+        'This debt record and its payment history will be deleted.',
     'debt_success_delete': 'Record deleted.',
     'btn_add_nominal': 'Add Amount',
     'debt_payment_title': 'Record Payment',

@@ -148,9 +148,8 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
             : null) ??
         prefs.getString('user_ai_api_key');
 
-    final activeKey = (secureKey != null && secureKey.isNotEmpty)
-        ? secureKey
-        : fallbackKey;
+    final activeKey =
+        (secureKey != null && secureKey.isNotEmpty) ? secureKey : fallbackKey;
 
     if (mounted) {
       setState(() {
@@ -475,7 +474,8 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
             final rectTop = (size.height - rectHeight) / 2 - 42;
 
             return Positioned(
-              top: rectTop + 10 + ((rectHeight - 20) * _scanLineAnimation.value),
+              top:
+                  rectTop + 10 + ((rectHeight - 20) * _scanLineAnimation.value),
               left: rectLeft + 14,
               right: rectLeft + 14,
               child: Container(
@@ -842,9 +842,8 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                               ? (isDark ? Colors.white : AppColors.textPrimary)
                               : Colors.transparent,
                           border: Border.all(
-                            color: isSelected
-                                ? Colors.transparent
-                                : textSecondary,
+                            color:
+                                isSelected ? Colors.transparent : textSecondary,
                             width: 1.4,
                           ),
                         ),
@@ -905,9 +904,8 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
                     icon: _hasApiKey
                         ? CupertinoIcons.lock_fill
                         : CupertinoIcons.sparkles,
-                    title: _hasApiKey
-                        ? 'scan_ai_custom'.tr
-                        : 'scan_ai_system'.tr,
+                    title:
+                        _hasApiKey ? 'scan_ai_custom'.tr : 'scan_ai_system'.tr,
                     subtitle: _hasApiKey
                         ? 'scan_ai_custom_sub'.tr
                         : 'scan_ai_system_sub'.tr,

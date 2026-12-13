@@ -106,7 +106,8 @@ class _NotificationListenerAdminScreenState
           color: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
+              side: BorderSide(
+                  color: Theme.of(context).dividerColor.withOpacity(0.1))),
           child: SwitchListTile(
             title: Text('Aktifkan untuk Semua User',
                 style:
@@ -127,7 +128,8 @@ class _NotificationListenerAdminScreenState
           color: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
+              side: BorderSide(
+                  color: Theme.of(context).dividerColor.withOpacity(0.1))),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -152,10 +154,14 @@ class _NotificationListenerAdminScreenState
                   decoration: InputDecoration(
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Theme.of(context).dividerColor)),
+                        borderSide:
+                            BorderSide(color: Theme.of(context).dividerColor)),
                     enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.2))),
+                        borderSide: BorderSide(
+                            color: Theme.of(context)
+                                .dividerColor
+                                .withOpacity(0.2))),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
                 ),
@@ -163,7 +169,8 @@ class _NotificationListenerAdminScreenState
                 Text(
                   'Catatan: Sistem menggunakan Workmanager Android. Interval minimum OS adalah 15 menit.',
                   style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11, color: Theme.of(context).textTheme.bodySmall?.color),
+                      fontSize: 11,
+                      color: Theme.of(context).textTheme.bodySmall?.color),
                 ),
               ],
             ),
@@ -202,7 +209,8 @@ class _NotificationListenerAdminScreenState
               color: Theme.of(context).cardColor,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
+                  side: BorderSide(
+                      color: Theme.of(context).dividerColor.withOpacity(0.1))),
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: AppColors.primary.withOpacity(0.1),
@@ -236,7 +244,8 @@ class _NotificationListenerAdminScreenState
         builder: (_, controller) => Container(
           decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24))),
           child: Column(
             children: [
               const SizedBox(height: 12),
@@ -350,7 +359,8 @@ class _NotificationListenerAdminScreenState
                             decoration: BoxDecoration(
                                 color: Colors.red.withOpacity(0.2),
                                 borderRadius: BorderRadius.circular(12)),
-                            child: const Icon(CupertinoIcons.trash, color: Colors.red),
+                            child: const Icon(CupertinoIcons.trash,
+                                color: Colors.red),
                           ),
                           onDismissed: (_) {
                             logDoc.reference.delete();
@@ -358,9 +368,14 @@ class _NotificationListenerAdminScreenState
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 12),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).dividerColor.withOpacity(0.05),
+                              color: Theme.of(context)
+                                  .dividerColor
+                                  .withOpacity(0.05),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                              border: Border.all(
+                                  color: Theme.of(context)
+                                      .dividerColor
+                                      .withOpacity(0.1)),
                             ),
                             child: Material(
                               color: Colors.transparent,
@@ -375,7 +390,12 @@ class _NotificationListenerAdminScreenState
                                     children: [
                                       Row(
                                         children: [
-                                          Icon(isWA ? CupertinoIcons.chat_bubble_fill : CupertinoIcons.text_bubble_fill,
+                                          Icon(
+                                              isWA
+                                                  ? CupertinoIcons
+                                                      .chat_bubble_fill
+                                                  : CupertinoIcons
+                                                      .text_bubble_fill,
                                               size: 16,
                                               color: isWA
                                                   ? const Color.fromARGB(
@@ -405,14 +425,20 @@ class _NotificationListenerAdminScreenState
                                       Text(log['text'] ?? log['body'] ?? '',
                                           style: GoogleFonts.plusJakartaSans(
                                               fontSize: 12,
-                                              color: Theme.of(context).textTheme.bodyMedium?.color),
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.color),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis),
                                       const SizedBox(height: 4),
                                       Text('App: $package',
                                           style: GoogleFonts.plusJakartaSans(
-                                              fontSize: 9, 
-                                              color: Theme.of(context).textTheme.bodySmall?.color)),
+                                              fontSize: 9,
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.color)),
                                     ],
                                   ),
                                 ),
@@ -536,7 +562,12 @@ class _NotificationListenerAdminScreenState
             Text(
               'Synced: ${DateFormat('dd MMM yyyy, HH:mm:ss').format(syncTime)}',
               style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5)),
+                  fontSize: 11,
+                  color: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.color
+                      ?.withOpacity(0.5)),
             ),
           const SizedBox(height: 16),
           Container(
@@ -548,14 +579,15 @@ class _NotificationListenerAdminScreenState
             decoration: BoxDecoration(
               color: Theme.of(context).dividerColor.withOpacity(0.05),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              border: Border.all(
+                  color: Theme.of(context).dividerColor.withOpacity(0.1)),
             ),
             child: SingleChildScrollView(
               child: Text(
                 log['text'] ?? log['body'] ?? 'Tidak ada pesan',
                 style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14, 
-                    height: 1.5, 
+                    fontSize: 14,
+                    height: 1.5,
                     color: Theme.of(context).textTheme.bodyMedium?.color),
               ),
             ),

@@ -145,7 +145,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Future<void> _saveTransaction() async {
     final amountText = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    
+
     if (_selectedType == 'transfer') {
       if (amountText.isEmpty ||
           _selectedWalletId == null ||
@@ -177,7 +177,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         walletId: _selectedWalletId!,
         amount: double.parse(amountText),
         type: _selectedType,
-        category: _selectedType == 'transfer' ? 'Pindah Dana' : _selectedCategory!,
+        category:
+            _selectedType == 'transfer' ? 'Pindah Dana' : _selectedCategory!,
         note: _noteController.text.trim(),
         createdBy: _uid,
         createdByName:
@@ -279,9 +280,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               (w) => w.id == _targetWalletId,
               orElse: () => WalletModel(
                 id: '',
-                walletName: isEn
-                    ? 'Select destination wallet'
-                    : 'Pilih dompet tujuan',
+                walletName:
+                    isEn ? 'Select destination wallet' : 'Pilih dompet tujuan',
                 type: '',
                 balance: 0,
                 owner: '',
@@ -451,9 +451,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ],
                   _buildSelectorRow(
                     icon: CupertinoIcons.creditcard,
-                    iconColor: isDark
-                        ? AppColors.pastelMint
-                        : const Color(0xFF047857),
+                    iconColor:
+                        isDark ? AppColors.pastelMint : const Color(0xFF047857),
                     label: sourceWalletName,
                     isPlaceholder: _selectedWalletId == null,
                     trailingHint: _selectedType == 'transfer'
@@ -806,7 +805,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ],
                   ),
                 ),
-
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: CupertinoSearchTextField(
@@ -825,7 +823,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 Expanded(
                   child: filteredCategories.isEmpty
                       ? Center(
@@ -985,7 +982,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     children: [
                       Text(
                         isSource
-                            ? (isEn ? 'Select Source Wallet' : 'Pilih Dompet Asal')
+                            ? (isEn
+                                ? 'Select Source Wallet'
+                                : 'Pilih Dompet Asal')
                             : (isEn
                                 ? 'Select Destination Wallet'
                                 : 'Pilih Dompet Tujuan'),
@@ -1006,7 +1005,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ],
                   ),
                 ),
-
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: CupertinoSearchTextField(
@@ -1025,7 +1023,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 Expanded(
                   child: filteredWallets.isEmpty
                       ? Center(
@@ -1063,8 +1060,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             final isSelected = isSource
                                 ? _selectedWalletId == wallet.id
                                 : _targetWalletId == wallet.id;
-                            final isMostUsed = index == 0 &&
-                                (_usageMap[wallet.id] ?? 0) > 0;
+                            final isMostUsed =
+                                index == 0 && (_usageMap[wallet.id] ?? 0) > 0;
 
                             return InkWell(
                               onTap: () {

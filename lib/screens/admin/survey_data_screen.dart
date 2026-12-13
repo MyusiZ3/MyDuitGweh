@@ -17,7 +17,7 @@ class SurveyDataScreen extends StatefulWidget {
 class _SurveyDataScreenState extends State<SurveyDataScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   final AuthService _authService = AuthService();
-  
+
   String _searchQuery = '';
   bool _sortByNewest = true;
   bool _isSuperAdmin = false;
@@ -43,7 +43,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
     final confirm = await UIHelper.showConfirmDialog(
       context: context,
       title: 'Hapus Respon?',
-      message: 'Apakah Anda yakin ingin menghapus respon survei ini secara permanen?',
+      message:
+          'Apakah Anda yakin ingin menghapus respon survei ini secara permanen?',
       confirmText: 'HAPUS',
       cancelText: 'BATAL',
       isDangerous: true,
@@ -55,7 +56,7 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
             .collection('user_feedbacks')
             .doc(feedback.id)
             .delete();
-            
+
         if (mounted) {
           UIHelper.showSuccessSnackBar(context, 'Respon berhasil dihapus.');
         }
@@ -74,13 +75,16 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
       appBar: AppBar(
         title: Text(
           'Data Respon Survei',
-          style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).textTheme.titleLarge?.color),
+          style: TextStyle(
+              fontWeight: FontWeight.w900,
+              color: Theme.of(context).textTheme.titleLarge?.color),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: Icon(CupertinoIcons.chevron_back, color: Theme.of(context).iconTheme.color, size: 20),
+          icon: Icon(CupertinoIcons.chevron_back,
+              color: Theme.of(context).iconTheme.color, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -100,7 +104,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(CupertinoIcons.exclamationmark_circle, color: Colors.red, size: 48),
+                        const Icon(CupertinoIcons.exclamationmark_circle,
+                            color: Colors.red, size: 48),
                         const SizedBox(height: 16),
                         Text('Gagal memuat data: ${snapshot.error}',
                             style: const TextStyle(color: Colors.red)),
@@ -140,7 +145,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
 
                 if (feedbacks.isEmpty && _searchQuery.isNotEmpty) {
                   return Center(
-                    child: Text('Hasil pencarian "$_searchQuery" tidak ditemukan.',
+                    child: Text(
+                        'Hasil pencarian "$_searchQuery" tidak ditemukan.',
                         style: const TextStyle(color: Colors.grey)),
                   );
                 }
@@ -174,7 +180,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                    border: Border.all(
+                        color: Theme.of(context).dividerColor.withOpacity(0.1)),
                     boxShadow: [
                       BoxShadow(
                           color: Colors.black.withOpacity(0.04),
@@ -189,8 +196,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                       hintText: 'Cari komentar, kategori, device...',
                       hintStyle:
                           TextStyle(color: Colors.grey[400], fontSize: 13),
-                      prefixIcon:
-                          const Icon(CupertinoIcons.search, color: Colors.indigo),
+                      prefixIcon: const Icon(CupertinoIcons.search,
+                          color: Colors.indigo),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
@@ -206,7 +213,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                    border: Border.all(
+                        color: Theme.of(context).dividerColor.withOpacity(0.1)),
                     boxShadow: [
                       BoxShadow(
                           color: Colors.black.withOpacity(0.04),
@@ -257,7 +265,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
             offset: const Offset(0, 4),
           )
         ],
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        border:
+            Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,14 +278,16 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
               children: [
                 // Rating badge
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: _getRatingColor(feedback.rating).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      Icon(CupertinoIcons.star_fill, color: _getRatingColor(feedback.rating), size: 16),
+                      Icon(CupertinoIcons.star_fill,
+                          color: _getRatingColor(feedback.rating), size: 16),
                       const SizedBox(width: 4),
                       Text(
                         feedback.rating.toStringAsFixed(1),
@@ -347,7 +358,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                             color: Colors.red.withOpacity(0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(CupertinoIcons.trash_fill, color: Colors.red, size: 16),
+                          child: const Icon(CupertinoIcons.trash_fill,
+                              color: Colors.red, size: 16),
                         ),
                       ),
                     ],
@@ -376,7 +388,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                               .map((cat) {
                             return Container(
                               margin: const EdgeInsets.only(right: 6),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
                                 color: Colors.indigo.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(6),
@@ -397,18 +410,29 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
                     const SizedBox(width: 8),
                     Text(
                       'v${feedback.appVersion}',
-                      style: TextStyle(color: Colors.grey.shade400, fontSize: 10, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                          color: Colors.grey.shade400,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  feedback.comment.isEmpty ? "(Tidak ada komentar)" : feedback.comment,
+                  feedback.comment.isEmpty
+                      ? "(Tidak ada komentar)"
+                      : feedback.comment,
                   style: TextStyle(
-                    color: feedback.comment.isEmpty 
-                        ? Theme.of(context).hintColor 
-                        : Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.9),
-                    fontStyle: feedback.comment.isEmpty ? FontStyle.italic : FontStyle.normal,
+                    color: feedback.comment.isEmpty
+                        ? Theme.of(context).hintColor
+                        : Theme.of(context)
+                            .textTheme
+                            .bodyLarge
+                            ?.color
+                            ?.withOpacity(0.9),
+                    fontStyle: feedback.comment.isEmpty
+                        ? FontStyle.italic
+                        : FontStyle.normal,
                     fontSize: 14,
                     height: 1.5,
                   ),
@@ -420,8 +444,8 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark 
-                  ? Colors.white.withOpacity(0.05) 
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white.withOpacity(0.05)
                   : Colors.grey.withOpacity(0.03),
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(20),
@@ -430,7 +454,10 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
             ),
             child: Text(
               'Device: ${feedback.deviceInfo}',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 10, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                  color: Colors.grey.shade500,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500),
               overflow: TextOverflow.ellipsis,
             ),
           ),

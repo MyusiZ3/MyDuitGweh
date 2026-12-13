@@ -384,7 +384,8 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'wallet_err_load'.trParams({'error': '${snapshot.error}'}),
+                        'wallet_err_load'
+                            .trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -432,7 +433,8 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'wallet_err_load_shared'.trParams({'error': '${snapshot.error}'}),
+                        'wallet_err_load_shared'
+                            .trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -479,7 +481,8 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'wallet_err_load_debt'.trParams({'error': '${snapshot.error}'}),
+                        'wallet_err_load_debt'
+                            .trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -767,9 +770,7 @@ class WalletScreenState extends State<WalletScreen>
                                 ),
                               ),
                               Divider(
-                                  height: 1,
-                                  indent: 48,
-                                  color: borderColor),
+                                  height: 1, indent: 48, color: borderColor),
                               // Amount
                               Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -1321,7 +1322,8 @@ class WalletScreenState extends State<WalletScreen>
                                   } else {
                                     UIHelper.showErrorSnackBar(
                                       context,
-                                      'sub_del_failed'.trParams({'error': '$e'}),
+                                      'sub_del_failed'
+                                          .trParams({'error': '$e'}),
                                     );
                                   }
                                 }
@@ -2860,8 +2862,7 @@ class WalletScreenState extends State<WalletScreen>
                           if (!mounted) return;
                           UIHelper.showSuccessSnackBar(
                             context,
-                            'sub_added'
-                                .trParams({'name': nameController.text}),
+                            'sub_added'.trParams({'name': nameController.text}),
                           );
                         } catch (e) {
                           if (sbCtx.mounted) {
@@ -2984,8 +2985,8 @@ class WalletScreenState extends State<WalletScreen>
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
                                     filled: false,
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(vertical: 14),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 14),
                                   ),
                                 ),
                               ),
@@ -3112,8 +3113,7 @@ class WalletScreenState extends State<WalletScreen>
                           builder: (context, snapshot) {
                             final wallets = snapshot.data ?? [];
                             if (wallets.isEmpty) {
-                              return Center(
-                                  child: Text('sub_no_wallet'.tr));
+                              return Center(child: Text('sub_no_wallet'.tr));
                             }
                             selectedWalletId ??= wallets.first.id;
 
@@ -3141,8 +3141,8 @@ class WalletScreenState extends State<WalletScreen>
                                 decoration: BoxDecoration(
                                   color: sectionColor,
                                   borderRadius: BorderRadius.circular(14),
-                                  border:
-                                      Border.all(color: borderColor, width: 0.9),
+                                  border: Border.all(
+                                      color: borderColor, width: 0.9),
                                 ),
                                 child: Row(
                                   children: [
@@ -3425,8 +3425,8 @@ class WalletScreenState extends State<WalletScreen>
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
                                     filled: false,
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(vertical: 14),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 14),
                                   ),
                                 ),
                               ),
@@ -3553,8 +3553,7 @@ class WalletScreenState extends State<WalletScreen>
                           builder: (context, snapshot) {
                             final wallets = snapshot.data ?? [];
                             if (wallets.isEmpty) {
-                              return Center(
-                                  child: Text('sub_no_wallet'.tr));
+                              return Center(child: Text('sub_no_wallet'.tr));
                             }
                             selectedWalletId ??= wallets.first.id;
 
@@ -3582,8 +3581,8 @@ class WalletScreenState extends State<WalletScreen>
                                 decoration: BoxDecoration(
                                   color: sectionColor,
                                   borderRadius: BorderRadius.circular(14),
-                                  border:
-                                      Border.all(color: borderColor, width: 0.9),
+                                  border: Border.all(
+                                      color: borderColor, width: 0.9),
                                 ),
                                 child: Row(
                                   children: [

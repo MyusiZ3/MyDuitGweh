@@ -482,7 +482,8 @@ class ColabScreenState extends State<ColabScreen> {
                   height: 48,
                   child: ElevatedButton.icon(
                     onPressed: _showJoinWalletDialog,
-                    icon: const Icon(CupertinoIcons.person_badge_plus, size: 18),
+                    icon:
+                        const Icon(CupertinoIcons.person_badge_plus, size: 18),
                     label: Text(
                       'colab_join_btn'.tr,
                       style: const TextStyle(
@@ -493,9 +494,8 @@ class ColabScreenState extends State<ColabScreen> {
                     style: ElevatedButton.styleFrom(
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      backgroundColor: isDark
-                          ? AppColors.pastelLime
-                          : AppColors.textPrimary,
+                      backgroundColor:
+                          isDark ? AppColors.pastelLime : AppColors.textPrimary,
                       foregroundColor:
                           isDark ? AppColors.textOnPastel : Colors.white,
                       shape: RoundedRectangleBorder(
@@ -665,7 +665,8 @@ class ColabScreenState extends State<ColabScreen> {
                     onPressed: isChecking
                         ? null
                         : () async {
-                            final code = codeController.text.trim().toUpperCase();
+                            final code =
+                                codeController.text.trim().toUpperCase();
                             if (code.length < 6) {
                               UIHelper.showErrorSnackBar(
                                   sbCtx, 'colab_join_err_len'.tr);
@@ -691,7 +692,8 @@ class ColabScreenState extends State<ColabScreen> {
                               if (sbCtx.mounted) {
                                 UIHelper.showErrorSnackBar(
                                   sbCtx,
-                                  'wallet_join_failed'.trParams({'error': '$e'}),
+                                  'wallet_join_failed'
+                                      .trParams({'error': '$e'}),
                                 );
                                 setModalState(() => isChecking = false);
                               }
@@ -700,9 +702,8 @@ class ColabScreenState extends State<ColabScreen> {
                     style: ElevatedButton.styleFrom(
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      backgroundColor: isDark
-                          ? AppColors.pastelLime
-                          : AppColors.textPrimary,
+                      backgroundColor:
+                          isDark ? AppColors.pastelLime : AppColors.textPrimary,
                       foregroundColor:
                           isDark ? AppColors.textOnPastel : Colors.white,
                       shape: RoundedRectangleBorder(
@@ -888,9 +889,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                                     ),
                                     child: Center(
                                       child: Text(
-                                        unreadCount > 9
-                                            ? '9+'
-                                            : '$unreadCount',
+                                        unreadCount > 9 ? '9+' : '$unreadCount',
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 9.5,
@@ -1032,7 +1031,8 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             HapticFeedback.lightImpact();
                             UIHelper.showSuccessSnackBar(
                               context,
-                              'colab_code_copied'.trParams({'code': inviteCode}),
+                              'colab_code_copied'
+                                  .trParams({'code': inviteCode}),
                             );
                           },
                           borderRadius: BorderRadius.circular(100),
@@ -1123,9 +1123,8 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       minimumSize: const Size(0, 44),
-                      backgroundColor: isDark
-                          ? AppColors.pastelLime
-                          : AppColors.textPrimary,
+                      backgroundColor:
+                          isDark ? AppColors.pastelLime : AppColors.textPrimary,
                       foregroundColor:
                           isDark ? AppColors.textOnPastel : Colors.white,
                       shape: RoundedRectangleBorder(
@@ -1149,10 +1148,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                   height: 44,
                   width: 44,
                   child: Material(
-                    color: (isDark
-                            ? AppColors.expense
-                            : const Color(0xFFDC2626))
-                        .withOpacity(0.12),
+                    color:
+                        (isDark ? AppColors.expense : const Color(0xFFDC2626))
+                            .withOpacity(0.12),
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
                       onTap: () async {
@@ -1427,8 +1425,8 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                     key: Key(txn.id),
                     onDelete: () async {
                       if (txn.createdBy != widget.currentUid) {
-                        UIHelper.showErrorSnackBar(context,
-                            ToneManager.t('error_not_creator_delete'));
+                        UIHelper.showErrorSnackBar(
+                            context, ToneManager.t('error_not_creator_delete'));
                         return;
                       }
                       final confirmed = await UIHelper.showConfirmDialog(
@@ -1663,9 +1661,8 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             }
                           },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark
-                          ? AppColors.pastelLime
-                          : AppColors.textPrimary,
+                      backgroundColor:
+                          isDark ? AppColors.pastelLime : AppColors.textPrimary,
                       foregroundColor:
                           isDark ? AppColors.textOnPastel : Colors.white,
                       elevation: 0,

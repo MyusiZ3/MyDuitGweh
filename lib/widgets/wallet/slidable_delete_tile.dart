@@ -48,7 +48,8 @@ class _SlidableDeleteTileState extends State<SlidableDeleteTile>
       _hasHapticked = true;
     }
     setState(() {
-      _animation = Tween<double>(begin: _dragOffset, end: -_maxDragDistance).animate(
+      _animation =
+          Tween<double>(begin: _dragOffset, end: -_maxDragDistance).animate(
         CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
       );
     });
@@ -103,7 +104,8 @@ class _SlidableDeleteTileState extends State<SlidableDeleteTile>
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFFF746C).withOpacity(isDark ? 0.4 : 0.3),
+                          color: const Color(0xFFFF746C)
+                              .withOpacity(isDark ? 0.4 : 0.3),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -124,7 +126,8 @@ class _SlidableDeleteTileState extends State<SlidableDeleteTile>
         AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            final offset = _controller.isAnimating ? _animation.value : _dragOffset;
+            final offset =
+                _controller.isAnimating ? _animation.value : _dragOffset;
             return Transform.translate(
               offset: Offset(offset, 0),
               child: Container(

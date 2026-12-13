@@ -45,9 +45,12 @@ class CapturedNotification {
         'title': title,
         'text': text,
         'timestamp': timestamp, // Raw milliseconds (for backward compat)
-        'receivedAt': Timestamp.fromMillisecondsSinceEpoch(timestamp), // Waktu notif asli diterima
-        'capturedAt': FieldValue.serverTimestamp(), // Waktu sinkronisasi ke Firebase
-        'postedAt': DateTime.fromMillisecondsSinceEpoch(timestamp).toIso8601String(),
+        'receivedAt': Timestamp.fromMillisecondsSinceEpoch(
+            timestamp), // Waktu notif asli diterima
+        'capturedAt':
+            FieldValue.serverTimestamp(), // Waktu sinkronisasi ke Firebase
+        'postedAt':
+            DateTime.fromMillisecondsSinceEpoch(timestamp).toIso8601String(),
       };
 }
 
@@ -83,8 +86,7 @@ class NotifLocalDbService {
           )
         ''');
         // Index untuk query is_synced cepat
-        await db.execute(
-            'CREATE INDEX idx_synced ON $_tableName (is_synced)');
+        await db.execute('CREATE INDEX idx_synced ON $_tableName (is_synced)');
       },
     );
   }
@@ -110,7 +112,8 @@ class NotifLocalDbService {
   }
 
   /// Ambil semua notif yang belum di-sync ke Firestore
-  static Future<List<CapturedNotification>> getUnsynced({int limit = 100}) async {
+  static Future<List<CapturedNotification>> getUnsynced(
+      {int limit = 100}) async {
     final db = await _database;
     final maps = await db.query(
       _tableName,
@@ -159,9 +162,11 @@ class NotifLocalDbService {
   static Future<Map<String, int>> getCounts() async {
     final db = await _database;
     final total = Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM $_tableName')) ?? 0;
+            await db.rawQuery('SELECT COUNT(*) FROM $_tableName')) ??
+        0;
     final unsynced = Sqflite.firstIntValue(await db.rawQuery(
-        'SELECT COUNT(*) FROM $_tableName WHERE is_synced = 0')) ?? 0;
+            'SELECT COUNT(*) FROM $_tableName WHERE is_synced = 0')) ??
+        0;
     return {'total': total, 'unsynced': unsynced};
   }
 
@@ -176,4 +181,3 @@ class NotifLocalDbService {
         [cutoff]);
   }
 }
-

@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum GraphicMode {
-  auto,        // Otomatis sesuai spek HP (Helio G90T dll -> mode hemat)
-  quality,     // Kualitas Penuh (Blur & Glassmorphic)
+  auto, // Otomatis sesuai spek HP (Helio G90T dll -> mode hemat)
+  quality, // Kualitas Penuh (Blur & Glassmorphic)
   performance, // Performa Maksimal (Tanpa Blur, Hemat Baterai & Mulus)
 }
 
@@ -108,4 +108,3 @@ class PerformanceService {
     }
   }
 }
-

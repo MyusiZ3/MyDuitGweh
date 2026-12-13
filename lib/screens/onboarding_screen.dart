@@ -58,9 +58,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final pages = _getPages();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryBg = isDark ? const Color(0xFF121214) : const Color(0xFFFAFAFA);
+    final primaryBg =
+        isDark ? const Color(0xFF121214) : const Color(0xFFFAFAFA);
     // Brand identity pastel blue accent matching design system #60A5FA
-    final accentColor = const Color(0xFF60A5FA); 
+    final accentColor = const Color(0xFF60A5FA);
 
     return Scaffold(
       backgroundColor: primaryBg,
@@ -126,7 +127,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
-                  color: isDark ? const Color(0xFFE4E4E7) : const Color(0xFF3F3F46),
+                  color: isDark
+                      ? const Color(0xFFE4E4E7)
+                      : const Color(0xFF3F3F46),
                 ),
               ),
             ),
@@ -185,11 +188,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildHeroWidget(OnboardingType type, bool isDark) {
     switch (type) {
       case OnboardingType.balance:
-        return _buildArtisticLedgerIllustration(isDark, const Color(0xFF60A5FA)); // Pastel Blue
+        return _buildArtisticLedgerIllustration(
+            isDark, const Color(0xFF60A5FA)); // Pastel Blue
       case OnboardingType.shared:
-        return _buildArtisticDoorwayIllustration(isDark, const Color(0xFFA78BFA)); // Pastel Lavender
+        return _buildArtisticDoorwayIllustration(
+            isDark, const Color(0xFFA78BFA)); // Pastel Lavender
       case OnboardingType.report:
-        return _buildArtisticReportIllustration(isDark, const Color(0xFF34D399)); // Pastel Mint
+        return _buildArtisticReportIllustration(
+            isDark, const Color(0xFF34D399)); // Pastel Mint
     }
   }
 
@@ -276,11 +282,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(width: 45, height: 4, decoration: BoxDecoration(color: outlineColor, borderRadius: BorderRadius.circular(2))),
+                        Container(
+                            width: 45,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: outlineColor,
+                                borderRadius: BorderRadius.circular(2))),
                         const SizedBox(height: 8),
-                        Container(width: 35, height: 4, decoration: BoxDecoration(color: outlineColor.withOpacity(0.4), borderRadius: BorderRadius.circular(2))),
+                        Container(
+                            width: 35,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: outlineColor.withOpacity(0.4),
+                                borderRadius: BorderRadius.circular(2))),
                         const SizedBox(height: 8),
-                        Container(width: 40, height: 4, decoration: BoxDecoration(color: outlineColor.withOpacity(0.4), borderRadius: BorderRadius.circular(2))),
+                        Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: outlineColor.withOpacity(0.4),
+                                borderRadius: BorderRadius.circular(2))),
                       ],
                     ),
                   ),
@@ -291,11 +312,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Container(width: 40, height: 4, decoration: BoxDecoration(color: outlineColor.withOpacity(0.4), borderRadius: BorderRadius.circular(2))),
+                        Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: outlineColor.withOpacity(0.4),
+                                borderRadius: BorderRadius.circular(2))),
                         const SizedBox(height: 8),
-                        Container(width: 48, height: 4, decoration: BoxDecoration(color: outlineColor, borderRadius: BorderRadius.circular(2))),
+                        Container(
+                            width: 48,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: outlineColor,
+                                borderRadius: BorderRadius.circular(2))),
                         const SizedBox(height: 8),
-                        Container(width: 30, height: 4, decoration: BoxDecoration(color: outlineColor.withOpacity(0.4), borderRadius: BorderRadius.circular(2))),
+                        Container(
+                            width: 30,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: outlineColor.withOpacity(0.4),
+                                borderRadius: BorderRadius.circular(2))),
                       ],
                     ),
                   ),
@@ -314,7 +350,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               width: 36,
               height: 110,
               child: CustomPaint(
-                painter: _LadderPainter(color: isDark ? Colors.white70 : const Color(0xFF27272A)),
+                painter: _LadderPainter(
+                    color: isDark ? Colors.white70 : const Color(0xFF27272A)),
               ),
             ),
           ),
@@ -404,7 +441,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             height: 130,
             child: CustomPaint(
               painter: _WindingPathPainter(
-                pathColor: isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7),
+                pathColor:
+                    isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7),
                 dashColor: outlineColor,
               ),
             ),
@@ -434,7 +472,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 70,
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF121214) : Colors.white,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(22)),
                   border: Border.all(color: outlineColor, width: 2),
                 ),
               ),
@@ -528,7 +567,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       height: 45,
                       decoration: BoxDecoration(
                         color: slideAccent,
-                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(4)),
+                        borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(4)),
                       ),
                     ),
                   ),
@@ -587,7 +627,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-
   Widget _buildFileBadge(String label, bool isDark, Color outlineColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -616,7 +655,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   // --- FOOTER: Dots Indicator (Left) & Circular Arrow Navigation (Right) ---
-  Widget _buildFooter(List<OnboardingData> pages, bool isDark, Color accentColor) {
+  Widget _buildFooter(
+      List<OnboardingData> pages, bool isDark, Color accentColor) {
     final isLastPage = _currentPage == pages.length - 1;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
@@ -759,7 +799,8 @@ class _LadderPainter extends CustomPainter {
 
     // Side poles
     canvas.drawLine(const Offset(4, 0), Offset(4, size.height), paint);
-    canvas.drawLine(Offset(size.width - 4, 0), Offset(size.width - 4, size.height), paint);
+    canvas.drawLine(
+        Offset(size.width - 4, 0), Offset(size.width - 4, size.height), paint);
 
     // Rungs
     final stepCount = 4;
@@ -788,15 +829,21 @@ class _WindingPathPainter extends CustomPainter {
     final path = Path();
     path.moveTo(size.width * 0.2, size.height);
     path.cubicTo(
-      size.width * 0.3, size.height * 0.6,
-      size.width * 0.7, size.height * 0.4,
-      size.width * 0.5, 0,
+      size.width * 0.3,
+      size.height * 0.6,
+      size.width * 0.7,
+      size.height * 0.4,
+      size.width * 0.5,
+      0,
     );
     path.lineTo(size.width * 0.58, 0);
     path.cubicTo(
-      size.width * 0.8, size.height * 0.4,
-      size.width * 0.4, size.height * 0.7,
-      size.width * 0.8, size.height,
+      size.width * 0.8,
+      size.height * 0.4,
+      size.width * 0.4,
+      size.height * 0.7,
+      size.width * 0.8,
+      size.height,
     );
     path.close();
 
@@ -811,9 +858,12 @@ class _WindingPathPainter extends CustomPainter {
     final dashPath = Path();
     dashPath.moveTo(size.width * 0.5, size.height);
     dashPath.cubicTo(
-      size.width * 0.52, size.height * 0.6,
-      size.width * 0.72, size.height * 0.3,
-      size.width * 0.54, 0,
+      size.width * 0.52,
+      size.height * 0.6,
+      size.width * 0.72,
+      size.height * 0.3,
+      size.width * 0.54,
+      0,
     );
 
     canvas.drawPath(dashPath, dashPaint);

@@ -17,17 +17,17 @@ class ConnectivityService {
     _handleConnectivityChange(results);
 
     // Listen for changes
-    _subscription = _connectivity.onConnectivityChanged.listen(_handleConnectivityChange);
+    _subscription =
+        _connectivity.onConnectivityChanged.listen(_handleConnectivityChange);
   }
 
   void _handleConnectivityChange(List<ConnectivityResult> results) {
     // Check if truly offline (no mobile, no wifi, no ethernet)
-    final hasConnection = results.any((result) => 
-      result == ConnectivityResult.mobile || 
-      result == ConnectivityResult.wifi || 
-      result == ConnectivityResult.ethernet ||
-      result == ConnectivityResult.vpn
-    );
+    final hasConnection = results.any((result) =>
+        result == ConnectivityResult.mobile ||
+        result == ConnectivityResult.wifi ||
+        result == ConnectivityResult.ethernet ||
+        result == ConnectivityResult.vpn);
 
     if (!hasConnection && !_isOffline) {
       _isOffline = true;
@@ -44,11 +44,10 @@ class ConnectivityService {
 
   static Future<bool> isOnline() async {
     final results = await Connectivity().checkConnectivity();
-    return results.any((result) => 
-      result == ConnectivityResult.mobile || 
-      result == ConnectivityResult.wifi || 
-      result == ConnectivityResult.ethernet ||
-      result == ConnectivityResult.vpn
-    );
+    return results.any((result) =>
+        result == ConnectivityResult.mobile ||
+        result == ConnectivityResult.wifi ||
+        result == ConnectivityResult.ethernet ||
+        result == ConnectivityResult.vpn);
   }
 }

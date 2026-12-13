@@ -180,7 +180,9 @@ class NotifRecognitionService {
 
     final String amountStr = match.group(1)!;
     final double? parsedAmount = _parseIndonesianAmount(amountStr);
-    if (parsedAmount == null || parsedAmount < 500 || parsedAmount > 500000000) {
+    if (parsedAmount == null ||
+        parsedAmount < 500 ||
+        parsedAmount > 500000000) {
       return null;
     }
 

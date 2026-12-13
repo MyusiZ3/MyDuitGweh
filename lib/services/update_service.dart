@@ -38,9 +38,12 @@ class UpdateService {
   /// Cek update secara manual dari UI (misal: About Screen)
   static Future<void> checkUpdateManual(BuildContext context) async {
     UIHelper.showLoadingDialog(context, message: 'toast_update_checking'.tr);
-    
+
     try {
-      final doc = await FirebaseFirestore.instance.collection('app_config').doc('global').get();
+      final doc = await FirebaseFirestore.instance
+          .collection('app_config')
+          .doc('global')
+          .get();
       if (!doc.exists) {
         if (context.mounted) {
           Navigator.pop(context); // close loading
@@ -57,13 +60,16 @@ class UpdateService {
 
       if (context.mounted) {
         Navigator.pop(context); // close loading
-        
-        if (_isVersionLower(currentVersion, latestVersion) && downloadUrl.isNotEmpty) {
+
+        if (_isVersionLower(currentVersion, latestVersion) &&
+            downloadUrl.isNotEmpty) {
           final minVersion = config['minVersion'] ?? currentVersion;
           final isForceUpdate = config['isForceUpdate'] ?? false;
-          final bool isForce = isForceUpdate || _isVersionLower(currentVersion, minVersion);
-          
-          _showUpdateDialog(context, latestVersion, downloadUrl, isForce: isForce);
+          final bool isForce =
+              isForceUpdate || _isVersionLower(currentVersion, minVersion);
+
+          _showUpdateDialog(context, latestVersion, downloadUrl,
+              isForce: isForce);
         } else {
           UIHelper.showSuccessSnackBar(context, 'toast_update_latest'.tr);
         }
@@ -77,7 +83,8 @@ class UpdateService {
   }
 
   /// Fungsi sinkronisasi real-time untuk menutup/membuka dialog berdasarkan data Firestore
-  static void syncUpdateDialog(BuildContext context, Map<String, dynamic> config) async {
+  static void syncUpdateDialog(
+      BuildContext context, Map<String, dynamic> config) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = _formatCurrentVersion(packageInfo);
@@ -87,26 +94,32 @@ class UpdateService {
       final downloadUrl = config['downloadUrl'] ?? '';
       final isForceUpdate = config['isForceUpdate'] ?? false;
 
-      final bool isForce = isForceUpdate || _isVersionLower(currentVersion, minVersion);
+      final bool isForce =
+          isForceUpdate || _isVersionLower(currentVersion, minVersion);
 
       final isUpdateNeeded = _isVersionLower(currentVersion, latestVersion);
 
       if (isUpdateNeeded && downloadUrl.isNotEmpty) {
         // Jangan tampilkan jika sudah di-skip di sesi ini untuk versi yang sama
         // kecuali jika itu FORCE update
-        if (_sessionUpdateSkipped && _skippedVersion == latestVersion && !isForce) {
+        if (_sessionUpdateSkipped &&
+            _skippedVersion == latestVersion &&
+            !isForce) {
           debugPrint('--- UpdateService: Update skipped for this session.');
           return;
         }
 
         if (!_isUpdateDialogOpen) {
           if (context.mounted) {
-            _showUpdateDialog(context, latestVersion, downloadUrl, isForce: isForce);
+            _showUpdateDialog(context, latestVersion, downloadUrl,
+                isForce: isForce);
           }
         }
       } else {
         // Jika update tidak lagi dibutuhkan (admin menarik/disable update), tutup dialog bila sedang terbuka
-        if (_isUpdateDialogOpen && _currentDialogContext != null && _currentDialogContext!.mounted) {
+        if (_isUpdateDialogOpen &&
+            _currentDialogContext != null &&
+            _currentDialogContext!.mounted) {
           Navigator.of(_currentDialogContext!).pop();
           _isUpdateDialogOpen = false;
           _currentDialogContext = null;
@@ -197,8 +210,10 @@ class UpdateService {
 
       final dio = Dio();
       // Tambahkan cache breaker agar tidak mengambil file lama dari cache CDN
-      final downloadUrl = url.contains('?') ? '$url&t=${DateTime.now().millisecondsSinceEpoch}' : '$url?t=${DateTime.now().millisecondsSinceEpoch}';
-      
+      final downloadUrl = url.contains('?')
+          ? '$url&t=${DateTime.now().millisecondsSinceEpoch}'
+          : '$url?t=${DateTime.now().millisecondsSinceEpoch}';
+
       await dio.download(
         downloadUrl,
         savePath,
@@ -208,7 +223,7 @@ class UpdateService {
           } else {
             // Jika total tidak diketahui (-1), kirim nilai negatif sebagai sinyal indeterminate
             // atau kirim nilai received dalam bentuk format tertentu
-            downloadProgress.value = -1.0; 
+            downloadProgress.value = -1.0;
           }
         },
       );

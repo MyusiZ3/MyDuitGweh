@@ -48,7 +48,11 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
       'label': 'Akses',
       'icon': Icons.manage_accounts_rounded
     },
-    {'id': 'CONFIG_UPDATE', 'label': 'Konfigurasi', 'icon': Icons.settings_rounded},
+    {
+      'id': 'CONFIG_UPDATE',
+      'label': 'Konfigurasi',
+      'icon': Icons.settings_rounded
+    },
     {
       'id': 'AI_STATUS_CHANGED',
       'label': 'AI Status',
@@ -59,11 +63,7 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
       'label': 'Hapus User',
       'icon': Icons.person_remove_rounded
     },
-    {
-      'id': 'AI_KEY_ADDED',
-      'label': 'API Key +',
-      'icon': Icons.vpn_key_rounded
-    },
+    {'id': 'AI_KEY_ADDED', 'label': 'API Key +', 'icon': Icons.vpn_key_rounded},
     {
       'id': 'AI_KEY_REMOVED',
       'label': 'API Key -',
@@ -79,21 +79,9 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
       'label': 'Survei',
       'icon': Icons.thumbs_up_down_rounded
     },
-    {
-      'id': 'GROQ_KEY_ADDED',
-      'label': 'Groq +',
-      'icon': Icons.bolt_rounded
-    },
-    {
-      'id': 'GROQ_KEY_REMOVED',
-      'label': 'Groq -',
-      'icon': Icons.bolt_rounded
-    },
-    {
-      'id': 'SECURITY_ALERT',
-      'label': 'Alert',
-      'icon': Icons.security_rounded
-    },
+    {'id': 'GROQ_KEY_ADDED', 'label': 'Groq +', 'icon': Icons.bolt_rounded},
+    {'id': 'GROQ_KEY_REMOVED', 'label': 'Groq -', 'icon': Icons.bolt_rounded},
+    {'id': 'SECURITY_ALERT', 'label': 'Alert', 'icon': Icons.security_rounded},
   ];
 
   @override
@@ -138,7 +126,8 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
       actions: [
         if (_isSuperAdmin)
           IconButton(
-            icon: const Icon(Icons.delete_sweep_rounded, color: Colors.redAccent),
+            icon:
+                const Icon(Icons.delete_sweep_rounded, color: Colors.redAccent),
             tooltip: 'Bersihkan Semua Log',
             onPressed: () => _showClearLogsConfirmation(),
           ),
@@ -222,7 +211,9 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).cardColor,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
@@ -245,7 +236,10 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                             style: TextStyle(
                               color: isSelected
                                   ? Theme.of(context).colorScheme.onPrimary
-                                  : Theme.of(context).textTheme.bodyMedium?.color,
+                                  : Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.color,
                               fontSize: 12,
                               fontWeight: isSelected
                                   ? FontWeight.bold
@@ -300,16 +294,20 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
 
   Widget _buildLogsList() {
     final isSecurity = _selectedCategory == 'SECURITY_ALERT';
-    
-    Query query = isSecurity 
-      ? _firestore.collection('security_logs')
-      : _firestore.collection('app_config').doc('global').collection('history');
+
+    Query query = isSecurity
+        ? _firestore.collection('security_logs')
+        : _firestore
+            .collection('app_config')
+            .doc('global')
+            .collection('history');
 
     if (!isSecurity && _selectedCategory != 'ALL') {
       query = query.where('action', isEqualTo: _selectedCategory);
     }
 
-    query = query.orderBy(isSecurity ? 'timestamp' : 'updatedAt', descending: true);
+    query =
+        query.orderBy(isSecurity ? 'timestamp' : 'updatedAt', descending: true);
 
     return StreamBuilder<QuerySnapshot>(
       stream: query.snapshots(),
@@ -458,19 +456,32 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
   Widget _buildLogCard(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     final isSecurity = data.containsKey('severity');
-    final action = isSecurity ? 'SECURITY_ALERT' : (data['action'] ?? data['type'] ?? 'ACTIVITY');
-    final time = (isSecurity ? (data['timestamp'] as Timestamp?) : (data['updatedAt'] as Timestamp?))?.toDate() ?? DateTime.now();
-    final admin = isSecurity ? (data['userId'] ?? 'System') : (data['updatedBy'] ?? 'System');
+    final action = isSecurity
+        ? 'SECURITY_ALERT'
+        : (data['action'] ?? data['type'] ?? 'ACTIVITY');
+    final time = (isSecurity
+                ? (data['timestamp'] as Timestamp?)
+                : (data['updatedAt'] as Timestamp?))
+            ?.toDate() ??
+        DateTime.now();
+    final admin = isSecurity
+        ? (data['userId'] ?? 'System')
+        : (data['updatedBy'] ?? 'System');
 
     IconData icon = Icons.info_outline_rounded;
     Color color = Colors.grey;
     String title = isSecurity ? 'Security Alert' : 'Admin Action';
-    String subtitle = isSecurity ? (data['message'] ?? '') : 'Pembaruan sistem terdeteksi.';
+    String subtitle =
+        isSecurity ? (data['message'] ?? '') : 'Pembaruan sistem terdeteksi.';
 
     if (isSecurity) {
       final severity = data['severity'] ?? 'low';
-      icon = severity == 'critical' ? Icons.security_rounded : Icons.warning_amber_rounded;
-      color = (severity == 'critical' || severity == 'high') ? Colors.red : Colors.orange;
+      icon = severity == 'critical'
+          ? Icons.security_rounded
+          : Icons.warning_amber_rounded;
+      color = (severity == 'critical' || severity == 'high')
+          ? Colors.red
+          : Colors.orange;
       title = '[${data['type'] ?? 'ALERT'}]';
     } else if (action == 'BROADCAST') {
       icon = Icons.campaign_rounded;
@@ -523,7 +534,8 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
       icon = Icons.psychology_rounded;
       color = const Color(0xFF8B5CF6);
       title = 'AI Quota Diubah';
-      subtitle = 'Max: ${data['max_chats'] ?? '?'} chat, Interval: ${data['interval'] ?? '?'} menit';
+      subtitle =
+          'Max: ${data['max_chats'] ?? '?'} chat, Interval: ${data['interval'] ?? '?'} menit';
     } else if (action == 'MAINTENANCE_SCHEDULE') {
       icon = Icons.schedule_rounded;
       color = Colors.indigo;
@@ -553,7 +565,8 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
             offset: const Offset(0, 4),
           ),
         ],
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        border:
+            Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -612,7 +625,9 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).dividerColor.withOpacity(0.05),
+                              color: Theme.of(context)
+                                  .dividerColor
+                                  .withOpacity(0.05),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -700,8 +715,12 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                       children: [
                         Text(title,
                             style: TextStyle(
-                                color: Theme.of(context).textTheme.titleLarge?.color,
-                                fontSize: 20, fontWeight: FontWeight.w900)),
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.color,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900)),
                         Text('System Audit Detail',
                             style: TextStyle(
                                 color: Theme.of(context).hintColor,
@@ -732,21 +751,30 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).dividerColor.withOpacity(0.05),
+                          color:
+                              Theme.of(context).dividerColor.withOpacity(0.05),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                          border: Border.all(
+                              color: Theme.of(context)
+                                  .dividerColor
+                                  .withOpacity(0.1)),
                         ),
                         child: SelectableText(
                           data.entries
-                              .where((e) => !['updatedAt', 'updatedBy', 'action', 'type']
-                                  .contains(e.key))
+                              .where((e) => ![
+                                    'updatedAt',
+                                    'updatedBy',
+                                    'action',
+                                    'type'
+                                  ].contains(e.key))
                               .map((e) => '${e.key}: ${e.value}')
                               .join('\n'),
                           style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 12,
-                              color: Theme.of(context).brightness == Brightness.dark 
-                                  ? Colors.blueAccent[100] 
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.blueAccent[100]
                                   : Colors.blueGrey[700],
                               height: 1.5),
                         ),
@@ -812,7 +840,8 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
     final bool? confirm = await UIHelper.showConfirmDialog(
       context: context,
       title: 'Hapus Semua Log?',
-      message: 'Tindakan ini akan menghapus seluruh riwayat sistem dan log keamanan secara permanen dari database. Apakah Anda yakin?',
+      message:
+          'Tindakan ini akan menghapus seluruh riwayat sistem dan log keamanan secara permanen dari database. Apakah Anda yakin?',
       confirmText: 'HAPUS SEMUA',
       cancelText: 'BATAL',
       isDangerous: true,
@@ -826,7 +855,8 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
   Future<void> _clearAllLogs() async {
     // Fail-safe security check
     if (!_isSuperAdmin) {
-      UIHelper.showErrorSnackBar(context, 'Akses ditolak: Hanya SuperAdmin yang dapat melakukan tindakan ini.');
+      UIHelper.showErrorSnackBar(context,
+          'Akses ditolak: Hanya SuperAdmin yang dapat melakukan tindakan ini.');
       return;
     }
 
@@ -856,7 +886,8 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
 
       if (mounted) {
         Navigator.pop(context); // Close loading
-        UIHelper.showSuccessSnackBar(context, 'Semua log berhasil dibersihkan.');
+        UIHelper.showSuccessSnackBar(
+            context, 'Semua log berhasil dibersihkan.');
       }
     } catch (e) {
       if (mounted) {

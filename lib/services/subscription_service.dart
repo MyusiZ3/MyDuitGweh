@@ -103,7 +103,8 @@ class SubscriptionService {
     final payAmount = customAmount ?? subscription.amount;
 
     // 1. Add the monthStr to paidMonths list in Subscription Doc
-    final subDocRef = _getUserSubscriptionsCollection(userId).doc(subscription.id);
+    final subDocRef =
+        _getUserSubscriptionsCollection(userId).doc(subscription.id);
     batch.update(subDocRef, {
       'paidMonths': FieldValue.arrayUnion([monthStr])
     });
@@ -128,15 +129,11 @@ class SubscriptionService {
 
     // 3. Update the Wallet Balance (subtract bill amount)
     final walletDoc = _getWalletsCollection().doc(walletId);
-    batch.update(walletDoc, {
-      'balance': FieldValue.increment(-payAmount)
-    });
+    batch.update(walletDoc, {'balance': FieldValue.increment(-payAmount)});
 
     // 4. Update lastTransactionAt for security rules rate limit
     final userRef = _firestore.collection('users').doc(userId);
-    batch.update(userRef, {
-      'lastTransactionAt': FieldValue.serverTimestamp()
-    });
+    batch.update(userRef, {'lastTransactionAt': FieldValue.serverTimestamp()});
 
     // Commit all operations atomically
     await batch.commit();
@@ -149,7 +146,7 @@ class SubscriptionService {
     required String monthStr, // 'YYYY-MM'
   }) async {
     final batch = _firestore.batch();
-    
+
     // Find the associated transaction by subscriptionId first
     var querySnapshot = await _getTransactionsCollection()
         .where('createdBy', isEqualTo: userId)
@@ -171,7 +168,8 @@ class SubscriptionService {
     if (targetDoc == null) {
       final fallbackSnapshot = await _getTransactionsCollection()
           .where('createdBy', isEqualTo: userId)
-          .where('note', isEqualTo: 'Pembayaran tagihan ${subscription.name} - $monthStr')
+          .where('note',
+              isEqualTo: 'Pembayaran tagihan ${subscription.name} - $monthStr')
           .limit(1)
           .get();
       if (fallbackSnapshot.docs.isNotEmpty) {
@@ -189,23 +187,20 @@ class SubscriptionService {
       // 2. Refund the wallet balance (if walletId is present)
       if (walletId != null && walletId.isNotEmpty) {
         final walletDoc = _getWalletsCollection().doc(walletId);
-        batch.update(walletDoc, {
-          'balance': FieldValue.increment(amount)
-        });
+        batch.update(walletDoc, {'balance': FieldValue.increment(amount)});
       }
     }
 
     // 3. Remove monthStr from paidMonths in Subscription Doc
-    final subDocRef = _getUserSubscriptionsCollection(userId).doc(subscription.id);
+    final subDocRef =
+        _getUserSubscriptionsCollection(userId).doc(subscription.id);
     batch.update(subDocRef, {
       'paidMonths': FieldValue.arrayRemove([monthStr])
     });
 
     // 4. Update lastTransactionAt for rate-limiting
     final userRef = _firestore.collection('users').doc(userId);
-    batch.update(userRef, {
-      'lastTransactionAt': FieldValue.serverTimestamp()
-    });
+    batch.update(userRef, {'lastTransactionAt': FieldValue.serverTimestamp()});
 
     await batch.commit();
   }
@@ -225,16 +220,21 @@ class SubscriptionService {
           .where('createdBy', isEqualTo: userId)
           .where('category', isEqualTo: 'Tagihan')
           .get();
-      
+
       final list = querySnapshot.docs
-          .map((doc) => TransactionModel.fromJson(doc.data() as Map<String, dynamic>, docId: doc.id))
-          .where((t) => t.note.startsWith('Pembayaran tagihan $subscriptionName -'))
+          .map((doc) => TransactionModel.fromJson(
+              doc.data() as Map<String, dynamic>,
+              docId: doc.id))
+          .where((t) =>
+              t.note.startsWith('Pembayaran tagihan $subscriptionName -'))
           .toList();
       return list;
     }
 
     return querySnapshot.docs
-        .map((doc) => TransactionModel.fromJson(doc.data() as Map<String, dynamic>, docId: doc.id))
+        .map((doc) => TransactionModel.fromJson(
+            doc.data() as Map<String, dynamic>,
+            docId: doc.id))
         .toList();
   }
 }

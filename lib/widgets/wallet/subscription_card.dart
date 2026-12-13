@@ -195,9 +195,8 @@ class SubscriptionCard extends StatelessWidget {
                             backgroundColor: isDark
                                 ? AppColors.pastelLime
                                 : AppColors.textPrimary,
-                            foregroundColor: isDark
-                                ? AppColors.textOnPastel
-                                : Colors.white,
+                            foregroundColor:
+                                isDark ? AppColors.textOnPastel : Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(100),
                             ),

@@ -33,8 +33,8 @@ class DebtModel {
       totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
       paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0.0,
       status: json['status'] as String? ?? 'active',
-      createdAt: json['createdAt'] != null 
-          ? (json['createdAt'] as Timestamp).toDate() 
+      createdAt: json['createdAt'] != null
+          ? (json['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
       dueDate: json['dueDate'] != null
           ? (json['dueDate'] as Timestamp).toDate()

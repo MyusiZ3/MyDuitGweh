@@ -142,7 +142,8 @@ class ShimmerHomeScreen extends StatelessWidget {
                               width: double.infinity,
                               color: Colors.white),
                           const SizedBox(height: 8),
-                          Container(height: 12, width: 100, color: Colors.white),
+                          Container(
+                              height: 12, width: 100, color: Colors.white),
                         ],
                       ),
                     ),

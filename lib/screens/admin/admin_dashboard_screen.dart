@@ -69,7 +69,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       Text('Admin Console',
                           style: TextStyle(
-                              color: Theme.of(context).textTheme.displayLarge?.color,
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .displayLarge
+                                  ?.color,
                               fontWeight: FontWeight.w900,
                               fontSize: 28,
                               letterSpacing: -1.2)),
@@ -77,7 +80,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: (_isSuper ? Colors.amber : Theme.of(context).primaryColor)
+                          color: (_isSuper
+                                  ? Colors.amber
+                                  : Theme.of(context).primaryColor)
                               .withOpacity(0.1),
                           shape: BoxShape.circle,
                         ),
@@ -97,87 +102,91 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           ? 'Selamat datang kembali, Owner.'
                           : 'Akses dashboard administrator.',
                       style: TextStyle(
-                          color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.color
+                              ?.withOpacity(0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w500)),
                   const SizedBox(height: 32),
 
                   // GRID MENU
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 20,
-                      crossAxisSpacing: 20,
-                      childAspectRatio: 0.9,
-                      children: [
-                        _buildMenuCard(
-                          context,
-                          title: 'User Control',
-                          subtitle: _isSuper
-                              ? 'Kelola peran & status akun.'
-                              : 'Lihat daftar pengguna.',
-                          icon: Icons.manage_accounts_rounded,
-                          color: Colors.indigoAccent,
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const UserManagementScreen())),
-                        ),
-                        _buildMenuCard(
-                          context,
-                          title: 'Live Insights',
-                          subtitle: 'Analisis kesehatan ekonomi app.',
-                          icon: Icons.query_stats_rounded,
-                          color: Colors.deepOrangeAccent,
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => GlobalInsightsScreen(isSuperAdmin: _isSuper))),
-                        ),
-                        _buildMenuCard(
-                          context,
-                          title: 'Broadcast',
-                          subtitle: 'Kirim pengumuman massal.',
-                          icon: Icons.campaign_rounded,
-                          color: Colors.tealAccent[700]!,
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const BroadcastCenterScreen())),
-                        ),
-                        _buildMenuCard(
-                          context,
-                          title: 'App Config',
-                          subtitle: _isSuper
-                              ? 'Ganti maintenance & versi app.'
-                              : 'Lihat konfigurasi app.',
-                          icon: Icons.dns_rounded,
-                          color: Colors.purpleAccent,
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const AppConfigScreen())),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 32),
-                    _buildSecurityHubBanner(context),
-                    const SizedBox(height: 32),
-                    Text('System Health',
-                        style: TextStyle(
-                            color: Theme.of(context).textTheme.titleLarge?.color,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5)),
-                    const SizedBox(height: 16),
-                    _buildStatusTile('Database Engine', 'Operational',
-                        Icons.storage_rounded, Colors.green),
-                    _buildStatusTile('Notification Node', 'Active',
-                        Icons.notifications_active_rounded, Colors.green),
-                    _buildStatusTile('Auth Service', 'Healthy',
-                        Icons.security_rounded, Colors.green),
-
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 20,
+                    crossAxisSpacing: 20,
+                    childAspectRatio: 0.9,
+                    children: [
+                      _buildMenuCard(
+                        context,
+                        title: 'User Control',
+                        subtitle: _isSuper
+                            ? 'Kelola peran & status akun.'
+                            : 'Lihat daftar pengguna.',
+                        icon: Icons.manage_accounts_rounded,
+                        color: Colors.indigoAccent,
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const UserManagementScreen())),
+                      ),
+                      _buildMenuCard(
+                        context,
+                        title: 'Live Insights',
+                        subtitle: 'Analisis kesehatan ekonomi app.',
+                        icon: Icons.query_stats_rounded,
+                        color: Colors.deepOrangeAccent,
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => GlobalInsightsScreen(
+                                    isSuperAdmin: _isSuper))),
+                      ),
+                      _buildMenuCard(
+                        context,
+                        title: 'Broadcast',
+                        subtitle: 'Kirim pengumuman massal.',
+                        icon: Icons.campaign_rounded,
+                        color: Colors.tealAccent[700]!,
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const BroadcastCenterScreen())),
+                      ),
+                      _buildMenuCard(
+                        context,
+                        title: 'App Config',
+                        subtitle: _isSuper
+                            ? 'Ganti maintenance & versi app.'
+                            : 'Lihat konfigurasi app.',
+                        icon: Icons.dns_rounded,
+                        color: Colors.purpleAccent,
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const AppConfigScreen())),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  _buildSecurityHubBanner(context),
+                  const SizedBox(height: 32),
+                  Text('System Health',
+                      style: TextStyle(
+                          color: Theme.of(context).textTheme.titleLarge?.color,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5)),
+                  const SizedBox(height: 16),
+                  _buildStatusTile('Database Engine', 'Operational',
+                      Icons.storage_rounded, Colors.green),
+                  _buildStatusTile('Notification Node', 'Active',
+                      Icons.notifications_active_rounded, Colors.green),
+                  _buildStatusTile('Auth Service', 'Healthy',
+                      Icons.security_rounded, Colors.green),
                 ],
               ),
             ),
@@ -222,7 +231,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (hasAlert ? Colors.red : Colors.black).withOpacity(Theme.of(context).brightness == Brightness.dark ? 0.3 : 0.1),
+                    color: (hasAlert ? Colors.red : Colors.black).withOpacity(
+                        Theme.of(context).brightness == Brightness.dark
+                            ? 0.3
+                            : 0.1),
                     blurRadius: 15,
                     offset: const Offset(0, 8),
                   ),
@@ -274,7 +286,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildAppBar(BuildContext context) {
-
     return SliverAppBar(
       expandedHeight: 180,
       pinned: true,
@@ -294,8 +305,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   colors: _isSuper
                       ? [
                           const Color(0xFFB8860B), // Dark Goldenrod
-                          Theme.of(context).brightness == Brightness.dark 
-                              ? Colors.black 
+                          Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black
                               : const Color(0xFF8B6B00),
                         ]
                       : [
@@ -437,7 +448,8 @@ class _PulseIcon extends StatefulWidget {
   State<_PulseIcon> createState() => _PulseIconState();
 }
 
-class _PulseIconState extends State<_PulseIcon> with SingleTickerProviderStateMixin {
+class _PulseIconState extends State<_PulseIcon>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
@@ -477,12 +489,20 @@ class _PulseIconState extends State<_PulseIcon> with SingleTickerProviderStateMi
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: widget.isActive ? Colors.white : (Theme.of(context).brightness == Brightness.dark ? Colors.white10 : Colors.black.withOpacity(0.05)),
+            color: widget.isActive
+                ? Colors.white
+                : (Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white10
+                    : Colors.black.withOpacity(0.05)),
             shape: BoxShape.circle,
           ),
           child: Icon(
             widget.isActive ? Icons.gpp_maybe_rounded : Icons.security_rounded,
-            color: widget.isActive ? Colors.red[900] : (Theme.of(context).brightness == Brightness.dark ? Colors.cyanAccent : Colors.indigo),
+            color: widget.isActive
+                ? Colors.red[900]
+                : (Theme.of(context).brightness == Brightness.dark
+                    ? Colors.cyanAccent
+                    : Colors.indigo),
             size: 24,
           ),
         ),

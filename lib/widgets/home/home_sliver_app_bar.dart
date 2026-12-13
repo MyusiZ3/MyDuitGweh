@@ -42,7 +42,8 @@ class HomeSliverAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? Colors.white : const Color(0xFF18181B);
-    final subTextColor = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+    final subTextColor =
+        isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
 
     return SliverAppBar(
       pinned: true,
@@ -217,8 +218,9 @@ class HomeSliverAppBar extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color:
-                  isDark ? AppColors.surfaceVariantDark : const Color(0xFFE4E4E7),
+              color: isDark
+                  ? AppColors.surfaceVariantDark
+                  : const Color(0xFFE4E4E7),
               border: Border.all(
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
                 width: 1,
@@ -227,8 +229,8 @@ class HomeSliverAppBar extends StatelessWidget {
             child: ClipOval(
               child: (user?.photoURL != null && user!.photoURL!.isNotEmpty)
                   ? Image(
-                      image:
-                          ResizeImage(NetworkImage(user!.photoURL!), width: 120),
+                      image: ResizeImage(NetworkImage(user!.photoURL!),
+                          width: 120),
                       width: 42,
                       height: 42,
                       fit: BoxFit.cover,

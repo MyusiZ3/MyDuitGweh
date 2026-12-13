@@ -248,7 +248,8 @@ class _ExperienceSurveySheetState extends State<ExperienceSurveySheet> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: isSelected ? Colors.white : subtitleColor,
+                                color:
+                                    isSelected ? Colors.white : subtitleColor,
                               ),
                             ),
                           ),

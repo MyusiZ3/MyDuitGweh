@@ -31,8 +31,7 @@ class _EditableReceiptItem {
         );
 
   double get parsedPrice =>
-      double.tryParse(
-          priceController.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+      double.tryParse(priceController.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
       0;
 
   void dispose() {
@@ -188,8 +187,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
         if (i == valid.length - 1) {
           adjusted = (_receiptGrandTotal - allocated).roundToDouble();
         } else {
-          adjusted =
-              ((item.parsedPrice / currentSum) * _receiptGrandTotal).roundToDouble();
+          adjusted = ((item.parsedPrice / currentSum) * _receiptGrandTotal)
+              .roundToDouble();
           allocated += adjusted;
         }
         if (adjusted < 0) adjusted = 0;
@@ -270,9 +269,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                                     : const Color(0xFFF4F4F5)),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isSelected
-                                  ? Colors.transparent
-                                  : borderColor,
+                              color:
+                                  isSelected ? Colors.transparent : borderColor,
                               width: 0.8,
                             ),
                           ),
@@ -358,10 +356,10 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
           final merchantTag = (item.merchant?.trim().isNotEmpty == true)
               ? item.merchant!.trim()
               : merchantText;
-          final note =
-              merchantTag.isNotEmpty && !itemName.toLowerCase().contains(merchantTag.toLowerCase())
-                  ? '$itemName ($merchantTag)'
-                  : itemName;
+          final note = merchantTag.isNotEmpty &&
+                  !itemName.toLowerCase().contains(merchantTag.toLowerCase())
+              ? '$itemName ($merchantTag)'
+              : itemName;
 
           toSave.add(TransactionModel(
             id: '',
@@ -384,7 +382,9 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
             .take(5)
             .join(', ');
         final note = merchantText.isNotEmpty
-            ? (itemNames.isNotEmpty ? '$merchantText: $itemNames' : merchantText)
+            ? (itemNames.isNotEmpty
+                ? '$merchantText: $itemNames'
+                : merchantText)
             : itemNames;
 
         toSave.add(TransactionModel(
@@ -600,7 +600,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.pastelAmber.withOpacity(isDark ? 0.12 : 0.18),
+                      color: AppColors.pastelAmber
+                          .withOpacity(isDark ? 0.12 : 0.18),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: AppColors.pastelAmber.withOpacity(0.35),
@@ -796,9 +797,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                       color: surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: item.selected
-                            ? border
-                            : border.withOpacity(0.4),
+                        color: item.selected ? border : border.withOpacity(0.4),
                         width: 0.8,
                       ),
                     ),
@@ -951,7 +950,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                                         keyboardType: TextInputType.number,
                                         textAlign: TextAlign.end,
                                         inputFormatters: [
-                                          FilteringTextInputFormatter.digitsOnly,
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
                                         ],
                                         onChanged: (_) => setState(() {}),
                                         style: TextStyle(
@@ -1036,8 +1036,9 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed:
-                        (_isSaving || _selectedValidCount == 0) ? null : _saveTransactions,
+                    onPressed: (_isSaving || _selectedValidCount == 0)
+                        ? null
+                        : _saveTransactions,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accentBg,
                       foregroundColor: accentFg,
@@ -1052,8 +1053,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                         ? CupertinoActivityIndicator(color: accentFg)
                         : Text(
                             _splitPerItem
-                                ? 'review_save_split'.trParams(
-                                    {'count': '$_selectedValidCount'})
+                                ? 'review_save_split'
+                                    .trParams({'count': '$_selectedValidCount'})
                                 : 'review_save_combine'.tr,
                             style: const TextStyle(
                               fontSize: 15,

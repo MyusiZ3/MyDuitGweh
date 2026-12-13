@@ -324,7 +324,9 @@ class _BroadcastCenterScreenState extends State<BroadcastCenterScreen> {
                           'news', CupertinoIcons.sparkles, Colors.purple),
                       const SizedBox(width: 8),
                       _buildTypeButton(
-                          'urgent', CupertinoIcons.exclamationmark_triangle_fill, Colors.orange),
+                          'urgent',
+                          CupertinoIcons.exclamationmark_triangle_fill,
+                          Colors.orange),
                       const SizedBox(width: 8),
                       _buildTypeButton(
                           'reminder', CupertinoIcons.alarm, Colors.teal),

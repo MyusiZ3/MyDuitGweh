@@ -147,7 +147,8 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryBg = isDark ? const Color(0xFF111113) : const Color(0xFFFAFAFA);
+    final primaryBg =
+        isDark ? const Color(0xFF111113) : const Color(0xFFFAFAFA);
 
     return Scaffold(
       backgroundColor: primaryBg,
@@ -157,7 +158,8 @@ class _LoginScreenState extends State<LoginScreen>
             child: LayoutBuilder(builder: (context, constraints) {
               return SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 child: ConstrainedBox(
                   constraints:
                       BoxConstraints(minHeight: constraints.maxHeight - 24),
@@ -393,9 +395,8 @@ class _LoginScreenState extends State<LoginScreen>
     TextInputType? keyboardType,
   }) {
     final inputBg = isDark ? const Color(0xFF1E1E22) : const Color(0xFFF4F4F5);
-    final borderColor = isDark
-        ? const Color(0xFF2C2C32)
-        : const Color(0xFFE4E4E7);
+    final borderColor =
+        isDark ? const Color(0xFF2C2C32) : const Color(0xFFE4E4E7);
 
     return Container(
       height: 54,
@@ -454,9 +455,7 @@ class _LoginScreenState extends State<LoginScreen>
               child: Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Icon(
-                  obscureText!
-                      ? CupertinoIcons.eye_slash
-                      : CupertinoIcons.eye,
+                  obscureText! ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
                   color: isDark
                       ? const Color(0xFF71717A)
                       : const Color(0xFFA1A1AA),
@@ -514,9 +513,7 @@ class _LoginScreenState extends State<LoginScreen>
           child: Text(
             'or',
             style: TextStyle(
-              color: isDark
-                  ? const Color(0xFF71717A)
-                  : const Color(0xFFA1A1AA),
+              color: isDark ? const Color(0xFF71717A) : const Color(0xFFA1A1AA),
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
@@ -584,13 +581,9 @@ class _LoginScreenState extends State<LoginScreen>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            _isLogin
-                ? "Don't have an account?"
-                : 'Already have an account?',
+            _isLogin ? "Don't have an account?" : 'Already have an account?',
             style: TextStyle(
-              color: isDark
-                  ? const Color(0xFF71717A)
-                  : const Color(0xFFA1A1AA),
+              color: isDark ? const Color(0xFF71717A) : const Color(0xFFA1A1AA),
               fontSize: 14,
               fontWeight: FontWeight.w400,
             ),
@@ -610,7 +603,8 @@ class _LoginScreenState extends State<LoginScreen>
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   decoration: TextDecoration.underline,
-                  decorationColor: isDark ? Colors.white : const Color(0xFF18181B),
+                  decorationColor:
+                      isDark ? Colors.white : const Color(0xFF18181B),
                 ),
               ),
             ),
@@ -642,7 +636,10 @@ class _LoginScreenState extends State<LoginScreen>
             24,
             12,
             24,
-            viewInsetsBottom + (viewInsetsBottom > 0 ? 16 : (safeBottom > 0 ? safeBottom + 16 : 24)),
+            viewInsetsBottom +
+                (viewInsetsBottom > 0
+                    ? 16
+                    : (safeBottom > 0 ? safeBottom + 16 : 24)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -654,7 +651,9 @@ class _LoginScreenState extends State<LoginScreen>
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7),
+                    color: isDark
+                        ? const Color(0xFF3F3F46)
+                        : const Color(0xFFE4E4E7),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -686,7 +685,8 @@ class _LoginScreenState extends State<LoginScreen>
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF18181B),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF18181B),
                             letterSpacing: -0.4,
                           ),
                         ),
@@ -694,7 +694,9 @@ class _LoginScreenState extends State<LoginScreen>
                           'Kirim tautan pemulihan ke email kamu',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
+                            color: isDark
+                                ? const Color(0xFFA1A1AA)
+                                : const Color(0xFF71717A),
                           ),
                         ),
                       ],
@@ -708,16 +710,22 @@ class _LoginScreenState extends State<LoginScreen>
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFFE4E4E7) : const Color(0xFF3F3F46),
+                  color: isDark
+                      ? const Color(0xFFE4E4E7)
+                      : const Color(0xFF3F3F46),
                 ),
               ),
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                  color: isDark
+                      ? const Color(0xFF27272A)
+                      : const Color(0xFFF4F4F5),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06),
+                    color: isDark
+                        ? Colors.white.withOpacity(0.08)
+                        : Colors.black.withOpacity(0.06),
                   ),
                 ),
                 child: TextField(
@@ -733,12 +741,16 @@ class _LoginScreenState extends State<LoginScreen>
                     fillColor: Colors.transparent,
                     hintText: 'nama@email.com',
                     hintStyle: TextStyle(
-                      color: isDark ? const Color(0xFF71717A) : const Color(0xFFA1A1AA),
+                      color: isDark
+                          ? const Color(0xFF71717A)
+                          : const Color(0xFFA1A1AA),
                       fontSize: 14,
                     ),
                     prefixIcon: Icon(
                       CupertinoIcons.mail,
-                      color: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
+                      color: isDark
+                          ? const Color(0xFFA1A1AA)
+                          : const Color(0xFF71717A),
                       size: 18,
                     ),
                     border: InputBorder.none,
@@ -754,8 +766,10 @@ class _LoginScreenState extends State<LoginScreen>
                 height: 52,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? Colors.white : const Color(0xFF18181B),
-                    foregroundColor: isDark ? const Color(0xFF18181B) : Colors.white,
+                    backgroundColor:
+                        isDark ? Colors.white : const Color(0xFF18181B),
+                    foregroundColor:
+                        isDark ? const Color(0xFF18181B) : Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(28),
@@ -764,7 +778,8 @@ class _LoginScreenState extends State<LoginScreen>
                   onPressed: () async {
                     final targetEmail = emailController.text.trim();
                     if (targetEmail.isEmpty) {
-                      UIHelper.showErrorSnackBar(context, 'Masukkan alamat email Anda.');
+                      UIHelper.showErrorSnackBar(
+                          context, 'Masukkan alamat email Anda.');
                       return;
                     }
                     final nav = Navigator.of(context);
@@ -776,8 +791,8 @@ class _LoginScreenState extends State<LoginScreen>
                       await _authService.sendPasswordResetEmail(targetEmail);
                       if (!mounted) return;
                       // ignore: use_build_context_synchronously
-                      UIHelper.showSuccessSnackBar(
-                          this.context, 'Tautan reset password dikirim ke $targetEmail');
+                      UIHelper.showSuccessSnackBar(this.context,
+                          'Tautan reset password dikirim ke $targetEmail');
                     } catch (e) {
                       if (!mounted) return;
                       // ignore: use_build_context_synchronously
@@ -804,5 +819,3 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 }
-
-

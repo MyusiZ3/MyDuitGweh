@@ -96,9 +96,7 @@ class UnifiedWalletGroupCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: isColab && isDark
-                          ? badgeAccent
-                          : headerTitleColor,
+                      color: isColab && isDark ? badgeAccent : headerTitleColor,
                     ),
                   ),
                 ),
@@ -226,7 +224,8 @@ class WalletRowItem extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        highlightColor: (isDark ? Colors.white : Colors.black).withOpacity(0.06),
+        highlightColor:
+            (isDark ? Colors.white : Colors.black).withOpacity(0.06),
         hoverColor: (isDark ? Colors.white : Colors.black).withOpacity(0.04),
         focusColor: (isDark ? Colors.white : Colors.black).withOpacity(0.04),
         splashColor: (isDark ? Colors.white : Colors.black).withOpacity(0.12),

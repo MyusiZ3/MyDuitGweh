@@ -5,7 +5,7 @@ import 'firestore_service.dart';
 import 'notif_recognition_service.dart';
 
 enum AutoRecordMode {
-  auto,   // Immediately record to Firestore
+  auto, // Immediately record to Firestore
   manual, // Hold in pending ACC queue on Home until user approves
 }
 

@@ -4,7 +4,9 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/foundation.dart';
 import 'ai_service.dart';
 export 'ai_service.dart'
-    show ReceiptData, ReceiptItem; // Export models so callers don't need extra import
+    show
+        ReceiptData,
+        ReceiptItem; // Export models so callers don't need extra import
 
 class ReceiptOCRService {
   final TextRecognizer _textRecognizer =
@@ -106,7 +108,8 @@ class ReceiptOCRService {
               'OCR: AI Extraction Success (${aiResult.items.length} items)!');
           return aiResult;
         }
-        debugPrint('OCR: AI Extraction failed, falling back to local spatial OCR.');
+        debugPrint(
+            'OCR: AI Extraction failed, falling back to local spatial OCR.');
       }
 
       return localResult;
@@ -124,7 +127,8 @@ class ReceiptOCRService {
     }
     if (allLines.isEmpty) return const [];
 
-    allLines.sort((a, b) => a.boundingBox.center.dy.compareTo(b.boundingBox.center.dy));
+    allLines.sort(
+        (a, b) => a.boundingBox.center.dy.compareTo(b.boundingBox.center.dy));
 
     final List<List<TextLine>> rows = [];
     for (final line in allLines) {
@@ -138,10 +142,16 @@ class ReceiptOCRService {
       }
     }
 
-    return rows.map((row) {
-      row.sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
-      return row.map((l) => l.text.trim()).where((s) => s.isNotEmpty).join('  |  ');
-    }).where((r) => r.isNotEmpty).toList();
+    return rows
+        .map((row) {
+          row.sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
+          return row
+              .map((l) => l.text.trim())
+              .where((s) => s.isNotEmpty)
+              .join('  |  ');
+        })
+        .where((r) => r.isNotEmpty)
+        .toList();
   }
 
   List<ReceiptItem> _extractLocalItems(
@@ -179,7 +189,8 @@ class ReceiptOCRService {
     ];
 
     final List<ReceiptItem> items = [];
-    final priceRegex = RegExp(r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,7})\s*$');
+    final priceRegex =
+        RegExp(r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,7})\s*$');
 
     for (final row in spatialRows) {
       final upper = row.toUpperCase();
@@ -196,7 +207,8 @@ class ReceiptOCRService {
             .replaceAll(RegExp(r'[^0-9]'), '');
         parsedPrice = double.tryParse(mainPart);
       } else {
-        parsedPrice = double.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9]'), ''));
+        parsedPrice =
+            double.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9]'), ''));
       }
 
       if (parsedPrice == null || parsedPrice < 500 || parsedPrice >= 10000000) {
@@ -455,7 +467,8 @@ class ReceiptOCRService {
     }
 
     final defaultCategory = category ?? 'Belanja';
-    final localItems = _extractLocalItems(spatialRows, defaultCategory, merchant);
+    final localItems =
+        _extractLocalItems(spatialRows, defaultCategory, merchant);
 
     return ReceiptData(
       amount: amount,

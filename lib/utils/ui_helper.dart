@@ -11,8 +11,8 @@ class UIHelper {
   static OverlayEntry? _connectivityOverlayEntry;
 
   static void showSuccessSnackBar(BuildContext context, String message) {
-    _showTopToast(
-        context, message, AppColors.income, CupertinoIcons.check_mark_circled_solid);
+    _showTopToast(context, message, AppColors.income,
+        CupertinoIcons.check_mark_circled_solid);
   }
 
   static void showErrorSnackBar(BuildContext context, String message) {
@@ -97,14 +97,16 @@ class UIHelper {
                       borderRadius: BorderRadius.circular(100),
                       child: PerformanceService.isBlurEnabled
                           ? BackdropFilter(
-                              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              filter:
+                                  ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 6),
                                 decoration: BoxDecoration(
                                   color: toastBg,
                                   borderRadius: BorderRadius.circular(100),
-                                  border: Border.all(color: borderColor, width: 1.0),
+                                  border: Border.all(
+                                      color: borderColor, width: 1.0),
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.black
@@ -150,7 +152,8 @@ class UIHelper {
                                     ? const Color(0xFF1C1C22)
                                     : Colors.white,
                                 borderRadius: BorderRadius.circular(100),
-                                border: Border.all(color: borderColor, width: 1.0),
+                                border:
+                                    Border.all(color: borderColor, width: 1.0),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black
@@ -364,7 +367,9 @@ class UIHelper {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: isDangerous ? const Color(0xFFFF746C) : const Color(0xFF60A5FA),
+                color: isDangerous
+                    ? const Color(0xFFFF746C)
+                    : const Color(0xFF60A5FA),
               ),
             ),
           ),
@@ -406,7 +411,8 @@ class UIHelper {
                         border: Border.all(color: borderColor, width: 1),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(isDark ? 0.35 : 0.1),
+                            color:
+                                Colors.black.withOpacity(isDark ? 0.35 : 0.1),
                             blurRadius: 24,
                             offset: const Offset(0, 8),
                           ),
@@ -507,7 +513,8 @@ class UIHelper {
               ? BackdropFilter(
                   filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 32, vertical: 24),
                     decoration: BoxDecoration(
                       color: cardBg.withOpacity(isDark ? 0.92 : 0.95),
                       borderRadius: BorderRadius.circular(24),
@@ -534,7 +541,9 @@ class UIHelper {
                           effectiveMessage,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: isDark ? Colors.white70 : const Color(0xFF3F3F46),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF3F3F46),
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             decoration: TextDecoration.none,
@@ -545,7 +554,8 @@ class UIHelper {
                   ),
                 )
               : Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
                   decoration: BoxDecoration(
                     color: cardBg,
                     borderRadius: BorderRadius.circular(24),
@@ -572,7 +582,8 @@ class UIHelper {
                         effectiveMessage,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: isDark ? Colors.white70 : const Color(0xFF3F3F46),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF3F3F46),
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                           decoration: TextDecoration.none,
@@ -921,7 +932,9 @@ class UIHelper {
                   : Theme.of(ctx).cardColor,
               borderRadius: BorderRadius.circular(32),
               border: Border.all(
-                  color: Theme.of(ctx).dividerColor.withOpacity(useBlur ? 0.1 : 0.08),
+                  color: Theme.of(ctx)
+                      .dividerColor
+                      .withOpacity(useBlur ? 0.1 : 0.08),
                   width: 1.5),
               boxShadow: [
                 BoxShadow(

@@ -27,7 +27,8 @@ class PdfService {
 
     for (var t in transactions) {
       if (t.isExpense) {
-        categoryTotals[t.category] = (categoryTotals[t.category] ?? 0) + t.amount;
+        categoryTotals[t.category] =
+            (categoryTotals[t.category] ?? 0) + t.amount;
         categoryCounts[t.category] = (categoryCounts[t.category] ?? 0) + 1;
         categoryExpenseTotal += t.amount;
       }
@@ -49,10 +50,12 @@ class PdfService {
           if (sortedCategories.isNotEmpty) ...[
             _buildSectionTitle('pdf_cat_breakdown'.tr),
             pw.SizedBox(height: 8),
-            _buildCategoryBreakdownTable(sortedCategories, categoryCounts, categoryExpenseTotal),
+            _buildCategoryBreakdownTable(
+                sortedCategories, categoryCounts, categoryExpenseTotal),
             pw.SizedBox(height: 16),
           ],
-          _buildSectionTitle('pdf_tx_history'.trParams({'count': '${transactions.length}'})),
+          _buildSectionTitle(
+              'pdf_tx_history'.trParams({'count': '${transactions.length}'})),
           pw.SizedBox(height: 8),
           _buildTransactionTable(transactions),
           pw.SizedBox(height: 16),
@@ -63,7 +66,8 @@ class PdfService {
 
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: '${'pdf_filename_prefix'.tr}${DateFormat('yyyyMMdd').format(startDate)}.pdf',
+      name:
+          '${'pdf_filename_prefix'.tr}${DateFormat('yyyyMMdd').format(startDate)}.pdf',
     );
   }
 
@@ -88,8 +92,14 @@ class PdfService {
 
     // Metadata & Summary Header in CSV
     rows.add(['pdf_csv_title'.tr]);
-    rows.add(['pdf_period'.tr, '${dateFormat.format(startDate)} - ${dateFormat.format(endDate)}']);
-    rows.add(['pdf_export_date'.tr, DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())]);
+    rows.add([
+      'pdf_period'.tr,
+      '${dateFormat.format(startDate)} - ${dateFormat.format(endDate)}'
+    ]);
+    rows.add([
+      'pdf_export_date'.tr,
+      DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())
+    ]);
     rows.add([]);
     rows.add(['pdf_summary'.tr]);
     rows.add(['pdf_total_income'.tr, totalIncome]);
@@ -247,9 +257,11 @@ class PdfService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
         children: [
-          _buildMonochromeKpiItem('pdf_total_income'.tr, CurrencyFormatter.formatCurrency(income)),
+          _buildMonochromeKpiItem(
+              'pdf_total_income'.tr, CurrencyFormatter.formatCurrency(income)),
           pw.Container(width: 0.5, height: 24, color: PdfColors.grey300),
-          _buildMonochromeKpiItem('pdf_total_expense'.tr, CurrencyFormatter.formatCurrency(expense)),
+          _buildMonochromeKpiItem('pdf_total_expense'.tr,
+              CurrencyFormatter.formatCurrency(expense)),
           pw.Container(width: 0.5, height: 24, color: PdfColors.grey300),
           _buildMonochromeKpiItem(
             'pdf_net_cashflow'.tr,
@@ -298,8 +310,9 @@ class PdfService {
         'pdf_col_share'.tr,
       ],
       data: categoryTotals.map((e) {
-        final percentage =
-            totalExpense > 0 ? (e.value / totalExpense * 100).toStringAsFixed(1) : '0';
+        final percentage = totalExpense > 0
+            ? (e.value / totalExpense * 100).toStringAsFixed(1)
+            : '0';
         return [
           e.key.trCategory,
           '${categoryCounts[e.key] ?? 0}x',
@@ -324,7 +337,8 @@ class PdfService {
       },
       cellStyle: const pw.TextStyle(fontSize: 8),
       rowDecoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey200, width: 0.5)),
+        border: pw.Border(
+            bottom: pw.BorderSide(color: PdfColors.grey200, width: 0.5)),
       ),
     );
   }
@@ -374,7 +388,8 @@ class PdfService {
       },
       cellStyle: const pw.TextStyle(fontSize: 8),
       rowDecoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey200, width: 0.5)),
+        border: pw.Border(
+            bottom: pw.BorderSide(color: PdfColors.grey200, width: 0.5)),
       ),
     );
   }
@@ -385,7 +400,10 @@ class PdfService {
       alignment: pw.Alignment.centerRight,
       child: pw.Text(
         'pdf_printed_at'.trParams({'time': nowStr}),
-        style: pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600, fontStyle: pw.FontStyle.italic),
+        style: pw.TextStyle(
+            fontSize: 7.5,
+            color: PdfColors.grey600,
+            fontStyle: pw.FontStyle.italic),
       ),
     );
   }
@@ -395,7 +413,8 @@ class PdfService {
       margin: const pw.EdgeInsets.only(top: 8),
       padding: const pw.EdgeInsets.only(top: 4),
       decoration: const pw.BoxDecoration(
-        border: pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+        border:
+            pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
       ),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -409,12 +428,13 @@ class PdfService {
               'page': '${context.pageNumber}',
               'total': '${context.pagesCount}',
             }),
-            style: pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600, fontWeight: pw.FontWeight.bold),
+            style: pw.TextStyle(
+                fontSize: 7.5,
+                color: PdfColors.grey600,
+                fontWeight: pw.FontWeight.bold),
           ),
         ],
       ),
     );
   }
 }
-
-

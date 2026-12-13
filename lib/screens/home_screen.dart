@@ -108,8 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
           !_currentSurveyConfig!.isAvailable &&
           config.isAvailable &&
           !_isAdmin) {
-        UIHelper.showSuccessSnackBar(
-            context, 'toast_survey_available'.tr);
+        UIHelper.showSuccessSnackBar(context, 'toast_survey_available'.tr);
       }
 
       setState(() => _currentSurveyConfig = config);

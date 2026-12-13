@@ -25,8 +25,7 @@ class HomeObserverCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEn = ToneManager.isEnglish;
 
-    final incomeColor =
-        isDark ? AppColors.pastelMint : const Color(0xFF047857);
+    final incomeColor = isDark ? AppColors.pastelMint : const Color(0xFF047857);
     final expenseColor =
         isDark ? AppColors.pastelCoral : const Color(0xFFDC2626);
     final textPrimary =
@@ -38,9 +37,8 @@ class HomeObserverCard extends StatelessWidget {
     final netCashflow = monthlyIncome - monthlyExpense;
     final isSurplus = netCashflow > 0;
     final isDeficit = netCashflow < 0;
-    final netColor = isSurplus
-        ? incomeColor
-        : (isDeficit ? expenseColor : textSecondary);
+    final netColor =
+        isSurplus ? incomeColor : (isDeficit ? expenseColor : textSecondary);
     final netLabel = isSurplus
         ? '+${CurrencyFormatter.formatCompact(netCashflow)}'
         : (isDeficit
@@ -165,4 +163,3 @@ class HomeObserverCard extends StatelessWidget {
     );
   }
 }
-

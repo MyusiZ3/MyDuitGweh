@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeManager {
-  static final ValueNotifier<ThemeMode> notifier = ValueNotifier(ThemeMode.light);
+  static final ValueNotifier<ThemeMode> notifier =
+      ValueNotifier(ThemeMode.light);
 
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -23,9 +24,7 @@ class ThemeManager {
 
   static void _updateSystemOverlay() {
     SystemChrome.setSystemUIOverlayStyle(
-      isDarkMode
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      isDarkMode ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
     );
   }
 

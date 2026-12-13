@@ -20,8 +20,10 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('Security Monitor', 
-            style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).textTheme.titleLarge?.color)),
+        title: Text('Security Monitor',
+            style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: Theme.of(context).textTheme.titleLarge?.color)),
         centerTitle: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
@@ -35,10 +37,10 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
               children: [
                 Icon(CupertinoIcons.timer, size: 20, color: Colors.grey),
                 SizedBox(width: 8),
-                Text('SECURITY LOGS', 
+                Text('SECURITY LOGS',
                     style: TextStyle(
-                        fontSize: 12, 
-                        fontWeight: FontWeight.w900, 
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
                         color: Theme.of(context).textTheme.bodySmall?.color,
                         letterSpacing: 1.5)),
               ],
@@ -57,9 +59,10 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(CupertinoIcons.shield_lefthalf_fill, size: 64, color: Colors.grey[300]),
+                        Icon(CupertinoIcons.shield_lefthalf_fill,
+                            size: 64, color: Colors.grey[300]),
                         const SizedBox(height: 16),
-                        const Text('Belum ada log keamanan.', 
+                        const Text('Belum ada log keamanan.',
                             style: TextStyle(color: Colors.grey)),
                       ],
                     ),
@@ -67,7 +70,8 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   itemCount: snapshot.data!.docs.length,
                   itemBuilder: (context, index) {
                     final doc = snapshot.data!.docs[index];
@@ -99,7 +103,8 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: isMaintenance ? Colors.red[900] : Theme.of(context).cardColor,
+            color:
+                isMaintenance ? Colors.red[900] : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
@@ -109,7 +114,9 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
               ),
             ],
             border: Border.all(
-              color: isMaintenance ? Colors.redAccent.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05),
+              color: isMaintenance
+                  ? Colors.redAccent.withOpacity(0.3)
+                  : Theme.of(context).dividerColor.withOpacity(0.05),
               width: 1,
             ),
           ),
@@ -118,7 +125,9 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isMaintenance ? Colors.white24 : Colors.orange.withOpacity(0.1),
+                  color: isMaintenance
+                      ? Colors.white24
+                      : Colors.orange.withOpacity(0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -135,14 +144,20 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
                       'Emergency Shutdown',
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
-                        color: isMaintenance ? Colors.white : Theme.of(context).textTheme.titleMedium?.color,
+                        color: isMaintenance
+                            ? Colors.white
+                            : Theme.of(context).textTheme.titleMedium?.color,
                       ),
                     ),
                     Text(
-                      isMaintenance ? 'Mode Pemeliharaan AKTIF' : 'Semua Berjalan Normal',
+                      isMaintenance
+                          ? 'Mode Pemeliharaan AKTIF'
+                          : 'Semua Berjalan Normal',
                       style: TextStyle(
                         fontSize: 12,
-                        color: isMaintenance ? Colors.white70 : Theme.of(context).textTheme.bodySmall?.color,
+                        color: isMaintenance
+                            ? Colors.white70
+                            : Theme.of(context).textTheme.bodySmall?.color,
                       ),
                     ),
                   ],
@@ -177,10 +192,14 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
       duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isRead ? Theme.of(context).cardColor : severityColor.withOpacity(0.05),
+        color: isRead
+            ? Theme.of(context).cardColor
+            : severityColor.withOpacity(0.05),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isRead ? Theme.of(context).dividerColor.withOpacity(0.1) : severityColor.withOpacity(0.2),
+          color: isRead
+              ? Theme.of(context).dividerColor.withOpacity(0.1)
+              : severityColor.withOpacity(0.2),
           width: 1,
         ),
       ),
@@ -200,10 +219,10 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
         ),
         title: Row(
           children: [
-            Text(type, 
+            Text(type,
                 style: TextStyle(
-                    fontWeight: FontWeight.w900, 
-                    fontSize: 12, 
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
                     color: severityColor)),
             const Spacer(),
             if (ts != null)
@@ -217,21 +236,24 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
-            Text(message, 
+            Text(message,
                 style: TextStyle(
-                    fontSize: 14, 
-                    fontWeight: FontWeight.w600, 
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                     color: Theme.of(context).textTheme.bodyLarge?.color)),
             if (data['userEmail'] != 'N/A')
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Email: ${data['userEmail']}', 
+                child: Text('Email: ${data['userEmail']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
               ),
           ],
         ),
         onTap: () {
-           FirebaseFirestore.instance.collection('security_logs').doc(docId).update({'isRead': true});
+          FirebaseFirestore.instance
+              .collection('security_logs')
+              .doc(docId)
+              .update({'isRead': true});
         },
       ),
     );
@@ -239,19 +261,24 @@ class _SecurityMonitorScreenState extends State<SecurityMonitorScreen> {
 
   IconData _getIconForType(String type) {
     switch (type) {
-      case 'AUTH_FAILURE': return CupertinoIcons.person_badge_minus;
-      case 'EMERGENCY_ACTION': return CupertinoIcons.exclamationmark_triangle_fill;
-      case 'DDOS_SUSPECT': return CupertinoIcons.antenna_radiowaves_left_right;
-      default: return CupertinoIcons.shield_fill;
+      case 'AUTH_FAILURE':
+        return CupertinoIcons.person_badge_minus;
+      case 'EMERGENCY_ACTION':
+        return CupertinoIcons.exclamationmark_triangle_fill;
+      case 'DDOS_SUSPECT':
+        return CupertinoIcons.antenna_radiowaves_left_right;
+      default:
+        return CupertinoIcons.shield_fill;
     }
   }
 
   void _showConfirmMaintenance(BuildContext context, bool enable) {
     UIHelper.showConfirmDialog(
       context: context,
-      title: enable ? 'Aktifkan Mode Maintenance?' : 'Matikan Mode Maintenance?',
-      message: enable 
-          ? 'Ini akan memblokir akses seluruh pengguna ke aplikasi.' 
+      title:
+          enable ? 'Aktifkan Mode Maintenance?' : 'Matikan Mode Maintenance?',
+      message: enable
+          ? 'Ini akan memblokir akses seluruh pengguna ke aplikasi.'
           : 'Akses aplikasi akan dibuka kembali untuk publik.',
       confirmText: enable ? 'AKTIFKAN' : 'MATIKAN',
       cancelText: 'BATAL',

@@ -81,7 +81,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             Text('Pilih role baru untuk pengguna ini',
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13)),
+                style: TextStyle(
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                    fontSize: 13)),
             const SizedBox(height: 24),
             ...List.generate(roles.length, (index) {
               final isCurrent = currentRole == roles[index];
@@ -117,10 +119,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     style: TextStyle(
                       fontWeight:
                           isCurrent ? FontWeight.w900 : FontWeight.normal,
-                        color: isCurrent ? AppColors.primary : Theme.of(context).textTheme.titleMedium?.color,
+                      color: isCurrent
+                          ? AppColors.primary
+                          : Theme.of(context).textTheme.titleMedium?.color,
                     )),
                 trailing: isCurrent
-                    ? Icon(CupertinoIcons.check_mark_circled, color: AppColors.primary)
+                    ? Icon(CupertinoIcons.check_mark_circled,
+                        color: AppColors.primary)
                     : null,
               );
             }),
@@ -236,7 +241,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             Text('Berikan alasan dan tentukan durasi pembekuan.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color, height: 1.4)),
+                    fontSize: 13,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                    height: 1.4)),
             const SizedBox(height: 24),
             TextField(
               controller: reasonController,
@@ -247,7 +254,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 labelStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                 hintText: 'Contoh: Melanggar aturan komunitas',
-                hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
+                hintStyle: TextStyle(
+                    color: Theme.of(context).disabledColor, fontSize: 13),
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
                 enabledBorder: OutlineInputBorder(
@@ -299,12 +307,18 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Theme.of(context).dividerColor),
+                        border:
+                            Border.all(color: Theme.of(context).dividerColor),
                       ),
                       child: Center(
                         child: Text('Batal',
                             style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).textTheme.bodyMedium?.color)),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.color)),
                       ),
                     ),
                   ),
@@ -468,7 +482,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             const SizedBox(height: 8),
             Text(message,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
+                style: TextStyle(
+                    color: Theme.of(context).textTheme.bodySmall?.color)),
             const SizedBox(height: 32),
             SizedBox(
               width: double.infinity,
@@ -499,13 +514,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: Text('User Control Center',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Theme.of(context).textTheme.titleLarge?.color)),
+              style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                  color: Theme.of(context).textTheme.titleLarge?.color)),
           centerTitle: true,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           actions: [
             IconButton(
               onPressed: () => _checkRole(),
-              icon: const Icon(CupertinoIcons.refresh, color: AppColors.primary),
+              icon:
+                  const Icon(CupertinoIcons.refresh, color: AppColors.primary),
               tooltip: 'Segarkan Data',
             ),
           ],
@@ -534,7 +553,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     prefixIcon: const Icon(CupertinoIcons.search,
                         color: AppColors.primary),
                     fillColor: Theme.of(context).dividerColor.withOpacity(0.05),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none),
                     filled: true,
                   ),
                   onChanged: (val) =>
@@ -622,7 +643,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               isStaff
                   ? 'Tidak ada staff ditemukan'
                   : 'Tidak ada user ditemukan',
-              style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
+              style: TextStyle(
+                  color: Theme.of(context).textTheme.bodySmall?.color)),
         ],
       ));
     }
@@ -708,7 +730,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                               style: TextStyle(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 16,
-                                  color: Theme.of(context).textTheme.titleMedium?.color,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.color,
                                   overflow: TextOverflow.ellipsis)),
                         ),
                         const SizedBox(width: 8),
@@ -745,13 +770,20 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Text(user['email'] ?? 'No email',
-                          style:
-                              TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12)),
+                          style: TextStyle(
+                              color:
+                                  Theme.of(context).textTheme.bodySmall?.color,
+                              fontSize: 12)),
                     ),
                     const SizedBox(height: 4),
                     Text('Joined: $joinDateStr',
-                        style:
-                            TextStyle(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5), fontSize: 10)),
+                        style: TextStyle(
+                            color: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.color
+                                ?.withOpacity(0.5),
+                            fontSize: 10)),
                   ],
                 ),
               ),

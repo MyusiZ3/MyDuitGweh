@@ -169,8 +169,7 @@ const Map<String, String> idStrings = {
       'Membantu mengelola keuangan secara bijak, memantau cashflow harian dengan cermat, serta mencapai tujuan finansial lewat pengalaman aplikasi yang bersih dan cepat.',
   'about_whats_new': 'Fitur & Pembaharuan Terbaru',
   'about_c1_title': 'Archen AI Financial Assistant',
-  'about_c1_desc':
-      'Analisis transaksi otomatis dan saran penghematan pintar.',
+  'about_c1_desc': 'Analisis transaksi otomatis dan saran penghematan pintar.',
   'about_c2_title': 'Scan Struk OCR Instan',
   'about_c2_desc':
       'Foto nota belanja dan catat pengeluaran tanpa mengetik manual.',

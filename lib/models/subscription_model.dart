@@ -25,7 +25,8 @@ class SubscriptionModel {
     required this.paidMonths,
   });
 
-  factory SubscriptionModel.fromJson(Map<String, dynamic> json, {String? docId}) {
+  factory SubscriptionModel.fromJson(Map<String, dynamic> json,
+      {String? docId}) {
     return SubscriptionModel(
       id: docId ?? json['id'] as String? ?? '',
       name: json['name'] as String? ?? 'Tanpa Nama',

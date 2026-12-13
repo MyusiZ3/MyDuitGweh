@@ -336,7 +336,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                 color: Theme.of(context).cardColor,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                    color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                                    color: Theme.of(context)
+                                        .dividerColor
+                                        .withOpacity(0.05)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -494,7 +496,12 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                                       horizontal: 6,
                                                       vertical: 2),
                                               decoration: BoxDecoration(
-                                                  color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : AppColors.surfaceVariant.withOpacity(0.3),
+                                                  color: Theme.of(context)
+                                                              .brightness ==
+                                                          Brightness.dark
+                                                      ? Colors.white10
+                                                      : AppColors.surfaceVariant
+                                                          .withOpacity(0.3),
                                                   borderRadius:
                                                       BorderRadius.circular(4)),
                                               child: Text(
@@ -883,7 +890,8 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
               24, 32, 24, MediaQuery.of(context).padding.bottom + 32),
           decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(32))),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(32))),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1080,7 +1088,10 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                    color: (Theme.of(context).brightness == Brightness.dark) ? Colors.blue.withOpacity(0.2) : Colors.white,
+                                    color: (Theme.of(context).brightness ==
+                                            Brightness.dark)
+                                        ? Colors.blue.withOpacity(0.2)
+                                        : Colors.white,
                                     shape: BoxShape.circle),
                                 child: const Icon(Icons.info_outline_rounded,
                                     size: 16, color: Colors.blue),
@@ -1103,7 +1114,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                       'Sistem menggunakan Fixed Window. Kuota user akan di-reset (kembali ke 0) setiap interval yang ditentukan sejak chat pertama mereka dalam siklus tersebut.',
                                       style: TextStyle(
                                           fontSize: 11,
-                                          color: isDark ? Colors.blue[200] : Colors.blueGrey,
+                                          color: isDark
+                                              ? Colors.blue[200]
+                                              : Colors.blueGrey,
                                           height: 1.4),
                                     ),
                                   ],
@@ -1217,10 +1230,13 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                             color: Theme.of(context).cardColor,
                             borderRadius: BorderRadius.circular(28),
                             border: Border.all(
-                                color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                                color: Theme.of(context)
+                                    .dividerColor
+                                    .withOpacity(0.1)),
                             boxShadow: [
                               BoxShadow(
-                                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.02),
+                                  color: Colors.black
+                                      .withOpacity(isDark ? 0.2 : 0.02),
                                   blurRadius: 20,
                                   offset: const Offset(0, 10))
                             ],
@@ -1458,11 +1474,13 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                 color: isDark ? theme.cardColor : Colors.white,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                    color: (isDark ? Colors.white : Colors.black)
-                                        .withOpacity(0.04)),
+                                    color:
+                                        (isDark ? Colors.white : Colors.black)
+                                            .withOpacity(0.04)),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(isDark ? 0.2 : 0.02),
+                                    color: Colors.black
+                                        .withOpacity(isDark ? 0.2 : 0.02),
                                     blurRadius: 20,
                                     offset: const Offset(0, 8),
                                   ),
@@ -1489,7 +1507,10 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                         fontWeight: FontWeight.w900,
                                         fontSize: 14,
                                         letterSpacing: -0.5,
-                                        color: Theme.of(context).textTheme.bodyLarge?.color,
+                                        color: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.color,
                                       ),
                                     ),
                                     subtitle: Text(
@@ -1541,7 +1562,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                     margin: const EdgeInsets.symmetric(
                                         horizontal: 20),
                                     height: 1,
-                                    color: Theme.of(context).dividerColor.withOpacity(0.05),
+                                    color: Theme.of(context)
+                                        .dividerColor
+                                        .withOpacity(0.05),
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(
@@ -1737,7 +1760,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                 decoration: BoxDecoration(
                                     color: theme.cardColor,
                                     borderRadius: BorderRadius.circular(24),
-                                    border: Border.all(color: theme.dividerColor.withOpacity(0.1))),
+                                    border: Border.all(
+                                        color: theme.dividerColor
+                                            .withOpacity(0.1))),
                                 child: Center(
                                     child: Text('No Gemini keys configured',
                                         style: TextStyle(
@@ -1763,7 +1788,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                 decoration: BoxDecoration(
                                     color: theme.cardColor,
                                     borderRadius: BorderRadius.circular(24),
-                                    border: Border.all(color: theme.dividerColor.withOpacity(0.1))),
+                                    border: Border.all(
+                                        color: theme.dividerColor
+                                            .withOpacity(0.1))),
                                 child: Center(
                                     child: Text('No Groq keys configured',
                                         style: TextStyle(

@@ -318,26 +318,31 @@ class _GlobalInsightsScreenState extends State<GlobalInsightsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (widget.isSuperAdmin) ...[
-                            _buildSectionTitle('AI Macros Analysis', CupertinoIcons.sparkles),
+                            _buildSectionTitle(
+                                'AI Macros Analysis', CupertinoIcons.sparkles),
                             const SizedBox(height: 16),
                             _buildAiAnalysisButton(context),
                             const SizedBox(height: 32),
-                            _buildSectionTitle('Leaderboard', CupertinoIcons.rosette),
+                            _buildSectionTitle(
+                                'Leaderboard', CupertinoIcons.rosette),
                             const SizedBox(height: 16),
                             _buildLeaderboard(),
                             const SizedBox(height: 32),
                           ],
                           _buildPeriodFilter(),
                           const SizedBox(height: 24),
-                          _buildSectionTitle('Tren Keuangan Global', CupertinoIcons.chart_bar),
+                          _buildSectionTitle(
+                              'Tren Keuangan Global', CupertinoIcons.chart_bar),
                           const SizedBox(height: 16),
                           _buildCashFlowChart(),
                           const SizedBox(height: 32),
-                          _buildSectionTitle('Distribusi Platform', CupertinoIcons.chart_pie_fill),
+                          _buildSectionTitle('Distribusi Platform',
+                              CupertinoIcons.chart_pie_fill),
                           const SizedBox(height: 16),
                           _buildCategoryPieChart(),
                           const SizedBox(height: 32),
-                          _buildSectionTitle('Aktivitas User', CupertinoIcons.calendar),
+                          _buildSectionTitle(
+                              'Aktivitas User', CupertinoIcons.calendar),
                           const SizedBox(height: 16),
                           _buildUserActivityHeatmap(),
                           const SizedBox(height: 32),
@@ -347,7 +352,8 @@ class _GlobalInsightsScreenState extends State<GlobalInsightsScreen> {
                   ),
 
                   if (widget.isSuperAdmin) ...[
-                    _buildSectionTitle('User Voice & AI Insights', CupertinoIcons.lightbulb_fill),
+                    _buildSectionTitle('User Voice & AI Insights',
+                        CupertinoIcons.lightbulb_fill),
                     const SizedBox(height: 16),
                     _buildSurveyControlPanel(),
                     const SizedBox(height: 16),
@@ -363,7 +369,8 @@ class _GlobalInsightsScreenState extends State<GlobalInsightsScreen> {
                     const SizedBox(height: 32),
                   ],
 
-                  _buildSectionTitle('Pertumbuhan User Baru', CupertinoIcons.person_add_solid),
+                  _buildSectionTitle(
+                      'Pertumbuhan User Baru', CupertinoIcons.person_add_solid),
                   const SizedBox(height: 16),
                   _buildUserGrowthChart(),
 
@@ -1596,7 +1603,8 @@ class _GlobalInsightsScreenState extends State<GlobalInsightsScreen> {
               color: theme.dividerColor.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
-            child: Icon(CupertinoIcons.lock_fill, size: 28, color: theme.hintColor),
+            child: Icon(CupertinoIcons.lock_fill,
+                size: 28, color: theme.hintColor),
           ),
           const SizedBox(height: 16),
           Text(title,
@@ -2060,7 +2068,8 @@ class _GlobalInsightsScreenState extends State<GlobalInsightsScreen> {
                                 builder: (_) => const SurveyDataScreen()),
                           );
                         },
-                        icon: const Icon(CupertinoIcons.chart_bar_alt_fill, size: 18),
+                        icon: const Icon(CupertinoIcons.chart_bar_alt_fill,
+                            size: 18),
                         label: const Text('LIHAT DATA & ISI SURVEI USER',
                             style: TextStyle(
                                 fontWeight: FontWeight.w900, fontSize: 11)),
@@ -2085,8 +2094,7 @@ class _GlobalInsightsScreenState extends State<GlobalInsightsScreen> {
                                 builder: (_) => const AppConfigScreen()),
                           );
                         },
-                        icon: const Icon(CupertinoIcons.gear,
-                            size: 18),
+                        icon: const Icon(CupertinoIcons.gear, size: 18),
                         label: const Text('UBAH KONFIGURASI DI APP SETTINGS',
                             style: TextStyle(
                                 fontWeight: FontWeight.w900, fontSize: 11)),
@@ -2284,7 +2292,8 @@ class _AiSentimentAnalysisCardState extends State<_AiSentimentAnalysisCard> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   children: [
-                    const Icon(CupertinoIcons.circle_fill, size: 6, color: Colors.blueAccent),
+                    const Icon(CupertinoIcons.circle_fill,
+                        size: 6, color: Colors.blueAccent),
                     const SizedBox(width: 10),
                     Expanded(
                         child: Text(r.toString(),

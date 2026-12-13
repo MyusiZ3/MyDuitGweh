@@ -25,8 +25,7 @@ class ExpandableTransactionTile extends StatefulWidget {
       _ExpandableTransactionTileState();
 }
 
-class _ExpandableTransactionTileState
-    extends State<ExpandableTransactionTile> {
+class _ExpandableTransactionTileState extends State<ExpandableTransactionTile> {
   static final DateFormat _dateFormat = DateFormat('dd MMM yyyy • HH:mm');
   bool _isExpanded = false;
 
@@ -68,7 +67,8 @@ class _ExpandableTransactionTileState
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOut,
-        margin: widget.isFlat ? EdgeInsets.zero : const EdgeInsets.only(bottom: 8),
+        margin:
+            widget.isFlat ? EdgeInsets.zero : const EdgeInsets.only(bottom: 8),
         padding: EdgeInsets.symmetric(
           horizontal: widget.isFlat ? 16 : 14,
           vertical: 12,

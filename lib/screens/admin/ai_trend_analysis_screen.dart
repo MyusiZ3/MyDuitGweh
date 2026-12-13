@@ -92,7 +92,9 @@ class _AiTrendAnalysisScreenState extends State<AiTrendAnalysisScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('AI Trend Analysis',
-            style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).textTheme.titleLarge?.color)),
+            style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: Theme.of(context).textTheme.titleLarge?.color)),
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -141,7 +143,8 @@ class _AiTrendAnalysisScreenState extends State<AiTrendAnalysisScreen> {
           const SizedBox(height: 8),
           Text(
             'Mencari pola dari jutaan titik data.',
-            style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color),
+            style:
+                TextStyle(color: Theme.of(context).textTheme.bodySmall?.color),
           ),
         ],
       ),
@@ -163,7 +166,8 @@ class _AiTrendAnalysisScreenState extends State<AiTrendAnalysisScreen> {
             const SizedBox(height: 8),
             Text(_error ?? 'Unknown error',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color)),
+                style: TextStyle(
+                    color: Theme.of(context).textTheme.bodySmall?.color)),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: _fetchAnalysis,
@@ -201,13 +205,15 @@ class _AiTrendAnalysisScreenState extends State<AiTrendAnalysisScreen> {
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(24),
-              boxShadow: Theme.of(context).brightness == Brightness.dark ? [] : [
-                BoxShadow(
-                  color: Colors.blueAccent.withOpacity(0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+              boxShadow: Theme.of(context).brightness == Brightness.dark
+                  ? []
+                  : [
+                      BoxShadow(
+                        color: Colors.blueAccent.withOpacity(0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
             ),
             child: Row(
               children: [
@@ -253,7 +259,8 @@ class _AiTrendAnalysisScreenState extends State<AiTrendAnalysisScreen> {
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              border: Border.all(
+                  color: Theme.of(context).dividerColor.withOpacity(0.1)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.02),
@@ -284,14 +291,23 @@ class _AiTrendAnalysisScreenState extends State<AiTrendAnalysisScreen> {
                     height: 1.5),
                 p: TextStyle(
                     fontSize: 14,
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8),
+                    color: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.color
+                        ?.withOpacity(0.8),
                     height: 1.6,
                     letterSpacing: 0.2),
-                listBullet: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.blueAccent[100] : Colors.blueAccent[700]),
+                listBullet: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.blueAccent[100]
+                        : Colors.blueAccent[700]),
                 strong: const TextStyle(fontWeight: FontWeight.w900),
                 code: TextStyle(
                   backgroundColor: Colors.transparent,
-                  color: Theme.of(context).brightness == Brightness.dark ? Colors.blueAccent[100] : Colors.blueAccent[700],
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.blueAccent[100]
+                      : Colors.blueAccent[700],
                   fontSize: 13,
                   fontFamily: 'monospace',
                 ),

@@ -36,9 +36,10 @@ class TransactionModel {
     final now = DateTime.now();
     // To make it look like TX-00035053-NHBX (8 digits middle)
     // We'll use a portion of the timestamp for the middle part
-    final middlePart = now.millisecondsSinceEpoch.toString().padLeft(13, '0').substring(5);
+    final middlePart =
+        now.millisecondsSinceEpoch.toString().padLeft(13, '0').substring(5);
     final suffix = _generateRandomString(4);
-    
+
     return '$prefix-$middlePart-$suffix';
   }
 
