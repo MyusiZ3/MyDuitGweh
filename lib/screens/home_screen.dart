@@ -43,6 +43,10 @@ import '../widgets/home/home_bento_grid.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  /// Notifies other tabs (e.g. ReportScreen) immediately when monthly budget changes.
+  static final ValueNotifier<double?> monthlyBudgetNotifier =
+      ValueNotifier<double?>(null);
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -96,7 +100,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handleInit() async {
     await _notificationService.init(); // Inisiasi & Minta Izin Notifikasi awal
     _loadSettings();
-    _checkAppLock();
     _initNotificationListener();
     _checkAdminRole();
     _initSurveyListener();
@@ -169,7 +172,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       final prefs = await SharedPreferences.getInstance();
       final lastNotifiedId =
-          prefs.getString('last_notified_broadcast_id') ?? '';
+          prefs.getString('${_uid}_last_notified_broadcast_id') ??
+              prefs.getString('last_notified_broadcast_id') ??
+              '';
 
       // Track active broadcasts for marking as seen later
       final activeBroadcasts =
@@ -216,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: latest['title'] ?? '📣 MyDuitGweh Update',
             body: latest['message'] ?? 'Ada info menarik nih buat kamu!',
           );
-          await prefs.setString('last_notified_broadcast_id', latestId);
+          await prefs.setString('${_uid}_last_notified_broadcast_id', latestId);
 
           // Premium In-App Dialog for Broadcast
           if (mounted) {
@@ -590,14 +595,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
-                              color: Theme.of(context).textTheme.titleLarge?.color,
+                              color:
+                                  Theme.of(context).textTheme.titleLarge?.color,
                             ),
                           ),
                           Text(
                             'Chip: ${PerformanceService.detectedChipName}${PerformanceService.totalRamMb > 0 ? ' • ${(PerformanceService.totalRamMb / 1024).toStringAsFixed(1)} GB RAM' : ''}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Theme.of(context).textTheme.bodySmall?.color,
+                              color:
+                                  Theme.of(context).textTheme.bodySmall?.color,
                             ),
                           ),
                         ],
@@ -625,7 +632,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: 'Kualitas Grafis (Efek Penuh)',
                 subtitle: 'Blur kaca (glassmorphism) & animasi aktif',
                 icon: CupertinoIcons.sparkles,
-                isSelected: PerformanceService.currentMode == GraphicMode.quality,
+                isSelected:
+                    PerformanceService.currentMode == GraphicMode.quality,
                 onSelected: () async {
                   await PerformanceService.setGraphicMode(GraphicMode.quality);
                   if (sheetCtx.mounted) setSheetState(() {});
@@ -637,9 +645,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: 'Performa Tinggi (Smooth & Ringan)',
                 subtitle: 'Tanpa blur, 60 FPS stabil & sangat hemat daya',
                 icon: CupertinoIcons.bolt_fill,
-                isSelected: PerformanceService.currentMode == GraphicMode.performance,
+                isSelected:
+                    PerformanceService.currentMode == GraphicMode.performance,
                 onSelected: () async {
-                  await PerformanceService.setGraphicMode(GraphicMode.performance);
+                  await PerformanceService.setGraphicMode(
+                      GraphicMode.performance);
                   if (sheetCtx.mounted) setSheetState(() {});
                   if (mounted) setState(() {});
                   if (sheetCtx.mounted) Navigator.pop(sheetCtx);
@@ -683,7 +693,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       trailing: isSelected
-          ? const Icon(CupertinoIcons.checkmark_circle_fill, color: AppColors.primary)
+          ? const Icon(CupertinoIcons.checkmark_circle_fill,
+              color: AppColors.primary)
           : null,
       onTap: onSelected,
     );
@@ -697,29 +708,28 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _checkAppLock() async {
-    final prefs = await SharedPreferences.getInstance();
-    final isLocked = prefs.getBool('use_biometrics') ?? false;
-    if (isLocked) {
-      // Tunggu frame selesai sebelum panggil dialog kustom
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        await _securityService.authenticate(context);
-      });
-    }
-  }
-
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    final isBio = await _securityService.isBiometricEnabled(uid: _uid);
+    if (!mounted) return;
     setState(() {
-      _isBiometricEnabled = prefs.getBool('use_biometrics') ?? false;
+      _isBiometricEnabled = isBio;
       _isNotificationEnabled = prefs.getBool('use_notifications') ?? false;
-      _isBalanceVisible = prefs.getBool('show_balance') ?? true;
-      _monthlyBudget = prefs.getDouble('monthly_budget') ?? 0.0;
-      final dismissedList = prefs.getStringList('dismissed_broadcasts') ?? [];
+      _isBalanceVisible = prefs.getBool('${_uid}_show_balance') ??
+          prefs.getBool('show_balance') ??
+          true;
+      _monthlyBudget = prefs.getDouble('${_uid}_monthly_budget') ??
+          prefs.getDouble('monthly_budget') ??
+          0.0;
+      final dismissedList =
+          prefs.getStringList('${_uid}_dismissed_broadcasts') ??
+              prefs.getStringList('dismissed_broadcasts') ??
+              [];
       _dismissedBroadcasts.clear();
       _dismissedBroadcasts.addAll(dismissedList);
-      final seenList = prefs.getStringList('seen_broadcasts') ?? [];
+      final seenList = prefs.getStringList('${_uid}_seen_broadcasts') ??
+          prefs.getStringList('seen_broadcasts') ??
+          [];
       _seenBroadcasts.clear();
       _seenBroadcasts.addAll(seenList);
 
@@ -727,6 +737,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final savedMinute = prefs.getInt('reminder_minute') ?? 0;
       _reminderTime = TimeOfDay(hour: savedHour, minute: savedMinute);
     });
+    HomeScreen.monthlyBudgetNotifier.value = _monthlyBudget;
 
     // Re-schedule notification on startup to ensure latest channel settings are applied
     if (_isNotificationEnabled) {
@@ -745,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _dismissedBroadcasts.add(id));
     await prefs.setStringList(
-        'dismissed_broadcasts', _dismissedBroadcasts.toList());
+        '${_uid}_dismissed_broadcasts', _dismissedBroadcasts.toList());
   }
 
   Future<void> _checkAdminRole() async {
@@ -809,7 +820,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final id = b['id'] as String?;
       if (id != null) _seenBroadcasts.add(id);
     }
-    await prefs.setStringList('seen_broadcasts', _seenBroadcasts.toList());
+    await prefs.setStringList(
+        '${_uid}_seen_broadcasts', _seenBroadcasts.toList());
     if (!mounted) return;
     setState(() => _unreadBroadcasts = 0);
 
@@ -821,7 +833,6 @@ class _HomeScreenState extends State<HomeScreen> {
     // Refresh after returning (in case they deleted some personal notifs or seen broadcasts)
     if (mounted) _loadSettings();
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -900,7 +911,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: StreamBuilder<double>(
                               stream: _todayExpenseStream,
                               builder: (context, todayExpenseSnapshot) {
-                                final todayExpense = todayExpenseSnapshot.data ?? 0.0;
+                                final todayExpense =
+                                    todayExpenseSnapshot.data ?? 0.0;
 
                                 return HomeBalanceCard(
                                   totalBalance: totalBalance,
@@ -911,9 +923,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     setState(() {
                                       _isBalanceVisible = !_isBalanceVisible;
                                     });
-                                    SharedPreferences.getInstance().then((prefs) {
-                                      prefs.setBool(
-                                          'show_balance', _isBalanceVisible);
+                                    SharedPreferences.getInstance()
+                                        .then((prefs) {
+                                      prefs.setBool('${_uid}_show_balance',
+                                          _isBalanceVisible);
                                     });
                                   },
                                 );
@@ -925,11 +938,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         // 2.5 QUICK ACTIONS ROW (Send, Request, TopUp, More)
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 8),
                             child: _buildQuickActionsRow(context),
                           ),
                         ),
-
 
                         // 3. BENTO GRID (Budget Tracker, Daily Spend, Insights)
                         SliverPadding(
@@ -994,8 +1007,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-
-
   void _showProfileMenu() {
     final user = FirebaseAuth.instance.currentUser;
     showModalBottomSheet(
@@ -1029,7 +1040,7 @@ class _HomeScreenState extends State<HomeScreen> {
               CircleAvatar(
                 radius: 40,
                 backgroundImage: user?.photoURL != null
-                    ? NetworkImage(user!.photoURL!)
+                    ? ResizeImage(NetworkImage(user!.photoURL!), width: 160)
                     : null,
                 child: user?.photoURL == null
                     ? const Icon(CupertinoIcons.person_fill, size: 40)
@@ -1056,8 +1067,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             : const Color(0xFF60A5FA).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color:
-                              _isSuperAdmin ? Colors.amber : const Color(0xFF60A5FA),
+                          color: _isSuperAdmin
+                              ? Colors.amber
+                              : const Color(0xFF60A5FA),
                           width: 1,
                         ),
                       ),
@@ -1129,7 +1141,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           final authSuccess =
                               await _securityService.authenticate(context);
                           if (authSuccess) {
-                            await _securityService.setBiometricEnabled(newVal);
+                            await _securityService.setBiometricEnabled(
+                              newVal,
+                              uid: _uid,
+                            );
                             if (modalCtx.mounted) {
                               setModalState(() => _isBiometricEnabled = newVal);
                             }
@@ -1147,7 +1162,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             final authSuccess =
                                 await _securityService.authenticate(context);
                             if (authSuccess) {
-                              await _securityService.setBiometricEnabled(val);
+                              await _securityService.setBiometricEnabled(
+                                val,
+                                uid: _uid,
+                              );
                               if (modalCtx.mounted) {
                                 setModalState(() => _isBiometricEnabled = val);
                               }
@@ -1157,7 +1175,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             }
                           },
                           activeColor: const Color(0xFF60A5FA),
-                          activeTrackColor: const Color(0xFF60A5FA).withOpacity(0.4),
+                          activeTrackColor:
+                              const Color(0xFF60A5FA).withOpacity(0.4),
                         ),
                       ),
                       _buildProfileMenuItem(
@@ -1189,7 +1208,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           onChanged: (_) => _handleDailyReminderToggle(
                               modalCtx, setModalState),
                           activeColor: const Color(0xFF60A5FA),
-                          activeTrackColor: const Color(0xFF60A5FA).withOpacity(0.3),
+                          activeTrackColor:
+                              const Color(0xFF60A5FA).withOpacity(0.3),
                         ),
                       ),
                       _buildProfileMenuItem(
@@ -1773,7 +1793,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            color: Theme.of(context).textTheme.titleLarge?.color,
+                            color:
+                                Theme.of(context).textTheme.titleLarge?.color,
                           ),
                           decoration: InputDecoration(
                             prefixText: 'Rp ',
@@ -1793,7 +1814,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 horizontal: 18, vertical: 14),
                             hintText: '0',
                             hintStyle: TextStyle(
-                              color: Theme.of(context).hintColor.withOpacity(0.4),
+                              color:
+                                  Theme.of(context).hintColor.withOpacity(0.4),
                             ),
                           ),
                         ),
@@ -1838,7 +1860,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   final prefs =
                                       await SharedPreferences.getInstance();
                                   await prefs.setDouble(
-                                      'monthly_budget', budget);
+                                      '${_uid}_monthly_budget', budget);
+                                  HomeScreen.monthlyBudgetNotifier.value =
+                                      budget;
                                   setState(() => _monthlyBudget = budget);
                                   if (ctx.mounted) Navigator.pop(ctx);
                                 },
@@ -1885,7 +1909,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: child,
         ),
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 400), controller.dispose);
+    });
   }
 
   Widget _buildProfileMenuItem({
@@ -2296,7 +2322,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
     final textColor = isDark ? Colors.white70 : const Color(0xFF4B5563);
-    final circleBgColor = isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
+    final circleBgColor =
+        isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
     final iconColor = isDark ? Colors.white : const Color(0xFF18181B);
 
     return Container(
@@ -2305,7 +2332,9 @@ class _HomeScreenState extends State<HomeScreen> {
         color: cardBg,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04),
+          color: isDark
+              ? Colors.white.withOpacity(0.06)
+              : Colors.black.withOpacity(0.04),
           width: 1,
         ),
         boxShadow: [

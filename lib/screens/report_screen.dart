@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -27,6 +28,7 @@ import '../services/debt_service.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/report/animated_heartbeat.dart';
 import '../widgets/notched_section_card.dart';
+import 'home_screen.dart';
 
 class _SummaryChartItemData {
   final String label;
@@ -60,10 +62,18 @@ class _ReportScreenState extends State<ReportScreen> {
   );
 
   late Stream<List<WalletModel>> _walletStream;
-  Stream<double>? _monthlyExpenseStream;
+  StreamSubscription<double>? _monthlyExpenseSub;
+  final StreamController<double> _monthlyExpenseBroadcast =
+      StreamController<double>.broadcast();
+  double _latestMonthlyExpense = 0.0;
+  StreamSubscription<bool>? _globalNotifSub;
+  final StreamController<bool> _globalNotifBroadcast =
+      StreamController<bool>.broadcast();
+  bool _isGlobalNotifEnabled = false;
   Stream<List<TransactionModel>>? _txnStream;
-  List<String>? _lastWalletIds;
+  String? _lastWalletKey;
   DateTimeRange? _lastDateRange;
+  String? _lastPrevPeriodKey;
 
   String get _userAiApiKeyPref =>
       _uid.isNotEmpty ? 'user_ai_api_key_$_uid' : 'user_ai_api_key';
@@ -99,67 +109,113 @@ class _ReportScreenState extends State<ReportScreen> {
     final granted = await NotifListenerBridge.isAccessGranted();
     final prefs = await SharedPreferences.getInstance();
     final dismissed = prefs.getBool('notif_banner_dismissed') ?? false;
-    final budget = prefs.getDouble('monthly_budget') ?? 0.0;
+    final budget = (_uid.isNotEmpty
+            ? prefs.getDouble('${_uid}_monthly_budget')
+            : null) ??
+        prefs.getDouble('monthly_budget') ??
+        0.0;
 
     if (mounted) {
       setState(() {
         _isNotifAccessGranted = granted;
         _isNotifBannerDismissed = dismissed;
-        _monthlyBudget = budget;
+        _monthlyBudget = HomeScreen.monthlyBudgetNotifier.value ?? budget;
       });
-      _calculatePreviousPeriodData();
+    }
+  }
+
+  void _onMonthlyBudgetChanged() {
+    final updated = HomeScreen.monthlyBudgetNotifier.value;
+    if (mounted && updated != null && updated != _monthlyBudget) {
+      setState(() => _monthlyBudget = updated);
     }
   }
 
   @override
   void initState() {
     super.initState();
+    HomeScreen.monthlyBudgetNotifier.addListener(_onMonthlyBudgetChanged);
     final uid = _uid;
     _walletStream = uid.isNotEmpty
         ? _firestoreService.getWalletsStream(uid)
         : Stream.value([]);
-    _monthlyExpenseStream = uid.isNotEmpty
-        ? _firestoreService.getMonthlyExpenseStream(uid)
-        : Stream.value(0.0);
+    if (uid.isNotEmpty) {
+      _monthlyExpenseSub =
+          _firestoreService.getMonthlyExpenseStream(uid).listen((val) {
+        _latestMonthlyExpense = val;
+        if (!_monthlyExpenseBroadcast.isClosed) {
+          _monthlyExpenseBroadcast.add(val);
+        }
+      });
+    }
+    _globalNotifSub = NotifListenerBridge.globalConfigStream.listen((enabled) {
+      if (_isGlobalNotifEnabled != enabled) {
+        _isGlobalNotifEnabled = enabled;
+        if (!_globalNotifBroadcast.isClosed) {
+          _globalNotifBroadcast.add(enabled);
+        }
+      }
+    });
     _loadAIKey();
     _checkNotifStatus();
   }
 
+  @override
+  void dispose() {
+    HomeScreen.monthlyBudgetNotifier.removeListener(_onMonthlyBudgetChanged);
+    _monthlyExpenseSub?.cancel();
+    _monthlyExpenseBroadcast.close();
+    _globalNotifSub?.cancel();
+    _globalNotifBroadcast.close();
+    super.dispose();
+  }
+
   Stream<List<TransactionModel>> _getTxnStream(List<String> walletIds) {
-    // Cache the stream based on parameters to prevent rebuild flickering
-    final walletKey = walletIds.map((id) => id).toList().join(',');
-    final lastWalletKey = _lastWalletIds?.join(',');
+    // Sort IDs so wallet balance re-ordering never invalidates the cached stream
+    final sortedIds = List<String>.from(walletIds)..sort();
+    final walletKey = sortedIds.join(',');
 
     if (_txnStream != null &&
-        walletKey == lastWalletKey &&
+        walletKey == _lastWalletKey &&
         _lastDateRange == selectedDateRange) {
       return _txnStream!;
     }
 
-    _lastWalletIds = List.from(walletIds);
+    _lastWalletKey = walletKey;
     _lastDateRange = selectedDateRange;
     _txnStream = _firestoreService.getFilteredTransactionsStream(
-      walletIds: walletIds,
+      walletIds: sortedIds,
       startDate: selectedDateRange.start,
       endDate: selectedDateRange.end,
     );
-    _calculatePreviousPeriodData();
+
+    final prevKey =
+        '$walletKey|${selectedDateRange.start.millisecondsSinceEpoch}|${selectedDateRange.end.millisecondsSinceEpoch}';
+    if (_lastPrevPeriodKey != prevKey) {
+      _lastPrevPeriodKey = prevKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _calculatePreviousPeriodData(sortedIds);
+        }
+      });
+    }
     return _txnStream!;
   }
 
-  Future<void> _calculatePreviousPeriodData() async {
-    if (_currentWalletIds.isEmpty || _isLoadingPrev) return;
+  Future<void> _calculatePreviousPeriodData([List<String>? walletIds]) async {
+    final ids = walletIds ?? _currentWalletIds;
+    if (ids.isEmpty || _isLoadingPrev) return;
 
     final duration = selectedDateRange.duration;
     final prevStart = selectedDateRange.start.subtract(duration);
     final prevEnd =
         selectedDateRange.start.subtract(const Duration(seconds: 1));
 
-    if (mounted) setState(() => _isLoadingPrev = true);
+    _isLoadingPrev = true;
 
     try {
       final prevTxns = await _firestoreService.getFilteredTransactions(
-        walletIds: _currentWalletIds,
+        walletIds: ids,
         startDate: prevStart,
         endDate: prevEnd,
       );
@@ -174,15 +230,15 @@ class _ReportScreenState extends State<ReportScreen> {
         }
       }
 
-      if (mounted) {
+      _isLoadingPrev = false;
+      if (mounted && (inc != _prevIncome || exp != _prevExpense)) {
         setState(() {
           _prevIncome = inc;
           _prevExpense = exp;
-          _isLoadingPrev = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoadingPrev = false);
+      _isLoadingPrev = false;
     }
   }
 
@@ -427,16 +483,12 @@ class _ReportScreenState extends State<ReportScreen> {
             }
 
             final walletIds = wallets.map((w) => w.id).toList();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                _allWallets = wallets;
-                final set1 = _currentWalletIds.toSet();
-                final set2 = walletIds.toSet();
-                if (set1.length != set2.length || !set1.containsAll(set2)) {
-                  setState(() => _currentWalletIds = walletIds);
-                }
-              }
-            });
+            _allWallets = wallets;
+            final set1 = _currentWalletIds.toSet();
+            final set2 = walletIds.toSet();
+            if (set1.length != set2.length || !set1.containsAll(set2)) {
+              _currentWalletIds = walletIds;
+            }
 
             return StreamBuilder<List<TransactionModel>>(
               stream: _getTxnStream(walletIds),
@@ -1283,7 +1335,8 @@ class _ReportScreenState extends State<ReportScreen> {
     if (_monthlyBudget == 0) return const SizedBox.shrink();
 
     return StreamBuilder<double>(
-      stream: _monthlyExpenseStream,
+      stream: _monthlyExpenseBroadcast.stream,
+      initialData: _latestMonthlyExpense,
       builder: (context, snapshot) {
         final currentExpense = snapshot.data ?? 0.0;
         final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1430,7 +1483,7 @@ class _ReportScreenState extends State<ReportScreen> {
         : dailyData.values
             .map((e) => e.values.fold(0.0, (prev, curr) => prev + curr))
             .fold(0.0, (a, b) => a > b ? a : b);
-    final double safeMaxY = math.max(100.0, maxDailyExpense * 1.1);
+    final double safeMaxY = math.max(100.0, maxDailyExpense * 1.28);
 
     final timelineChartData = BarChartData(
       alignment: BarChartAlignment.spaceAround,
@@ -1440,6 +1493,8 @@ class _ReportScreenState extends State<ReportScreen> {
         touchTooltipData: BarTouchTooltipData(
           tooltipBgColor: const Color(0xFFFFEE8C), // Pastel Yellow background
           tooltipRoundedRadius: 10,
+          fitInsideVertically: true,
+          fitInsideHorizontally: true,
           getTooltipItem: (group, groupIndex, rod, rodIndex) {
             final date = sortedDates[groupIndex];
             final total = rod.toY;
@@ -1835,7 +1890,8 @@ class _ReportScreenState extends State<ReportScreen> {
     const accentColor = Color(0xFF60A5FA);
 
     return StreamBuilder<bool>(
-      stream: NotifListenerBridge.globalConfigStream,
+      stream: _globalNotifBroadcast.stream,
+      initialData: _isGlobalNotifEnabled,
       builder: (context, snapshot) {
         final globalEnabled = snapshot.data ?? false;
 
@@ -3679,10 +3735,17 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   int _aiCount = 0;
   int _aiLimit = 10;
   String? _nextReset;
+  late final Stream<List<TransactionModel>> _healthScoreTxnStream;
 
   @override
   void initState() {
     super.initState();
+    _healthScoreTxnStream =
+        widget.firestoreService.getFilteredTransactionsStream(
+      walletIds: widget.walletIds,
+      startDate: widget.selectedDateRange.start,
+      endDate: widget.selectedDateRange.end,
+    );
     _localApiKey = widget.apiKey;
     _localApiPlatform = widget.apiPlatform;
     _localAllApiKeys = List.from(widget.allApiKeys);
@@ -4533,7 +4596,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
         });
       },
     ).whenComplete(() {
-      controller.dispose();
+      Future.delayed(const Duration(milliseconds: 400), controller.dispose);
     });
   }
 
@@ -5134,11 +5197,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
 
   Widget _buildHealthScoreCard() {
     return StreamBuilder<List<TransactionModel>>(
-        stream: widget.firestoreService.getFilteredTransactionsStream(
-          walletIds: widget.walletIds,
-          startDate: widget.selectedDateRange.start,
-          endDate: widget.selectedDateRange.end,
-        ),
+        stream: _healthScoreTxnStream,
         builder: (context, snapshot) {
           double income = 0;
           double expense = 0;
@@ -6093,17 +6152,20 @@ class _StaggeredReveal extends StatefulWidget {
 }
 
 class _StaggeredRevealState extends State<_StaggeredReveal>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 550),
+      duration: const Duration(milliseconds: 420),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -6112,14 +6174,16 @@ class _StaggeredRevealState extends State<_StaggeredReveal>
     );
 
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.12),
+      begin: const Offset(0, 0.08),
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _controller,
       curve: Curves.easeOutCubic,
     ));
 
-    Future.delayed(const Duration(milliseconds: 65) * widget.index, () {
+    // Cap delay so cards below the fold reveal promptly when scrolled into view
+    final cappedIndex = math.min(widget.index, 4);
+    Future.delayed(Duration(milliseconds: 45 * cappedIndex), () {
       if (mounted) {
         _controller.forward();
       }
@@ -6134,11 +6198,14 @@ class _StaggeredRevealState extends State<_StaggeredReveal>
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: widget.child,
+    super.build(context);
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _fadeAnimation,
+        child: SlideTransition(
+          position: _slideAnimation,
+          child: widget.child,
+        ),
       ),
     );
   }
