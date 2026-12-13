@@ -6,6 +6,7 @@ import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
 import '../services/firestore_service.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -133,7 +134,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        UIHelper.showErrorSnackBar(context, 'Gagal memperbarui profil: $e');
+        UIHelper.showErrorSnackBar(
+          context,
+          'toast_profile_update_failed'.trParams({'error': '$e'}),
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

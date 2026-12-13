@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'dart:io';
+import '../l10n/app_strings.dart';
 
 class NotificationService {
   final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -120,8 +121,8 @@ class NotificationService {
 
       await _notificationsPlugin.zonedSchedule(
         101,
-        'Its Timee! o((>ω< ))o ',
-        'Yuk catat pengeluaranmu hari ini biaar dompet tetep aman!',
+        'notif_daily_title'.tr,
+        'notif_daily_body'.tr,
         scheduledDate,
         const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -156,8 +157,8 @@ class NotificationService {
       if (showConfirmation) {
         await _notificationsPlugin.show(
           100,
-          'Pengingat dah Aktif..!',
-          'Kamu akan diingetin tiap hari jam $jamStr. (〜￣▽￣)〜',
+          'notif_daily_active_title'.tr,
+          'notif_daily_active_body'.trParams({'time': jamStr}),
           const NotificationDetails(
             android: AndroidNotificationDetails(
               'daily_jurnal_paling_penting_v3',

@@ -690,7 +690,9 @@ class ColabScreenState extends State<ColabScreen> {
                             } catch (e) {
                               if (sbCtx.mounted) {
                                 UIHelper.showErrorSnackBar(
-                                    sbCtx, 'Gagal bergabung: $e');
+                                  sbCtx,
+                                  'wallet_join_failed'.trParams({'error': '$e'}),
+                                );
                                 setModalState(() => isChecking = false);
                               }
                             }
@@ -1165,7 +1167,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                               .leaveWallet(widget.wallet.id, widget.currentUid);
                           if (mounted) {
                             UIHelper.showSuccessSnackBar(
-                                context, 'Berhasil keluar dompet');
+                                context, 'toast_colab_left'.tr);
                           }
                         }
                       },
@@ -1264,7 +1266,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             .kickMember(widget.wallet.id, uid);
                         if (mounted) {
                           UIHelper.showSuccessSnackBar(
-                              context, 'Anggota dikeluarkan');
+                              context, 'toast_colab_kicked'.tr);
                         }
                       }
                     },
@@ -1438,7 +1440,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                         await widget.firestoreService.deleteTransaction(txn);
                         if (context.mounted) {
                           UIHelper.showSuccessSnackBar(
-                              context, 'Transaksi berhasil dihapus');
+                              context, 'wallet_tx_deleted'.tr);
                         }
                       }
                     },
@@ -1632,12 +1634,12 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             final email = emailController.text.trim();
                             if (email.isEmpty) {
                               UIHelper.showErrorSnackBar(
-                                  ctx, 'Email tidak boleh kosong');
+                                  ctx, 'toast_email_empty'.tr);
                               return;
                             }
                             if (!email.contains('@') || !email.contains('.')) {
                               UIHelper.showErrorSnackBar(
-                                  ctx, 'Format email tidak valid');
+                                  ctx, 'toast_email_invalid'.tr);
                               return;
                             }
                             setModalState(() => isSending = true);
@@ -1651,12 +1653,12 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             if (success) {
                               if (mounted) {
                                 UIHelper.showSuccessSnackBar(
-                                    context, 'Undangan berhasil dikirim');
+                                    context, 'toast_invite_sent'.tr);
                               }
                             } else {
                               if (mounted) {
-                                UIHelper.showErrorSnackBar(context,
-                                    'Email tidak ditemukan atau sudah bergabung');
+                                UIHelper.showErrorSnackBar(
+                                    context, 'toast_invite_not_found'.tr);
                               }
                             }
                           },

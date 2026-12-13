@@ -11,6 +11,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'performance_service.dart';
 import '../utils/ui_helper.dart';
 import '../utils/app_theme.dart';
+import '../l10n/app_strings.dart';
 
 class UpdateService {
   static final ValueNotifier<double> downloadProgress = ValueNotifier(0);
@@ -22,14 +23,14 @@ class UpdateService {
 
   /// Cek update secara manual dari UI (misal: About Screen)
   static Future<void> checkUpdateManual(BuildContext context) async {
-    UIHelper.showLoadingDialog(context, message: 'Memeriksa pembaruan...');
+    UIHelper.showLoadingDialog(context, message: 'toast_update_checking'.tr);
     
     try {
       final doc = await FirebaseFirestore.instance.collection('app_config').doc('global').get();
       if (!doc.exists) {
         if (context.mounted) {
           Navigator.pop(context); // close loading
-          UIHelper.showInfoSnackBar(context, 'Gagal terhubung ke server.');
+          UIHelper.showInfoSnackBar(context, 'toast_update_server_fail'.tr);
         }
         return;
       }
@@ -50,13 +51,13 @@ class UpdateService {
           
           _showUpdateDialog(context, latestVersion, downloadUrl, isForce: isForce);
         } else {
-          UIHelper.showSuccessSnackBar(context, 'Aplikasi sudah versi terbaru!');
+          UIHelper.showSuccessSnackBar(context, 'toast_update_latest'.tr);
         }
       }
     } catch (e) {
       if (context.mounted) {
         Navigator.pop(context); // close loading
-        UIHelper.showErrorSnackBar(context, 'Terjadi kesalahan saat mengecek update.');
+        UIHelper.showErrorSnackBar(context, 'toast_update_error'.tr);
       }
     }
   }
@@ -142,14 +143,13 @@ class UpdateService {
       final parsedUri = Uri.tryParse(url.trim());
       if (parsedUri == null || parsedUri.scheme.toLowerCase() != 'https' || parsedUri.host.isEmpty) {
         if (context.mounted) {
-          UIHelper.showErrorSnackBar(
-              context, 'URL pembaruan tidak valid atau tidak menggunakan HTTPS yang aman.');
+          UIHelper.showErrorSnackBar(context, 'toast_update_invalid_url'.tr);
         }
         return;
       }
 
       if (!Platform.isAndroid) {
-        UIHelper.showInfoSnackBar(context, 'Fitur install otomatis hanya tersedia di Android. Silakan unduh manual.');
+        UIHelper.showInfoSnackBar(context, 'toast_update_android_only'.tr);
         return;
       }
 
@@ -160,8 +160,7 @@ class UpdateService {
 
       if (!status.isGranted) {
         if (context.mounted) {
-          UIHelper.showErrorSnackBar(context,
-              'Izin diperlukan untuk menginstall aplikasi baru. Silakan berikan izin di pengaturan.');
+          UIHelper.showErrorSnackBar(context, 'toast_update_perm_needed'.tr);
           if (status.isPermanentlyDenied) {
             openAppSettings();
           }
@@ -211,14 +210,15 @@ class UpdateService {
       if (result.type != ResultType.done) {
         if (context.mounted) {
           UIHelper.showErrorSnackBar(
-              context, 'Gagal membuka instalasi: ${result.message}');
+            context,
+            'toast_update_install_fail'.trParams({'msg': result.message}),
+          );
         }
       }
     } catch (e) {
       isDownloading.value = false;
       if (context.mounted) {
-        UIHelper.showErrorSnackBar(context,
-            'Gagal mengunduh pembaruan. Pastikan koneksi internet stabil.');
+        UIHelper.showErrorSnackBar(context, 'toast_update_download_fail'.tr);
       }
       debugPrint('Update failed: $e');
     }

@@ -13,6 +13,7 @@ import '../services/security_service.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/theme_manager.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 import '../utils/ui_helper.dart';
 import '../widgets/bottom_sheets/experience_survey_sheet.dart';
 import 'about_screen.dart';
@@ -215,7 +216,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         UIHelper.showInfoSnackBar(
           context,
-          'Perangkat tidak mendukung kunci biometrik atau belum diatur.',
+          'toast_biometric_unavailable'.tr,
         );
       }
       return;
@@ -265,7 +266,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _isNotificationEnabled = oldState;
             _reminderTime = oldTime;
           });
-          UIHelper.showErrorSnackBar(context, 'Gagal menjadwalkan: $e');
+          UIHelper.showErrorSnackBar(
+            context,
+            'toast_reminder_schedule_failed'.trParams({'error': '$e'}),
+          );
         }
       }
     } else {
@@ -276,7 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await prefs.setBool('use_notifications', false);
         await _notificationService.cancelAll();
         if (mounted) {
-          UIHelper.showInfoSnackBar(context, 'Pengingat harian dinonaktifkan.');
+          UIHelper.showInfoSnackBar(context, 'toast_reminder_disabled'.tr);
         }
       } catch (e) {
         debugPrint('Daily reminder cancel error: $e');
@@ -906,7 +910,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           isLoadingDialogOpen = false;
           Navigator.of(context, rootNavigator: true).pop();
         }
-        UIHelper.showErrorSnackBar(context, 'Gagal memuat kriteria: $e');
+        UIHelper.showErrorSnackBar(
+          context,
+          'toast_survey_load_failed'.trParams({'error': '$e'}),
+        );
       }
     } finally {
       _isCheckingSurvey = false;

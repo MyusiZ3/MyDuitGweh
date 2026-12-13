@@ -106,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
           config.isAvailable &&
           !_isAdmin) {
         UIHelper.showSuccessSnackBar(
-            context, 'Survei Kepuasan Baru tersedia! Cek di profil ya.');
+            context, 'toast_survey_available'.tr);
       }
 
       setState(() => _currentSurveyConfig = config);
@@ -465,8 +465,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _handleRefresh() async {
     if (!_refreshThrottle.canRefresh) {
-      UIHelper.showInfoSnackBar(
-          context, 'Tunggu sebentar sebelum refresh lagi!');
+      UIHelper.showInfoSnackBar(context, 'toast_refresh_wait'.tr);
       return;
     }
 
@@ -485,12 +484,11 @@ class _HomeScreenState extends State<HomeScreen> {
         await _firestoreService.syncAllBalances(_uid);
         await _loadSettings();
         if (!mounted) return;
-        UIHelper.showSuccessSnackBar(
-            context, 'Data berhasil disinkronkan & diperbarui!');
+        UIHelper.showSuccessSnackBar(context, 'toast_sync_success'.tr);
       } else {
         await _loadSettings();
         if (!mounted) return;
-        UIHelper.showInfoSnackBar(context, 'Data dimuat dari cache (Offline)');
+        UIHelper.showInfoSnackBar(context, 'toast_sync_offline'.tr);
       }
     }
   }

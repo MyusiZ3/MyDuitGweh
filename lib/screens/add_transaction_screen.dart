@@ -150,18 +150,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (amountText.isEmpty ||
           _selectedWalletId == null ||
           _targetWalletId == null) {
-        UIHelper.showErrorSnackBar(context, 'Lengkapi semua field yaa!');
+        UIHelper.showErrorSnackBar(context, 'toast_tx_fill_all'.tr);
         return;
       }
       if (_selectedWalletId == _targetWalletId) {
-        UIHelper.showErrorSnackBar(context, 'Dompet asal dan tujuan tidak boleh sama!');
+        UIHelper.showErrorSnackBar(context, 'toast_tx_same_wallet'.tr);
         return;
       }
     } else {
       if (amountText.isEmpty ||
           _selectedCategory == null ||
           _selectedWalletId == null) {
-        UIHelper.showErrorSnackBar(context, 'Lengkapi semua field yaa!');
+        UIHelper.showErrorSnackBar(context, 'toast_tx_fill_all'.tr);
         return;
       }
     }
@@ -192,7 +192,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             transaction); // Jangan di-await agar tidak nge-hang jika stream error
         if (mounted) {
           Navigator.pop(context);
-          UIHelper.showInfoSnackBar(context, 'Transaksi disimpan offline');
+          UIHelper.showInfoSnackBar(context, 'toast_tx_saved_offline'.tr);
         }
         return;
       }
@@ -212,8 +212,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } catch (e) {
       if (mounted) {
         final errorMsg = e is TimeoutException
-            ? 'Koneksi lambat, transaksi akan disinkronkan di latar belakang.'
-            : 'Gagal simpan: ${e.toString()}';
+            ? 'toast_tx_slow_sync'.tr
+            : 'toast_tx_save_failed'.trParams({'error': e.toString()});
 
         if (e is TimeoutException) {
           Navigator.pop(context);
