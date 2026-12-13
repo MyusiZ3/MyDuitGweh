@@ -893,6 +893,11 @@ class AIService {
             "Pake bahasa Indonesia yang formal tapi ramah dan profesional.";
     }
 
+    final bool isEnglish = tone == AppTone.english;
+    final String languageInstruction = isEnglish
+        ? '1. You MUST reply strictly in natural, clear, and concise English.'
+        : '1. Jawab pertanyaan pengguna dengan bahasa Indonesia yang santai tapi profesional.';
+
     final systemPrompt = '''
 Kamu adalah "Archen", asisten keuangan pintar yang profesional, ramah, dan solutif.
 Tugasmu adalah menganalisis data keuangan pengguna dan memberikan saran yang sangat spesifik.
@@ -905,7 +910,7 @@ Periode: ${DateFormat('dd MMM yyyy').format(dateRange.start)} - ${DateFormat('dd
 $summary
 
 INSTRUKSI:
-1. Jawab pertanyaan pengguna dengan bahasa Indonesia yang santai tapi profesional.
+$languageInstruction
 2. Jika ada pertanyaan tentang spesifik kategori (contoh: "habis berapa buat kopi?"), cari di data transaksi dan berikan angkanya.
 3. Berikan tips hemat yang relevan dengan pola pengeluarannya.
 4. Gunakan Markdown untuk format jawaban (bullet point, bold).
@@ -1202,14 +1207,21 @@ INSTRUKSI:
 
       final prefs = await SharedPreferences.getInstance();
 
+      final bool isEnglish = tone == AppTone.english;
+      final String langTag = isEnglish ? 'en' : 'id';
+      final String lastUpdateKey = 'advisor_last_update_$langTag';
+      final String cachedAnalysisKey = 'advisor_cached_analysis_$langTag';
+
       // CEK TRIGGER TRANSAKSI
       if (transactions.length < minTrans) {
-        return '**Archen Analytic:** Data transaksimu masih kurang (butuh $minTrans transaksi). Kumpulkan lebih banyak data agar Archen bisa menganalisis ya!';
+        return isEnglish
+            ? 'Not enough transaction data yet (needs at least $minTrans transactions) for AI health analysis.'
+            : 'Data transaksimu masih kurang (butuh minimal $minTrans transaksi) agar Archen bisa menganalisis.';
       }
 
-      // CEK COOLDOWN
-      final String? lastUpdateStr = prefs.getString('advisor_last_update');
-      final String? cachedAnalysis = prefs.getString('advisor_cached_analysis');
+      // CEK COOLDOWN (scoped per language so switching ID <-> EN refreshes cleanly)
+      final String? lastUpdateStr = prefs.getString(lastUpdateKey);
+      final String? cachedAnalysis = prefs.getString(cachedAnalysisKey);
 
       if (lastUpdateStr != null && cachedAnalysis != null) {
         final DateTime lastUpdate = DateTime.parse(lastUpdateStr);
@@ -1220,7 +1232,14 @@ INSTRUKSI:
           final int remainingMins = cooldownHours > difference.inHours
               ? (59 - (difference.inMinutes % 60))
               : 0;
-          return '$cachedAnalysis(Archen Lagi draining nii, cek lagi ${remainingHours == 0 ? "$remainingMins menit" : "$remainingHours jam $remainingMins menit"} ke depan)';
+          final String remainingLabel = isEnglish
+              ? (remainingHours == 0
+                  ? '$remainingMins min'
+                  : '${remainingHours}h ${remainingMins}m')
+              : (remainingHours == 0
+                  ? '$remainingMins menit'
+                  : '$remainingHours jam $remainingMins menit');
+          return '$cachedAnalysis(Archen Lagi draining $remainingLabel)';
         }
       }
 
@@ -1329,7 +1348,7 @@ ATURAN ANALISIS (WAJIB):
 INSTRUKSI FORMAT:
 - Mulailah jawabanmu LANGSUNG dengan teks analisis.
 - JANGAN sertakan nama AI atau prefix apapun (seperti "**Archen...**").
-- Gunakan bahasa Indonesia.
+- ${isEnglish ? 'WAJIB gunakan bahasa Inggris (English) yang natural dan profesional.' : 'Gunakan bahasa Indonesia.'}
 - JANGAN berhenti di tengah kalimat. Pastikan respon selasai sepenuhnya dan tidak menggantung.
 - DILARANG KERAS menyertakan tag pemikiran internal seperti <think>...</think> atau menaruh proses pemikiran di chat di dalam jawaban. Jawaban harus langsung to-the-point dan profesional.
 
@@ -1350,8 +1369,9 @@ SELF-CHECK:
 Output yang tidak mengikuti format dianggap gagal.
 ''';
 
-      final userQuery =
-          'Berikan analisis kesehatan keuangan singkat saya berdasarkan data tersebut.';
+      final userQuery = isEnglish
+          ? 'Provide a brief financial health analysis and one actionable tip in English based on this data.'
+          : 'Berikan analisis kesehatan keuangan singkat saya berdasarkan data tersebut.';
 
       // FUNCTION GROQ FALLBACK
       Future<String?> tryGroqList() async {
@@ -1436,19 +1456,24 @@ Output yang tidak mengikuti format dianggap gagal.
       }
 
       final result = finalAnalysis ??
-          'Gagal melakukan analisis AI (Semua API limit / invalid).';
+          (isEnglish
+              ? 'Unable to complete AI analysis (API quota exhausted or invalid).'
+              : 'Gagal melakukan analisis AI (Semua API limit / invalid).');
 
-      // JIKA BERHASIL (Tidak gagal), KITA CACHE
+      // JIKA BERHASIL (Tidak gagal), KITA CACHE per bahasa
       if (finalAnalysis != null) {
-        await prefs.setString('advisor_cached_analysis', result);
-        await prefs.setString(
-            'advisor_last_update', DateTime.now().toIso8601String());
+        final nowIso = DateTime.now().toIso8601String();
+        await prefs.setString(cachedAnalysisKey, result);
+        await prefs.setString(lastUpdateKey, nowIso);
+        await prefs.setString('advisor_last_update', nowIso);
       }
 
       return AIService.cleanMessage(result);
     } catch (e) {
       debugPrint('Error getAdvisorAnalysis: $e');
-      return 'Terjadi kerusakan pada koneksi server kesehatan.';
+      return tone == AppTone.english
+          ? 'Could not reach the AI health service. Please try again.'
+          : 'Terjadi kerusakan pada koneksi server kesehatan.';
     }
   }
 

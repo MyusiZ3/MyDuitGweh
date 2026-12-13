@@ -6,6 +6,7 @@ import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/transaction_model.dart';
 import '../utils/currency_formatter.dart';
+import '../l10n/app_strings.dart';
 import 'package:intl/intl.dart';
 
 class PdfService {
@@ -46,12 +47,12 @@ class PdfService {
           _buildSummaryCards(totalIncome, totalExpense),
           pw.SizedBox(height: 16),
           if (sortedCategories.isNotEmpty) ...[
-            _buildSectionTitle('RINGKASAN PER KATEGORI PENGELUARAN'),
+            _buildSectionTitle('pdf_cat_breakdown'.tr),
             pw.SizedBox(height: 8),
             _buildCategoryBreakdownTable(sortedCategories, categoryCounts, categoryExpenseTotal),
             pw.SizedBox(height: 16),
           ],
-          _buildSectionTitle('RIWAYAT TRANSAKSI (${transactions.length} Item)'),
+          _buildSectionTitle('pdf_tx_history'.trParams({'count': '${transactions.length}'})),
           pw.SizedBox(height: 8),
           _buildTransactionTable(transactions),
           pw.SizedBox(height: 16),
@@ -62,7 +63,7 @@ class PdfService {
 
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => pdf.save(),
-      name: 'Laporan_Keuangan_${DateFormat('yyyyMMdd').format(startDate)}.pdf',
+      name: '${'pdf_filename_prefix'.tr}${DateFormat('yyyyMMdd').format(startDate)}.pdf',
     );
   }
 
@@ -86,27 +87,27 @@ class PdfService {
     }
 
     // Metadata & Summary Header in CSV
-    rows.add(['LAPORAN KEUANGAN MYDUITGWEH']);
-    rows.add(['Periode', '${dateFormat.format(startDate)} - ${dateFormat.format(endDate)}']);
-    rows.add(['Tanggal Ekspor', DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())]);
+    rows.add(['pdf_csv_title'.tr]);
+    rows.add(['pdf_period'.tr, '${dateFormat.format(startDate)} - ${dateFormat.format(endDate)}']);
+    rows.add(['pdf_export_date'.tr, DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())]);
     rows.add([]);
-    rows.add(['RINGKASAN KEUANGAN']);
-    rows.add(['Total Pemasukan', totalIncome]);
-    rows.add(['Total Pengeluaran', totalExpense]);
-    rows.add(['Arus Kas Bersih', totalIncome - totalExpense]);
-    rows.add(['Total Transaksi', transactions.length]);
+    rows.add(['pdf_summary'.tr]);
+    rows.add(['pdf_total_income'.tr, totalIncome]);
+    rows.add(['pdf_total_expense'.tr, totalExpense]);
+    rows.add(['pdf_net_cashflow'.tr, totalIncome - totalExpense]);
+    rows.add(['pdf_total_tx'.tr, transactions.length]);
     rows.add([]);
-    rows.add(['DETAIL TRANSAKSI']);
+    rows.add(['pdf_tx_detail'.tr]);
 
     // Table Header
     rows.add([
-      'No',
-      'Tanggal',
-      'Waktu',
-      'Tipe',
-      'Kategori',
-      'Catatan',
-      'Nominal (Rp)',
+      'pdf_col_no'.tr,
+      'pdf_col_date'.tr,
+      'pdf_col_time'.tr,
+      'pdf_col_type'.tr,
+      'pdf_col_category'.tr,
+      'pdf_col_note'.tr,
+      'pdf_col_amount_rp'.tr,
     ]);
 
     // Data Rows
@@ -116,8 +117,8 @@ class PdfService {
         index++,
         dateFormat.format(t.date),
         timeFormat.format(t.date),
-        t.isIncome ? 'Pemasukan' : 'Pengeluaran',
-        _sanitizeCsvField(t.category),
+        t.isIncome ? 'pdf_type_income'.tr : 'pdf_type_expense'.tr,
+        _sanitizeCsvField(t.category.trCategory),
         t.note.isEmpty ? '-' : _sanitizeCsvField(t.note),
         t.isIncome ? t.amount : -t.amount,
       ]);
@@ -125,15 +126,15 @@ class PdfService {
 
     String csvData = const ListToCsvConverter().convert(rows);
     final directory = await getTemporaryDirectory();
-    final path =
-        '${directory.path}/Laporan_Keuangan_${DateFormat('yyyyMMdd').format(startDate)}.csv';
+    final filename =
+        '${'pdf_filename_prefix'.tr}${DateFormat('yyyyMMdd').format(startDate)}.csv';
+    final path = '${directory.path}/$filename';
     final file = File(path);
     await file.writeAsString(csvData);
 
     await Printing.sharePdf(
       bytes: await file.readAsBytes(),
-      filename:
-          'Laporan_Keuangan_${DateFormat('yyyyMMdd').format(startDate)}.csv',
+      filename: filename,
     );
   }
 
@@ -169,7 +170,7 @@ class PdfService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  'LAPORAN KEUANGAN',
+                  'pdf_title'.tr,
                   style: pw.TextStyle(
                     fontSize: 18,
                     fontWeight: pw.FontWeight.bold,
@@ -190,7 +191,7 @@ class PdfService {
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 pw.Text(
-                  'PERIODE LAPORAN',
+                  'pdf_period_label'.tr,
                   style: pw.TextStyle(
                     fontSize: 7.5,
                     fontWeight: pw.FontWeight.bold,
@@ -246,12 +247,12 @@ class PdfService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
         children: [
-          _buildMonochromeKpiItem('Total Pemasukan', CurrencyFormatter.formatCurrency(income)),
+          _buildMonochromeKpiItem('pdf_total_income'.tr, CurrencyFormatter.formatCurrency(income)),
           pw.Container(width: 0.5, height: 24, color: PdfColors.grey300),
-          _buildMonochromeKpiItem('Total Pengeluaran', CurrencyFormatter.formatCurrency(expense)),
+          _buildMonochromeKpiItem('pdf_total_expense'.tr, CurrencyFormatter.formatCurrency(expense)),
           pw.Container(width: 0.5, height: 24, color: PdfColors.grey300),
           _buildMonochromeKpiItem(
-            'Arus Kas Bersih',
+            'pdf_net_cashflow'.tr,
             '${net >= 0 ? '+' : ''}${CurrencyFormatter.formatCurrency(net)}',
           ),
         ],
@@ -290,12 +291,17 @@ class PdfService {
     double totalExpense,
   ) {
     return pw.TableHelper.fromTextArray(
-      headers: ['KATEGORI', 'FREKUENSI', 'TOTAL NOMINAL', 'PORSI (%)'],
+      headers: [
+        'pdf_col_category'.tr.toUpperCase(),
+        'pdf_col_freq'.tr,
+        'pdf_col_total'.tr,
+        'pdf_col_share'.tr,
+      ],
       data: categoryTotals.map((e) {
         final percentage =
             totalExpense > 0 ? (e.value / totalExpense * 100).toStringAsFixed(1) : '0';
         return [
-          e.key,
+          e.key.trCategory,
           '${categoryCounts[e.key] ?? 0}x',
           CurrencyFormatter.formatCurrency(e.value),
           '$percentage%',
@@ -327,7 +333,14 @@ class PdfService {
     final dateFormat = DateFormat('dd/MM/yy');
 
     return pw.TableHelper.fromTextArray(
-      headers: ['NO', 'TANGGAL', 'KATEGORI', 'CATATAN', 'JENIS', 'NOMINAL'],
+      headers: [
+        'pdf_col_no'.tr.toUpperCase(),
+        'pdf_col_date'.tr.toUpperCase(),
+        'pdf_col_category'.tr.toUpperCase(),
+        'pdf_col_note'.tr.toUpperCase(),
+        'pdf_col_kind'.tr,
+        'pdf_col_amount'.tr,
+      ],
       data: txns.asMap().entries.map((entry) {
         final idx = entry.key + 1;
         final t = entry.value;
@@ -336,9 +349,9 @@ class PdfService {
         return [
           '$idx',
           dateFormat.format(t.date),
-          t.category,
+          t.category.trCategory,
           t.note.isEmpty ? '-' : t.note,
-          isInc ? 'Pemasukan' : 'Pengeluaran',
+          isInc ? 'pdf_type_income'.tr : 'pdf_type_expense'.tr,
           '$prefix${CurrencyFormatter.formatCurrency(t.amount)}',
         ];
       }).toList(),
@@ -371,7 +384,7 @@ class PdfService {
     return pw.Align(
       alignment: pw.Alignment.centerRight,
       child: pw.Text(
-        'Dicetak otomatis pada: $nowStr WIB',
+        'pdf_printed_at'.trParams({'time': nowStr}),
         style: pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600, fontStyle: pw.FontStyle.italic),
       ),
     );
@@ -388,11 +401,14 @@ class PdfService {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'MyDuitGweh | Laporan Resmi Keuangan',
+            'pdf_footer_title'.tr,
             style: pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
           ),
           pw.Text(
-            'Halaman ${context.pageNumber} dari ${context.pagesCount}',
+            'pdf_page_of'.trParams({
+              'page': '${context.pageNumber}',
+              'total': '${context.pagesCount}',
+            }),
             style: pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600, fontWeight: pw.FontWeight.bold),
           ),
         ],

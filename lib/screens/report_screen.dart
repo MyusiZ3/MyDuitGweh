@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -14,7 +15,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
 import '../services/firestore_service.dart';
 import '../services/pdf_service.dart';
-import '../services/performance_service.dart';
 import '../models/wallet_model.dart';
 import '../models/transaction_model.dart';
 import '../widgets/shimmer_loading.dart';
@@ -23,6 +23,7 @@ import '../utils/currency_formatter.dart';
 import '../services/ai_service.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 import '../services/notif_listener_bridge.dart';
 import '../services/debt_service.dart';
 import '../widgets/empty_state_widget.dart';
@@ -283,71 +284,131 @@ class _ReportScreenState extends State<ReportScreen> {
     });
   }
 
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
   Future<void> _loadAIKey() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
 
-    // Scoped per-user (Fix Multi-tenancy Isolation CWE-200)
-    String? loadedKey = prefs.getString(_userAiApiKeyPref);
-    String? loadedPlatform = prefs.getString(_userAiPlatformPref);
-    List<String> loadedAll = prefs.getStringList(_userAllKeysPref) ?? [];
+    // Read encrypted BYOK keys from platform Keystore / Keychain (CWE-312 fix)
+    String? loadedKey;
+    String? loadedPlatform;
+    List<String> loadedAll = [];
 
-    // Fallback migration from legacy unnamespaced key
-    if (loadedKey == null && prefs.containsKey('user_ai_api_key')) {
-      final legacyKey = prefs.getString('user_ai_api_key');
-      final legacyPlatform = prefs.getString('user_ai_api_platform') ?? 'gemini';
-      final legacyAll = prefs.getStringList('user_all_api_keys_v2') ?? [];
-      if (legacyKey != null && legacyKey.isNotEmpty) {
-        loadedKey = legacyKey;
-        loadedPlatform = legacyPlatform;
-        loadedAll = legacyAll;
-        await prefs.setString(_userAiApiKeyPref, legacyKey);
-        await prefs.setString(_userAiPlatformPref, legacyPlatform);
-        await prefs.setStringList(_userAllKeysPref, legacyAll);
+    try {
+      loadedKey = await _secureStorage.read(key: _userAiApiKeyPref);
+      loadedPlatform = await _secureStorage.read(key: _userAiPlatformPref);
+      final rawAll = await _secureStorage.read(key: _userAllKeysPref);
+      if (rawAll != null && rawAll.isNotEmpty) {
+        final decoded = jsonDecode(rawAll);
+        if (decoded is List) {
+          loadedAll = decoded.map((e) => e.toString()).toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('SecureStorage read error: $e');
+    }
+
+    // One-time migration from legacy plaintext SharedPreferences -> SecureStorage
+    bool migratedFromPlaintext = false;
+    if (loadedKey == null) {
+      final legacyScopedKey = prefs.getString(_userAiApiKeyPref);
+      final legacyGlobalKey = prefs.getString('user_ai_api_key');
+      final legacyGeminiKey = prefs.getString('gemini_api_key');
+
+      if (legacyScopedKey != null && legacyScopedKey.isNotEmpty) {
+        loadedKey = legacyScopedKey;
+        loadedPlatform = prefs.getString(_userAiPlatformPref) ?? 'gemini';
+        loadedAll = prefs.getStringList(_userAllKeysPref) ?? [];
+        migratedFromPlaintext = true;
+      } else if (legacyGlobalKey != null && legacyGlobalKey.isNotEmpty) {
+        loadedKey = legacyGlobalKey;
+        loadedPlatform = prefs.getString('user_ai_api_platform') ?? 'gemini';
+        loadedAll = prefs.getStringList('user_all_api_keys_v2') ?? [];
+        migratedFromPlaintext = true;
+      } else if (legacyGeminiKey != null && legacyGeminiKey.isNotEmpty) {
+        loadedKey = legacyGeminiKey;
+        loadedPlatform = 'gemini';
+        migratedFromPlaintext = true;
       }
     }
 
+    if (migratedFromPlaintext) {
+      try {
+        if (loadedKey != null) {
+          await _secureStorage.write(key: _userAiApiKeyPref, value: loadedKey);
+        }
+        await _secureStorage.write(
+          key: _userAiPlatformPref,
+          value: loadedPlatform ?? 'gemini',
+        );
+        if (loadedAll.isNotEmpty) {
+          await _secureStorage.write(
+            key: _userAllKeysPref,
+            value: jsonEncode(loadedAll),
+          );
+        }
+      } catch (e) {
+        debugPrint('SecureStorage migration write error: $e');
+      }
+      // Wipe legacy plaintext keys from SharedPreferences
+      await prefs.remove(_userAiApiKeyPref);
+      await prefs.remove(_userAiPlatformPref);
+      await prefs.remove(_userAllKeysPref);
+      await prefs.remove('user_ai_api_key');
+      await prefs.remove('user_ai_api_platform');
+      await prefs.remove('user_all_api_keys_v2');
+      await prefs.remove('gemini_api_key');
+    }
+
+    final resolvedPlatform = loadedPlatform ?? 'gemini';
+    if (loadedKey != null && loadedKey.isNotEmpty) {
+      final entry = '$loadedKey|$resolvedPlatform';
+      if (!loadedAll.contains(entry)) {
+        loadedAll.add(entry);
+        try {
+          await _secureStorage.write(
+            key: _userAllKeysPref,
+            value: jsonEncode(loadedAll),
+          );
+        } catch (_) {}
+      }
+    }
+
+    if (!mounted) return;
     setState(() {
       _aiApiKey = loadedKey;
-      _aiApiPlatform = loadedPlatform ?? 'gemini';
+      _aiApiPlatform = resolvedPlatform;
       _allApiKeys = loadedAll;
-
-      // 1. Check for legacy single key name if still empty
-      final oldKeyName = prefs.getString('gemini_api_key');
-      if (oldKeyName != null && _aiApiKey == null) {
-        _aiApiKey = oldKeyName;
-        _aiApiPlatform = 'gemini';
-        prefs.setString(_userAiApiKeyPref, oldKeyName);
-        prefs.setString(_userAiPlatformPref, 'gemini');
-        prefs.remove('gemini_api_key');
-      }
-
-      // 2. Ensure current key is in the list
-      if (_aiApiKey != null && _aiApiKey!.isNotEmpty) {
-        final entry = '$_aiApiKey|$_aiApiPlatform';
-        if (!_allApiKeys.contains(entry)) {
-          _allApiKeys.add(entry);
-          prefs.setStringList(_userAllKeysPref, _allApiKeys);
-        }
-      }
     });
   }
 
   Future<void> _saveAIKey(String key, String platform) async {
     final trimmedKey = key.trim();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userAiApiKeyPref, trimmedKey);
-    await prefs.setString(_userAiPlatformPref, platform);
+    try {
+      await _secureStorage.write(key: _userAiApiKeyPref, value: trimmedKey);
+      await _secureStorage.write(key: _userAiPlatformPref, value: platform);
+    } catch (e) {
+      debugPrint('SecureStorage save error: $e');
+    }
 
     if (trimmedKey.isNotEmpty) {
       final entry = '$trimmedKey|$platform';
       if (!_allApiKeys.contains(entry)) {
+        final updated = [entry, ..._allApiKeys];
         if (mounted) {
           setState(() {
-            _allApiKeys = [entry, ..._allApiKeys];
+            _allApiKeys = updated;
           });
+        } else {
+          _allApiKeys = updated;
         }
-        await prefs.setStringList(_userAllKeysPref, _allApiKeys);
+        try {
+          await _secureStorage.write(
+            key: _userAllKeysPref,
+            value: jsonEncode(_allApiKeys),
+          );
+        } catch (_) {}
       }
     }
 
@@ -359,19 +420,25 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  Future<void> _deleteStoredKey(String entry) async {
-    final prefs = await SharedPreferences.getInstance();
-    _allApiKeys.remove(entry);
-    await prefs.setStringList(_userAllKeysPref, _allApiKeys);
+  Future<void> _deleteStoredKey(String entryOrKey) async {
+    final keyOnly = entryOrKey.split('|').first;
+    _allApiKeys.removeWhere(
+      (item) => item == entryOrKey || item.split('|').first == keyOnly,
+    );
+    try {
+      await _secureStorage.write(
+        key: _userAllKeysPref,
+        value: jsonEncode(_allApiKeys),
+      );
+    } catch (_) {}
 
-    final parts = entry.split('|');
-    final key = parts[0];
-
-    if (_aiApiKey == key) {
+    if (_aiApiKey == keyOnly) {
       _aiApiKey = null;
       _aiApiPlatform = null;
-      await prefs.remove(_userAiApiKeyPref);
-      await prefs.remove(_userAiPlatformPref);
+      try {
+        await _secureStorage.delete(key: _userAiApiKeyPref);
+        await _secureStorage.delete(key: _userAiPlatformPref);
+      } catch (_) {}
     }
     if (mounted) {
       setState(() {});
@@ -379,9 +446,10 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   Future<void> _removeAIKey() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_userAiApiKeyPref);
-    await prefs.remove(_userAiPlatformPref);
+    try {
+      await _secureStorage.delete(key: _userAiApiKeyPref);
+      await _secureStorage.delete(key: _userAiPlatformPref);
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _aiApiKey = null;
@@ -586,10 +654,9 @@ class _ReportScreenState extends State<ReportScreen> {
                                   _buildInteractivePieChart(
                                       sortedCategoryTotals, totalExpense)
                                 else
-                                  const EmptyStateWidget(
-                                    title: 'Belum Ada Pengeluaran',
-                                    subtitle:
-                                        'Grafik kategori akan tampil setelah kamu mencatat transaksi pengeluaran.',
+                                  EmptyStateWidget(
+                                    title: 'report_no_expense_title'.tr,
+                                    subtitle: 'report_no_expense_sub'.tr,
                                     icon: CupertinoIcons.chart_pie_fill,
                                     paddingVertical: 24,
                                   )
@@ -752,7 +819,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Analisa pengeluaran & insight hemat otomatis',
+                      'report_ai_banner_sub'.tr,
                       style: TextStyle(
                         fontSize: 12,
                         color: Colors.white.withOpacity(0.88),
@@ -835,7 +902,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Periode Laporan',
+                    'report_period_label'.tr,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -928,7 +995,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Pilih Periode',
+                          'report_pick_period'.tr,
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -1260,7 +1327,7 @@ class _ReportScreenState extends State<ReportScreen> {
                             TextButton(
                               onPressed: () => Navigator.pop(context),
                               child: Text(
-                                'Batal',
+                                'common_cancel'.tr,
                                 style: TextStyle(color: hintColor, fontSize: 13, fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -1303,9 +1370,9 @@ class _ReportScreenState extends State<ReportScreen> {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
-                              child: const Text(
-                                'Terapkan',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              child: Text(
+                                'common_apply'.tr,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                               ),
                             ),
                           ],
@@ -1407,7 +1474,7 @@ class _ReportScreenState extends State<ReportScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Anggaran Bulan Ini',
+                          'report_budget_title'.tr,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -1433,8 +1500,11 @@ class _ReportScreenState extends State<ReportScreen> {
                     const SizedBox(height: 4),
                     Text(
                       isOverBudget
-                          ? 'Melebihi anggaran bulan ini'
-                          : 'Sisa: ${CurrencyFormatter.formatCurrency(_monthlyBudget - currentExpense)}',
+                          ? 'report_budget_over'.tr
+                          : 'debt_remaining'.trParams({
+                              'amount': CurrencyFormatter.formatCurrency(
+                                  _monthlyBudget - currentExpense),
+                            }),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -1639,7 +1709,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Timeline Pengeluaran',
+                      'report_timeline_title'.tr,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -1649,7 +1719,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Distribusi kategori per hari',
+                      'report_timeline_sub'.tr,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -1730,7 +1800,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      e.value,
+                      e.value.trCategory,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -1785,7 +1855,7 @@ class _ReportScreenState extends State<ReportScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'AKTIVITAS TRANSAKSI',
+                'report_heatmap_title'.tr,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
@@ -1794,7 +1864,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
               ),
               Text(
-                '28 Hari (${DateFormat('dd/MM').format(anchorDate.subtract(const Duration(days: 27)))} - ${DateFormat('dd/MM').format(anchorDate)})',
+                '${'report_heatmap_days'.tr} (${DateFormat('dd/MM').format(anchorDate.subtract(const Duration(days: 27)))} - ${DateFormat('dd/MM').format(anchorDate)})',
                 style:
                     TextStyle(fontSize: 10, color: Theme.of(context).hintColor),
               ),
@@ -1840,11 +1910,11 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Widget _buildQuickPresets() {
     final presets = [
-      'Hari Ini',
-      'Minggu Ini',
-      'Bulan Ini',
-      '30 Hari',
-      'Tahun Ini'
+      ('Hari Ini', 'report_preset_today'.tr),
+      ('Minggu Ini', 'report_preset_week'.tr),
+      ('Bulan Ini', 'report_preset_month'.tr),
+      ('30 Hari', 'report_preset_30d'.tr),
+      ('Tahun Ini', 'report_preset_year'.tr),
     ];
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeBg = isDark ? Colors.white : AppColors.textPrimary;
@@ -1858,18 +1928,20 @@ class _ReportScreenState extends State<ReportScreen> {
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: Row(
-        children: presets.map((preset) {
-          final isSelected = _activePreset == preset;
+        children: presets.map((entry) {
+          final presetKey = entry.$1;
+          final presetLabel = entry.$2;
+          final isSelected = _activePreset == presetKey;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
-              label: Text(preset),
+              label: Text(presetLabel),
               selected: isSelected,
               showCheckmark: false,
               onSelected: (bool selected) {
                 if (selected) {
                   HapticFeedback.selectionClick();
-                  _applyPreset(preset);
+                  _applyPreset(presetKey);
                 }
               },
               labelStyle: TextStyle(
@@ -1977,7 +2049,7 @@ class _ReportScreenState extends State<ReportScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Pencatatan otomatis dari notifikasi keuangan',
+                          'report_sync_sub'.tr,
                           style: TextStyle(
                             fontSize: 12,
                             color: textSecondary,
@@ -2017,8 +2089,8 @@ class _ReportScreenState extends State<ReportScreen> {
                     Expanded(
                       child: Text(
                         _isNotifAccessGranted
-                            ? 'Izin Akses Aktif'
-                            : 'Izin Akses Belum Diberikan',
+                            ? 'report_sync_active'.tr
+                            : 'report_sync_inactive'.tr,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -2057,9 +2129,9 @@ class _ReportScreenState extends State<ReportScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    'Buka Pengaturan Perizinan',
-                    style: TextStyle(
+                  child: Text(
+                    'report_sync_open_settings'.tr,
+                    style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2080,7 +2152,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   },
                   child: Center(
                     child: Text(
-                      'Tampilkan kembali banner di Home',
+                      'report_sync_reset_banner'.tr,
                       style: TextStyle(
                         fontSize: 12,
                         decoration: TextDecoration.underline,
@@ -2112,11 +2184,16 @@ class _ReportScreenState extends State<ReportScreen> {
     final double safeExpense = expense > 0 ? expense : 0;
     final double safeBalance = balance > 0 ? balance : 0;
 
+    final incomeLabel = 'report_metric_income'.tr;
+    final expenseLabel = 'report_metric_expense'.tr;
+    final balanceLabel = 'report_metric_balance'.tr;
+    final dailyAvgLabel = 'report_metric_daily_avg'.tr;
+
     // Define chart items with exact reference image pastel colors & organic staggered radii
     final List<_SummaryChartItemData> items = [
       if (safeIncome > 0)
         _SummaryChartItemData(
-          label: 'Pemasukan',
+          label: incomeLabel,
           value: safeIncome,
           formattedValue: CurrencyFormatter.formatCurrency(income),
           color: const Color(0xFFFFD8A8), // Warm Peach Cream from reference image
@@ -2124,7 +2201,7 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
       if (safeExpense > 0)
         _SummaryChartItemData(
-          label: 'Pengeluaran',
+          label: expenseLabel,
           value: safeExpense,
           formattedValue: CurrencyFormatter.formatCurrency(expense),
           color: const Color(0xFFFF8C94), // Soft Pink Coral from reference image
@@ -2132,7 +2209,7 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
       if (safeBalance > 0)
         _SummaryChartItemData(
-          label: 'Total Saldo',
+          label: balanceLabel,
           value: safeBalance,
           formattedValue: CurrencyFormatter.formatCurrency(balance),
           color: const Color(0xFF7B78FF), // Soft Indigo Violet from reference image
@@ -2140,7 +2217,7 @@ class _ReportScreenState extends State<ReportScreen> {
         ),
       if (dailyAvg > 0)
         _SummaryChartItemData(
-          label: 'Rata2/Hari',
+          label: dailyAvgLabel,
           value: dailyAvg,
           formattedValue: CurrencyFormatter.formatCurrency(dailyAvg),
           color: const Color(0xFF4ECDC4), // Soft Mint Teal from reference image
@@ -2155,7 +2232,7 @@ class _ReportScreenState extends State<ReportScreen> {
         final _SummaryChartItemData? activeItem =
             isTouched ? items[_summaryTouchedIndex] : null;
 
-        final String centerLabel = activeItem?.label ?? 'Total Saldo';
+        final String centerLabel = activeItem?.label ?? balanceLabel;
         final String centerValue = activeItem?.formattedValue ??
             CurrencyFormatter.formatCurrency(balance);
         final Color centerColor = activeItem?.color ??
@@ -2177,7 +2254,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Analytics',
+                      'report_analytics_title'.tr,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -2186,43 +2263,54 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      child: activeItem != null
-                          ? Row(
-                              key: ValueKey(activeItem.label),
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: activeItem.color,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    '${activeItem.label} (${activeItem.formattedValue})',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? activeItem.color : const Color(0xFF4C1D95),
+                    SizedBox(
+                      height: 18,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          child: activeItem != null
+                              ? Row(
+                                  key: ValueKey(activeItem.label),
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: activeItem.color,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                    overflow: TextOverflow.ellipsis,
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '${activeItem.label} (${activeItem.formattedValue})',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? activeItem.color
+                                              : const Color(0xFF4C1D95),
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Text(
+                                  'report_chart_hint'.tr,
+                                  key: const ValueKey('default_subtitle'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: hintColor,
                                   ),
                                 ),
-                              ],
-                            )
-                          : Text(
-                              'Ketuk/tahan grafik untuk detail',
-                              key: const ValueKey('default_subtitle'),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                                color: hintColor,
-                              ),
-                            ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -2244,15 +2332,17 @@ class _ReportScreenState extends State<ReportScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          // Main Body Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Left: Organic Donut Chart with Solid Purple Badge in Center
-              SizedBox(
-                width: 115,
-                height: 115,
-                child: Stack(
+          // Main Body Row (fixed height so holding/expanding slices never shifts card layout)
+          SizedBox(
+            height: 128,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Left: Organic Donut Chart with Solid Purple Badge in Center
+                SizedBox(
+                  width: 126,
+                  height: 126,
+                  child: Stack(
                   alignment: Alignment.center,
                   children: [
                     PieChart(
@@ -2366,26 +2456,27 @@ class _ReportScreenState extends State<ReportScreen> {
               // Right: 2x2 Grid Legend matching reference image colors
               Expanded(
                 child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Row(
                       children: [
                         Expanded(
                           child: _buildMetricTile(
                             color: const Color(0xFFFFD8A8), // Warm Peach
-                            label: 'Pemasukan',
+                            label: incomeLabel,
                             value: CurrencyFormatter.formatCurrency(income),
                             isDark: isDark,
-                            isSelected: activeItem?.label == 'Pemasukan',
+                            isSelected: activeItem?.label == incomeLabel,
                           ),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: _buildMetricTile(
                             color: const Color(0xFFFF8C94), // Soft Pink
-                            label: 'Pengeluaran',
+                            label: expenseLabel,
                             value: CurrencyFormatter.formatCurrency(expense),
                             isDark: isDark,
-                            isSelected: activeItem?.label == 'Pengeluaran',
+                            isSelected: activeItem?.label == expenseLabel,
                           ),
                         ),
                       ],
@@ -2395,21 +2486,21 @@ class _ReportScreenState extends State<ReportScreen> {
                       children: [
                         Expanded(
                           child: _buildMetricTile(
-                            color: const Color(0xFF60A5FA), // Pastel Blue
-                            label: 'Total Saldo',
+                            color: const Color(0xFF7B78FF), // Soft Indigo Violet matching slice
+                            label: balanceLabel,
                             value: CurrencyFormatter.formatCurrency(balance),
                             isDark: isDark,
-                            isSelected: activeItem?.label == 'Total Saldo',
+                            isSelected: activeItem?.label == balanceLabel,
                           ),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: _buildMetricTile(
                             color: const Color(0xFF4ECDC4), // Soft Teal
-                            label: 'Rata2/Hari',
+                            label: dailyAvgLabel,
                             value: CurrencyFormatter.formatCurrency(dailyAvg),
                             isDark: isDark,
-                            isSelected: activeItem?.label == 'Rata2/Hari',
+                            isSelected: activeItem?.label == dailyAvgLabel,
                           ),
                         ),
                       ],
@@ -2419,6 +2510,7 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ],
           ),
+        ),
           if (!_isLoadingPrev && (_prevIncome > 0 || _prevExpense > 0)) ...[
             const SizedBox(height: 16),
             Divider(
@@ -2426,9 +2518,9 @@ class _ReportScreenState extends State<ReportScreen> {
               color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06),
             ),
             const SizedBox(height: 12),
-            _buildComparisonRow(income, _prevIncome, 'Pemasukan', isInverse: false),
+            _buildComparisonRow(income, _prevIncome, incomeLabel, isInverse: false),
             const SizedBox(height: 8),
-            _buildComparisonRow(expense, _prevExpense, 'Pengeluaran', isInverse: true),
+            _buildComparisonRow(expense, _prevExpense, expenseLabel, isInverse: true),
           ],
         ],
       ),
@@ -2533,7 +2625,7 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ),
             Text(
-              'vs Periode Sebelumnya',
+              'report_vs_prev'.tr,
               style: TextStyle(
                 color: isDark ? Colors.white38 : const Color(0xFFA1A1AA),
                 fontSize: 9,
@@ -2626,7 +2718,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Kategori',
+                        'report_toggle_category'.tr,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: _isCategoryMode
@@ -2667,7 +2759,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Tren Mingguan',
+                        'report_toggle_weekly'.tr,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: !_isCategoryMode
@@ -2814,7 +2906,9 @@ class _ReportScreenState extends State<ReportScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isTouched ? touchedEntry!.key : 'Total Pengeluaran',
+                        isTouched
+                            ? touchedEntry!.key.trCategory
+                            : 'report_total_expense'.tr,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -2956,7 +3050,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Total Pengeluaran',
+                      'report_total_expense'.tr,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -3259,7 +3353,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          e.key,
+                          e.key.trCategory,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -3343,9 +3437,9 @@ class _ReportScreenState extends State<ReportScreen> {
 
       if (txns.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Tidak ada data transaksi di periode ini untuk diekspor.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('report_export_empty'.tr)),
+        );
         return;
       }
 
@@ -3360,13 +3454,18 @@ class _ReportScreenState extends State<ReportScreen> {
         backgroundColor: Colors.transparent,
         builder: (ctx) => StatefulBuilder(builder: (context, setSheetState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          final accentColor = const Color(0xFF60A5FA); // Soft Pastel Blue
+          final accentColor = isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
           return Container(
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: isDark ? const Color(0xFF141416) : Colors.white,
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(
+                top: BorderSide(
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                ),
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3392,7 +3491,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Pilih Kategori',
+                        'report_export_pick_cat'.tr,
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -3405,8 +3504,8 @@ class _ReportScreenState extends State<ReportScreen> {
                         child: Text(
                           selectedCategories.length ==
                                   availableCategories.length
-                              ? 'Bersihkan'
-                              : 'Pilih Semua',
+                              ? 'report_export_clear'.tr
+                              : 'report_export_select_all'.tr,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -3440,9 +3539,15 @@ class _ReportScreenState extends State<ReportScreen> {
                     child: CupertinoListSection.insetGrouped(
                       margin: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                       backgroundColor: Colors.transparent,
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F6),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                       children: availableCategories.map((cat) {
                         final isSelected = selectedCategories.contains(cat);
                         return CupertinoListTile.notched(
+                          backgroundColor:
+                              isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F6),
                           onTap: () {
                             HapticFeedback.selectionClick();
                             setSheetState(() {
@@ -3453,28 +3558,17 @@ class _ReportScreenState extends State<ReportScreen> {
                               }
                             });
                           },
-                          leading: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? accentColor.withOpacity(0.18)
-                                  : (isDark
-                                      ? Colors.white10
-                                      : Colors.black.withOpacity(0.05)),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              TransactionCategory.getIconForCategory(cat),
-                              size: 19,
-                              color: isSelected
-                                  ? accentColor
-                                  : (isDark ? Colors.white70 : Colors.black54),
-                            ),
+                          leading: Icon(
+                            TransactionCategory.getIconForCategory(cat),
+                            size: 20,
+                            color: isSelected
+                                ? accentColor
+                                : (isDark ? Colors.white54 : Colors.black45),
                           ),
                           title: Text(
-                            cat,
+                            cat.trCategory,
                             style: TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w500,
                               color: isDark ? Colors.white : AppColors.textPrimary,
                             ),
@@ -3483,7 +3577,7 @@ class _ReportScreenState extends State<ReportScreen> {
                               ? Icon(
                                   CupertinoIcons.checkmark_alt,
                                   color: accentColor,
-                                  size: 22,
+                                  size: 20,
                                 )
                               : null,
                         );
@@ -3542,8 +3636,11 @@ class _ReportScreenState extends State<ReportScreen> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal menyiapkan data: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('report_export_error'.trParams({'error': '$e'})),
+        ),
+      );
     }
   }
 
@@ -3738,54 +3835,43 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeBg = isDark ? Colors.white : AppColors.textPrimary;
+    final activeFg = isDark ? AppColors.textOnPastel : Colors.white;
+    final inactiveBg =
+        isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+    final inactiveFg =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: isSelected
-              ? (Theme.of(context).brightness == Brightness.dark
-                  ? Colors.indigoAccent
-                  : Theme.of(context).primaryColor)
-              : Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected
-                ? (Theme.of(context).brightness == Brightness.dark
-                    ? Colors.indigoAccent
-                    : Theme.of(context).primaryColor)
-                : Theme.of(context).dividerColor.withOpacity(0.1),
-            width: 1.5,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Theme.of(context).primaryColor.withOpacity(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  )
-                ]
-              : [],
+          color: isSelected ? activeBg : inactiveBg,
+          borderRadius: BorderRadius.circular(14),
+          border: isSelected
+              ? null
+              : Border.all(color: borderColor, width: 0.8),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
-              size: 20,
-              color: isSelected ? Colors.white : Theme.of(context).hintColor,
+              size: 16,
+              color: isSelected ? activeFg : inactiveFg,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Text(
               label,
               style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: isSelected
-                    ? Colors.white
-                    : Theme.of(context).textTheme.bodyLarge?.color ??
-                        Colors.black87,
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+                color: isSelected ? activeFg : inactiveFg,
               ),
             ),
           ],
@@ -3930,21 +4016,45 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   void _showManageAPIDialog() {
     final controller = TextEditingController();
     bool isCheckingKey = false;
+    bool obscureInput = true;
     String selectedPlatform = 'gemini';
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        return StatefulBuilder(builder: (context, setDialogState) {
-          final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+      builder: (sheetCtx) {
+        return StatefulBuilder(builder: (sheetCtx, setDialogState) {
+          final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+          final isEn = ToneManager.isEnglish;
+          final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+          final cardBg =
+              isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+          final borderColor =
+              isDark ? AppColors.borderDark : AppColors.borderLight;
+          final textPrimary =
+              isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+          final textSecondary =
+              isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+          final mintAccent =
+              isDark ? AppColors.pastelMint : const Color(0xFF059669);
+          final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
+
+          String maskKey(String raw) {
+            if (raw.length <= 12) {
+              return '${raw.substring(0, math.min(4, raw.length))}••••';
+            }
+            return '${raw.substring(0, 8)}••••${raw.substring(raw.length - 4)}';
+          }
+
           return Container(
-            height: MediaQuery.of(context).size.height * 0.8,
+            height: MediaQuery.of(sheetCtx).size.height * 0.84,
             padding: EdgeInsets.only(bottom: bottomInset),
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: sheetBg,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(32)),
+                  const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: SafeArea(
               top: false,
@@ -3952,64 +4062,150 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
               child: Column(
                 children: [
                   Container(
-                    width: 40,
+                    width: 36,
                     height: 4,
-                    margin: const EdgeInsets.symmetric(vertical: 16),
+                    margin: const EdgeInsets.only(top: 12, bottom: 10),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.grey.shade700
-                          : Colors.grey.shade300,
+                      color: isDark
+                          ? const Color(0xFF3F3F46)
+                          : const Color(0xFFD4D4D8),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(CupertinoIcons.lock_fill,
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.indigoAccent
-                                      : Theme.of(context).primaryColor),
-                              const SizedBox(width: 12),
-                              Text(ToneManager.t('dialog_api_title'),
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 18,
-                                      letterSpacing: -0.5)),
-                              const Spacer(),
-                              IconButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  icon: Icon(CupertinoIcons.xmark,
-                                      size: 20,
-                                      color: Theme.of(context)
-                                          .textTheme
-                                          .bodyLarge
-                                          ?.color)),
+                              Text(
+                                ToneManager.t('dialog_api_title'),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                  letterSpacing: -0.4,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isEn
+                                    ? 'Manage built-in AI or your personal BYOK keys'
+                                    : 'Kelola kunci AI bawaan atau BYOK pribadi Anda',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: textSecondary,
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 24),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(sheetCtx),
+                          icon: Icon(CupertinoIcons.xmark,
+                              size: 18, color: textSecondary),
+                          style: IconButton.styleFrom(
+                            backgroundColor: cardBg,
+                            minimumSize: const Size(34, 34),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 0.8, color: borderColor),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // BYOK Security Trust Banner
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: mintAccent
+                                  .withOpacity(isDark ? 0.10 : 0.08),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: mintAccent.withOpacity(0.25),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    CupertinoIcons.lock_shield_fill,
+                                    color: mintAccent,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isEn
+                                            ? 'Encrypted BYOK (Bring Your Own Key)'
+                                            : 'BYOK (Bring Your Own Key) Terenkripsi',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: mintAccent,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        isEn
+                                            ? 'Your API Key is stored secretly & encrypted in your device\'s local Keystore / Keychain and is never sent to MyDuitGweh servers.'
+                                            : 'API Key Anda disimpan secara rahasia & terenkripsi di penyimpanan lokal perangkat (Keystore / Keychain) dan tidak pernah dikirim ke server MyDuitGweh.',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          height: 1.4,
+                                          color: textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+
+                          // Platform Selector
+                          Text(
+                            isEn ? 'AI PROVIDER' : 'PENYEDIA AI',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                              color: textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Row(
                             children: [
                               Expanded(
                                 child: _buildPlatformToggle(
-                                  label: 'Gemini',
+                                  label: 'Google Gemini',
                                   isSelected: selectedPlatform == 'gemini',
                                   icon: CupertinoIcons.sparkles,
                                   onTap: () => setDialogState(
                                       () => selectedPlatform = 'gemini'),
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: _buildPlatformToggle(
-                                  label: 'Groq',
+                                  label: 'Groq Cloud',
                                   isSelected: selectedPlatform == 'groq',
                                   icon: CupertinoIcons.bolt_fill,
                                   onTap: () => setDialogState(
@@ -4018,255 +4214,229 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 24),
-                          Text(ToneManager.t('dialog_api_add'),
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).hintColor)),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: controller,
-                            style: TextStyle(fontSize: 14),
-                            decoration: InputDecoration(
-                              hintText: 'Masukkan API Key...',
-                              hintStyle: TextStyle(
-                                  color: Theme.of(context)
-                                      .hintColor
-                                      .withOpacity(0.5)),
-                              filled: true,
-                              fillColor: (Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? AppColors.surfaceVariantDark
-                                      : AppColors.surfaceVariant)
-                                  .withOpacity(0.3),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 16),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide.none,
-                              ),
-                              prefixIcon: Icon(CupertinoIcons.lock,
-                                  size: 20, color: Theme.of(context).hintColor),
+                          const SizedBox(height: 18),
+
+                          // Add API Key Input
+                          Text(
+                            isEn ? 'ADD NEW API KEY' : 'TAMBAH API KEY BARU',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                              color: textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: controller,
+                            obscureText: obscureInput,
+                            style: TextStyle(fontSize: 13.5, color: textPrimary),
+                            decoration: InputDecoration(
+                              hintText: selectedPlatform == 'gemini'
+                                  ? 'AIzaSy...'
+                                  : 'gsk_...',
+                              hintStyle: TextStyle(
+                                color: textSecondary.withOpacity(0.5),
+                              ),
+                              filled: true,
+                              fillColor: cardBg,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 14),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide:
+                                    BorderSide(color: borderColor, width: 0.8),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? AppColors.pastelLime
+                                      : AppColors.textPrimary,
+                                  width: 1.4,
+                                ),
+                              ),
+                              prefixIcon: Icon(CupertinoIcons.lock_fill,
+                                  size: 16, color: textSecondary),
+                              suffixIcon: IconButton(
+                                onPressed: () => setDialogState(
+                                    () => obscureInput = !obscureInput),
+                                icon: Icon(
+                                  obscureInput
+                                      ? CupertinoIcons.eye
+                                      : CupertinoIcons.eye_slash,
+                                  size: 17,
+                                  color: textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           Row(
                             children: [
-                              Expanded(
-                                child: ElevatedButton.icon(
+                              SizedBox(
+                                height: 46,
+                                child: OutlinedButton.icon(
                                   onPressed: () async {
                                     final clipboardData =
                                         await Clipboard.getData(
                                             Clipboard.kTextPlain);
                                     if (clipboardData != null &&
                                         clipboardData.text != null) {
-                                      controller.text = clipboardData.text!;
+                                      controller.text =
+                                          clipboardData.text!.trim();
                                     }
                                   },
                                   icon: Icon(CupertinoIcons.doc_on_clipboard,
-                                      size: 16,
-                                      color: Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? Colors.indigoAccent
-                                          : Theme.of(context).primaryColor),
-                                  label: Text('Paste',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).brightness ==
-                                                  Brightness.dark
-                                              ? Colors.indigoAccent
-                                              : Theme.of(context)
-                                                  .primaryColor)),
-                                  style: ElevatedButton.styleFrom(
-                                    elevation: 0,
-                                    backgroundColor: (Theme.of(context)
-                                                    .brightness ==
-                                                Brightness.dark
-                                            ? Colors.indigoAccent
-                                            : Theme.of(context).primaryColor)
-                                        .withOpacity(0.12),
+                                      size: 15, color: textPrimary),
+                                  label: Text(
+                                    isEn ? 'Paste' : 'Tempel',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
+                                        horizontal: 16),
+                                    side: BorderSide(
+                                        color: borderColor, width: 1),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                      side: BorderSide(
-                                          color:
-                                              (Theme.of(context).brightness ==
-                                                          Brightness.dark
-                                                      ? Colors.indigoAccent
-                                                      : Theme.of(context)
-                                                          .primaryColor)
-                                                  .withOpacity(0.3),
-                                          width: 1.5),
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10),
                               Expanded(
-                                flex: 2,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? [
-                                              Colors.indigoAccent,
-                                              Color(0xFF9333EA)
-                                            ]
-                                          : [
-                                              Theme.of(context).primaryColor,
-                                              Color(0xFF8B5CF6)
-                                            ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Theme.of(context)
-                                            .primaryColor
-                                            .withOpacity(0.3),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ElevatedButton.icon(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: ElevatedButton(
                                     onPressed: isCheckingKey
                                         ? null
                                         : () async {
                                             final textKey =
                                                 controller.text.trim();
-                                            if (textKey.isNotEmpty) {
+                                            if (textKey.isEmpty) {
+                                              UIHelper.showErrorSnackBar(
+                                                sheetCtx,
+                                                'Masukkan API Key terlebih dahulu',
+                                              );
+                                              return;
+                                            }
+                                            setDialogState(
+                                                () => isCheckingKey = true);
+
+                                            final isValid = await _aiService
+                                                .checkPlatformQuota(textKey,
+                                                    selectedPlatform);
+
+                                            if (!sheetCtx.mounted) return;
+
+                                            if (isValid) {
+                                              await widget.onSaveKey(
+                                                  textKey, selectedPlatform);
+                                              setDialogState(() {
+                                                _localApiKey = textKey;
+                                                _localApiPlatform =
+                                                    selectedPlatform;
+                                                final newEntry =
+                                                    '$textKey|$selectedPlatform';
+                                                if (!_localAllApiKeys
+                                                    .contains(newEntry)) {
+                                                  _localAllApiKeys.insert(
+                                                      0, newEntry);
+                                                }
+                                                _apiStatus[textKey] = 'ok';
+                                                controller.clear();
+                                                isCheckingKey = false;
+                                              });
+                                              setState(() {
+                                                _localApiKey = _localApiKey;
+                                              });
+                                              if (sheetCtx.mounted) {
+                                                UIHelper.showSuccessSnackBar(
+                                                  sheetCtx,
+                                                  ToneManager.t(
+                                                      'snack_api_saved'),
+                                                );
+                                              }
+                                            } else {
                                               setDialogState(
-                                                  () => isCheckingKey = true);
-
-                                              final isValid = await _aiService
-                                                  .checkPlatformQuota(textKey,
-                                                      selectedPlatform);
-
-                                              if (!context.mounted) return;
-
-                                              if (isValid) {
-                                                await widget.onSaveKey(
-                                                    textKey, selectedPlatform);
-                                                setDialogState(() {
-                                                  _localApiKey = textKey;
-                                                  _localApiPlatform =
-                                                      selectedPlatform;
-                                                  final newEntry =
-                                                      '$textKey|$selectedPlatform';
-                                                  if (!_localAllApiKeys
-                                                      .contains(newEntry)) {
-                                                    _localAllApiKeys.insert(
-                                                        0, newEntry);
-                                                  }
-                                                  _apiStatus[textKey] = 'ok';
-                                                  controller.clear();
-                                                  isCheckingKey = false;
-                                                });
-                                                setState(() {
-                                                  _localApiKey = _localApiKey;
-                                                });
-                                                if (context.mounted) {
-                                                  UIHelper.showSuccessSnackBar(
-                                                      context,
-                                                      ToneManager.t(
-                                                          'snack_api_saved'));
-                                                }
-                                              } else {
-                                                setDialogState(() =>
-                                                    isCheckingKey = false);
-                                                if (context.mounted) {
-                                                  UIHelper.showErrorSnackBar(
-                                                      context,
-                                                      "API Key $selectedPlatform tidak valid atau limit! Silakan gunakan key lain.");
-                                                }
+                                                  () => isCheckingKey = false);
+                                              if (sheetCtx.mounted) {
+                                                UIHelper.showErrorSnackBar(
+                                                  sheetCtx,
+                                                  'API Key $selectedPlatform tidak valid atau mencapai batas kuota.',
+                                                );
                                               }
                                             }
                                           },
-                                    icon: isCheckingKey
-                                        ? const SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(
-                                                color: Colors.white,
-                                                strokeWidth: 2))
-                                        : Icon(CupertinoIcons.plus_circle,
-                                            size: 18, color: Colors.white),
-                                    label: Text(
-                                        isCheckingKey
-                                            ? 'Mengecek...'
-                                            : 'Add API',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w900,
-                                            color: Colors.white,
-                                            fontSize: 14)),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.transparent,
-                                      shadowColor: Colors.transparent,
+                                      backgroundColor: isDark
+                                          ? AppColors.pastelLime
+                                          : AppColors.textPrimary,
+                                      foregroundColor: isDark
+                                          ? AppColors.textOnPastel
+                                          : Colors.white,
                                       elevation: 0,
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 14),
+                                          horizontal: 16),
                                       shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(16)),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
                                     ),
+                                    child: isCheckingKey
+                                        ? SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: isDark
+                                                  ? AppColors.textOnPastel
+                                                  : Colors.white,
+                                            ),
+                                          )
+                                        : Text(
+                                            isEn
+                                                ? 'Verify & Save'
+                                                : 'Verifikasi & Simpan',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('KUNCI BAWAAN (Shared)',
-                                  style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).hintColor,
-                                      letterSpacing: 1.5)),
-                            ],
+                          const SizedBox(height: 22),
+
+                          // Shared / Integrated Keys
+                          Text(
+                            isEn ? 'BUILT-IN APP MODE' : 'MODE BAWAAN APLIKASI',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                              color: textSecondary,
+                            ),
                           ),
                           const SizedBox(height: 8),
-                          // Consolidated Shared/Integrated Keys
-                          StatefulBuilder(builder: (context, innerSetState) {
+                          Builder(builder: (_) {
                             final keysCount =
                                 _aiService.getIntegratedKeys().length;
                             final isActive =
                                 _localApiKey == null || _localApiKey!.isEmpty;
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isActive
-                                    ? (Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.indigoAccent
-                                            : Theme.of(context).primaryColor)
-                                        .withOpacity(0.12)
-                                    : (Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? AppColors.surfaceVariantDark
-                                            : AppColors.surfaceVariant)
-                                        .withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                    color: isActive
-                                        ? (Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.indigoAccent
-                                            : Theme.of(context).primaryColor)
-                                        : Colors.transparent,
-                                    width: 1.5),
-                              ),
+                            return Material(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(14),
                               child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
                                 onTap: () {
-                                  widget.onRemoveKey(); // Set null in prefs
+                                  widget.onRemoveKey();
                                   setDialogState(() {
                                     _localApiKey = "";
                                     _localApiPlatform = null;
@@ -4276,112 +4446,112 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                     _localApiPlatform = null;
                                   });
                                 },
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                        isActive
-                                            ? CupertinoIcons.circle_fill
-                                            : CupertinoIcons.circle,
-                                        size: 16,
-                                        color: isActive
-                                            ? (Theme.of(context).brightness ==
-                                                    Brightness.dark
-                                                ? Colors.indigoAccent
-                                                : Theme.of(context)
-                                                    .primaryColor)
-                                            : (Theme.of(context).brightness ==
-                                                    Brightness.dark
-                                                ? Colors.white30
-                                                : Colors.grey)),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                          'Integrated Keys ($keysCount keys)',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: Theme.of(context)
-                                                      .textTheme
-                                                      .bodyLarge
-                                                      ?.color ??
-                                                  Colors.black87)),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 13),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: isActive
+                                          ? (isDark
+                                              ? AppColors.pastelLime
+                                              : AppColors.textPrimary)
+                                          : borderColor,
+                                      width: isActive ? 1.2 : 0.8,
                                     ),
-                                  ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isActive
+                                            ? CupertinoIcons
+                                                .checkmark_circle_fill
+                                            : CupertinoIcons.circle,
+                                        size: 18,
+                                        color: isActive
+                                            ? (isDark
+                                                ? AppColors.pastelLime
+                                                : AppColors.textPrimary)
+                                            : textSecondary,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              isEn
+                                                  ? 'Integrated Keys ($keysCount shared keys)'
+                                                  : 'Integrated Keys ($keysCount kunci bersama)',
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              isEn
+                                                  ? 'Shared daily quota with zero configuration'
+                                                  : 'Kuota harian berbagi tanpa perlu konfigurasi',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
                           }),
+
                           if (_localAllApiKeys.isNotEmpty) ...[
-                            const SizedBox(height: 24),
-                            Text('SAVED KEYS',
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(context).hintColor,
-                                    letterSpacing: 1.5)),
-                            const SizedBox(height: 12),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                  maxHeight:
-                                      MediaQuery.of(context).size.height * 0.4),
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  children: _localAllApiKeys.map((entry) {
-                                    final parts = entry.split('|');
-                                    final key = parts[0];
-                                    final platform =
-                                        parts.length > 1 ? parts[1] : 'gemini';
-                                    final isActive = _localApiKey == key;
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 12),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: isActive
-                                            ? (Theme.of(context).brightness ==
-                                                    Brightness.dark
-                                                ? Colors.indigoAccent
-                                                    .withOpacity(0.15)
-                                                : Theme.of(context)
-                                                    .primaryColor
-                                                    .withOpacity(0.08))
-                                            : (Theme.of(context).brightness ==
-                                                    Brightness.dark
-                                                ? AppColors.surfaceVariantDark
-                                                    .withOpacity(0.3)
-                                                : Theme.of(context).cardColor),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                            color: isActive
-                                                ? (Theme.of(context)
-                                                            .brightness ==
-                                                        Brightness.dark
-                                                    ? Colors.indigoAccent
-                                                    : Theme.of(context)
-                                                        .primaryColor)
-                                                : (Theme.of(context)
-                                                            .brightness ==
-                                                        Brightness.dark
-                                                    ? Colors.white10
-                                                    : AppColors.surfaceVariant),
-                                            width: 1.5),
-                                        boxShadow: isActive
-                                            ? [
-                                                BoxShadow(
-                                                    color: (Theme.of(context)
-                                                                    .brightness ==
-                                                                Brightness.dark
-                                                            ? Colors
-                                                                .indigoAccent
-                                                            : Theme.of(context)
-                                                                .primaryColor)
-                                                        .withOpacity(0.1),
-                                                    blurRadius: 8,
-                                                    offset: const Offset(0, 4))
-                                              ]
-                                            : [],
-                                      ),
-                                      child: InkWell(
+                            const SizedBox(height: 20),
+                            Text(
+                              isEn
+                                  ? 'SAVED PERSONAL KEYS (BYOK)'
+                                  : 'KUNCI PRIBADI TERSIMPAN (BYOK)',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                                color: textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                    color: borderColor, width: 0.8),
+                              ),
+                              child: Column(
+                                children: List.generate(
+                                    _localAllApiKeys.length, (i) {
+                                  final entry = _localAllApiKeys[i];
+                                  final parts = entry.split('|');
+                                  final key = parts[0];
+                                  final platform =
+                                      parts.length > 1 ? parts[1] : 'gemini';
+                                  final isActive = _localApiKey == key;
+
+                                  return Column(
+                                    children: [
+                                      if (i > 0)
+                                        Divider(
+                                          height: 1,
+                                          thickness: 0.8,
+                                          indent: 44,
+                                          endIndent: 14,
+                                          color: borderColor,
+                                        ),
+                                      InkWell(
                                         onTap: () {
                                           widget.onSaveKey(key, platform);
                                           setDialogState(() {
@@ -4393,168 +4563,208 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                             _localApiPlatform = platform;
                                           });
                                         },
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: Row(
-                                          children: [
-                                            Container(
-                                              padding: const EdgeInsets.all(8),
-                                              decoration: BoxDecoration(
-                                                color: isActive
-                                                    ? Theme.of(context)
-                                                        .primaryColor
-                                                    : (Theme.of(context)
-                                                                    .brightness ==
-                                                                Brightness.dark
-                                                            ? AppColors
-                                                                .surfaceVariantDark
-                                                            : AppColors
-                                                                .surfaceVariant)
-                                                        .withOpacity(0.5),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Icon(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 12),
+                                          child: Row(
+                                            children: [
+                                              Icon(
                                                 isActive
-                                                    ? CupertinoIcons.check_mark
-                                                    : (platform == 'groq'
-                                                        ? CupertinoIcons
-                                                            .bolt_fill
-                                                        : CupertinoIcons
-                                                            .sparkles),
-                                                size: 14,
+                                                    ? CupertinoIcons
+                                                        .checkmark_circle_fill
+                                                    : CupertinoIcons.circle,
+                                                size: 18,
                                                 color: isActive
-                                                    ? Colors.white
-                                                    : (Theme.of(context)
-                                                                .brightness ==
-                                                            Brightness.dark
-                                                        ? Colors.white54
-                                                        : Theme.of(context)
-                                                            .hintColor),
+                                                    ? (isDark
+                                                        ? AppColors.pastelLime
+                                                        : AppColors.textPrimary)
+                                                    : textSecondary,
                                               ),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    '${key.substring(0, 8)}...${key.substring(key.length - 4)}',
-                                                    style: TextStyle(
-                                                        fontWeight: isActive
-                                                            ? FontWeight.w900
-                                                            : FontWeight.w600,
-                                                        fontSize: 13,
-                                                        color: isActive
-                                                            ? (Theme.of(context)
-                                                                        .brightness ==
-                                                                    Brightness
-                                                                        .dark
-                                                                ? Colors.white
-                                                                : Theme.of(
-                                                                        context)
-                                                                    .primaryColor)
-                                                            : (Theme.of(context)
-                                                                        .brightness ==
-                                                                    Brightness
-                                                                        .dark
-                                                                ? Colors.white70
-                                                                : AppColors
-                                                                    .textPrimary)),
-                                                  ),
-                                                  if (isActive)
-                                                    Text(
-                                                        ToneManager.t(
-                                                            'dialog_api_active'),
-                                                        style: TextStyle(
-                                                            fontSize: 9,
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        Flexible(
+                                                          child: Text(
+                                                            maskKey(key),
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style: TextStyle(
+                                                              fontWeight: isActive
+                                                                  ? FontWeight
+                                                                      .w700
+                                                                  : FontWeight
+                                                                      .w500,
+                                                              fontSize: 13,
+                                                              color:
+                                                                  textPrimary,
+                                                              fontFeatures: const [
+                                                                FontFeature
+                                                                    .tabularFigures()
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 2,
+                                                          ),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: (platform ==
+                                                                        'groq'
+                                                                    ? AppColors
+                                                                        .pastelAmber
+                                                                    : AppColors
+                                                                        .pastelLavender)
+                                                                .withOpacity(
+                                                                    isDark
+                                                                        ? 0.16
+                                                                        : 0.14),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        6),
+                                                          ),
+                                                          child: Text(
+                                                            platform
+                                                                .toUpperCase(),
+                                                            style: TextStyle(
+                                                              fontSize: 9,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              color: platform ==
+                                                                      'groq'
+                                                                  ? (isDark
+                                                                      ? AppColors
+                                                                          .pastelAmber
+                                                                      : const Color(
+                                                                          0xFFD97706))
+                                                                  : (isDark
+                                                                      ? AppColors
+                                                                          .pastelLavender
+                                                                      : const Color(
+                                                                          0xFF5E54C8)),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    if (isActive)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(top: 2),
+                                                        child: Text(
+                                                          ToneManager.t(
+                                                              'dialog_api_active'),
+                                                          style: TextStyle(
+                                                            fontSize: 10.5,
                                                             fontWeight:
-                                                                FontWeight.bold,
-                                                            color: Theme.of(context)
-                                                                        .brightness ==
-                                                                    Brightness
-                                                                        .dark
-                                                                ? Colors
-                                                                    .indigoAccent
-                                                                : AppColors
-                                                                    .primary,
-                                                            letterSpacing:
-                                                                0.5)),
-                                                ],
+                                                                FontWeight.w600,
+                                                            color: mintAccent,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            IconButton(
-                                              icon: Icon(
-                                                  CupertinoIcons.trash_fill,
-                                                  size: 20,
-                                                  color: Theme.of(context)
-                                                              .brightness ==
-                                                          Brightness.dark
-                                                      ? Colors.white38
-                                                      : Colors.grey),
-                                              padding: EdgeInsets.zero,
-                                              constraints:
-                                                  const BoxConstraints(),
-                                              onPressed: () async {
-                                                final confirm = await UIHelper
-                                                    .showConfirmDialog(
-                                                  context: context,
-                                                  title: 'Hapus API Key?',
-                                                  message:
-                                                      'Apakah kamu yakin ingin menghapus API Key ini?',
-                                                  confirmText: 'Ya, Hapus',
-                                                );
-                                                if (confirm != true) return;
+                                              IconButton(
+                                                icon: Icon(
+                                                  CupertinoIcons.trash,
+                                                  size: 17,
+                                                  color: textSecondary,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                constraints:
+                                                    const BoxConstraints(
+                                                  minWidth: 32,
+                                                  minHeight: 32,
+                                                ),
+                                                onPressed: () async {
+                                                  final confirm =
+                                                      await UIHelper
+                                                          .showConfirmDialog(
+                                                    context: sheetCtx,
+                                                    title: 'Hapus API Key?',
+                                                    message:
+                                                        'API Key akan dihapus permanen dari penyimpanan terenkripsi perangkat ini.',
+                                                    confirmText: 'Hapus',
+                                                  );
+                                                  if (confirm != true) return;
 
-                                                await widget.onDeleteKey(key);
-                                                setDialogState(() {
-                                                  if (_localApiKey == key) {
-                                                    _localApiKey = null;
-                                                  }
-                                                  _apiStatus.remove(key);
-                                                  _localAllApiKeys.removeWhere(
+                                                  await widget
+                                                      .onDeleteKey(entry);
+                                                  setDialogState(() {
+                                                    if (_localApiKey == key) {
+                                                      _localApiKey = null;
+                                                    }
+                                                    _apiStatus.remove(key);
+                                                    _localAllApiKeys.removeWhere(
                                                       (item) =>
+                                                          item == entry ||
                                                           item
-                                                              .split('|')
-                                                              .first ==
-                                                          key);
-                                                });
-                                                setState(() {
-                                                  if (_localApiKey == key) {
-                                                    _localApiKey = null;
-                                                  }
-                                                });
-                                                if (context.mounted) {
-                                                  UIHelper.showErrorSnackBar(
-                                                      context,
+                                                                  .split('|')
+                                                                  .first ==
+                                                              key,
+                                                    );
+                                                  });
+                                                  setState(() {
+                                                    if (_localApiKey == key) {
+                                                      _localApiKey = null;
+                                                    }
+                                                  });
+                                                  if (sheetCtx.mounted) {
+                                                    UIHelper.showSuccessSnackBar(
+                                                      sheetCtx,
                                                       ToneManager.t(
-                                                          'snack_api_deleted'));
-                                                }
-                                              },
-                                            ),
-                                          ],
+                                                          'snack_api_deleted'),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
-                                    );
-                                  }).toList(),
-                                ),
+                                    ],
+                                  );
+                                }),
                               ),
                             ),
                           ],
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
                           Center(
                             child: TextButton.icon(
                               onPressed: () {
-                                Navigator.pop(context); // Close dialog first
+                                Navigator.pop(sheetCtx);
                                 _showAPITutorial();
                               },
                               icon: Icon(CupertinoIcons.question_circle,
-                                  size: 14, color: Theme.of(context).hintColor),
-                              label: Text('Bingung cara dapetin API Key-nya?',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: Theme.of(context).hintColor,
-                                      decoration: TextDecoration.underline)),
+                                  size: 15, color: textSecondary),
+                              label: Text(
+                                isEn
+                                    ? 'Guide to getting an API Key (BYOK)'
+                                    : 'Panduan mendapatkan API Key (BYOK)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: textSecondary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -4574,13 +4784,24 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final surface = isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+    final lavenderAccent =
+        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.8,
+      height: MediaQuery.of(context).size.height * 0.84,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
         top: true,
@@ -4590,53 +4811,47 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
           child: Column(
             children: [
               Container(
-                width: 40,
+                width: 36,
                 height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 12),
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
                 decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white12
-                        : Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2)),
+                  color: isDark
+                      ? const Color(0xFF3F3F46)
+                      : const Color(0xFFD4D4D8),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.fromLTRB(20, 4, 14, 10),
                 child: Row(
                   children: [
                     if (_localApiKey != null && _currentSessionId != null)
                       IconButton(
                         onPressed: () =>
                             setState(() => _currentSessionId = null),
-                        icon: Icon(CupertinoIcons.chevron_back, size: 20),
-                        tooltip: 'Pilih Chat',
+                        icon: Icon(CupertinoIcons.back,
+                            size: 19, color: textPrimary),
+                        tooltip: isEn ? 'Back to Dashboard' : 'Kembali',
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 34, minHeight: 34),
                       ),
                     Icon(CupertinoIcons.sparkles,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.indigoAccent
-                            : Theme.of(context).primaryColor),
-                    const SizedBox(width: 12),
-                    Text(_currentSessionId == null ? 'AI Dashboard' : 'Chat',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                            color:
-                                Theme.of(context).textTheme.titleLarge?.color)),
-                    const Spacer(),
-                    const SizedBox(width: 8),
-                    if (_localApiKey != null) ...[
-                      IconButton(
-                        onPressed: () {
-                          widget.onRemoveKey(); // Clear from prefs
-                          setState(() {
-                            _localApiKey = null;
-                            _currentSessionId = null;
-                          });
-                        },
-                        icon: Icon(CupertinoIcons.settings,
-                            color: Theme.of(context).hintColor),
-                        tooltip: 'Ganti Mode AI',
+                        size: 20, color: lavenderAccent),
+                    const SizedBox(width: 10),
+                    Text(
+                      _currentSessionId == null
+                          ? 'AI Dashboard'
+                          : (isEn ? 'AI Chat' : 'Obrolan AI'),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: textPrimary,
                       ),
+                    ),
+                    const Spacer(),
+                    if (_localApiKey != null) ...[
                       ValueListenableBuilder<String>(
                         valueListenable: AIService.statusNotifier,
                         builder: (context, status, child) {
@@ -4644,20 +4859,34 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                           String tooltipMsg;
 
                           if (status == 'exhausted') {
-                            dotColor = AppColors.expense; // Red
-                            tooltipMsg = 'Semua Kuota API Habis (Total Limit)';
+                            dotColor = isDark
+                                ? AppColors.expense
+                                : const Color(0xFFDC2626);
+                            tooltipMsg = isEn
+                                ? 'API quota exhausted'
+                                : 'Semua kuota API habis';
                           } else if (status == 'limit') {
-                            dotColor = Colors.orange; // Yellow/Orange
-                            tooltipMsg =
-                                'API Pribadi Limit, Menggunakan Antrean Cadangan';
+                            dotColor = isDark
+                                ? AppColors.warning
+                                : const Color(0xFFD97706);
+                            tooltipMsg = isEn
+                                ? 'Personal key rate-limited, using fallback'
+                                : 'API pribadi limit, memakai cadangan';
                           } else {
-                            // status == 'ok'
                             dotColor = _localApiKey!.isEmpty
-                                ? Colors.blue
-                                : Colors.green;
+                                ? (isDark
+                                    ? AppColors.pastelSky
+                                    : const Color(0xFF0284C7))
+                                : (isDark
+                                    ? AppColors.income
+                                    : const Color(0xFF059669));
                             tooltipMsg = _localApiKey!.isEmpty
-                                ? 'Internal AI Aktif'
-                                : 'Personal API Aktif';
+                                ? (isEn
+                                    ? 'Built-in AI Active'
+                                    : 'AI Bawaan Aktif')
+                                : (isEn
+                                    ? 'Personal BYOK Active'
+                                    : 'API Pribadi (BYOK) Aktif');
                           }
 
                           return Tooltip(
@@ -4665,7 +4894,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                             child: Container(
                               width: 8,
                               height: 8,
-                              margin: const EdgeInsets.only(right: 8),
+                              margin: const EdgeInsets.only(right: 6),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: dotColor,
@@ -4674,171 +4903,32 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                           );
                         },
                       ),
+                      IconButton(
+                        onPressed: _showManageAPIDialog,
+                        icon: Icon(CupertinoIcons.slider_horizontal_3,
+                            size: 18, color: textSecondary),
+                        tooltip: isEn ? 'Manage API Key' : 'Manajemen API Key',
+                        style: IconButton.styleFrom(
+                          backgroundColor: surface,
+                          minimumSize: const Size(34, 34),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                     ],
                     IconButton(
-                        onPressed: () {
-                          showGeneralDialog(
-                            context: context,
-                            barrierDismissible: true,
-                            barrierLabel: '',
-                            barrierColor: Colors.black.withOpacity(0.5),
-                            transitionDuration:
-                                const Duration(milliseconds: 300),
-                            pageBuilder: (context, anim1, anim2) => Center(
-                              child: Container(
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 40),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(32),
-                                  boxShadow: [
-                                    BoxShadow(
-                                        color: Colors.black.withOpacity(0.1),
-                                        blurRadius: 30,
-                                        offset: const Offset(0, 10)),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(32),
-                                  child: Builder(
-                                    builder: (dialogCtx) {
-                                      final content = Container(
-                                        padding: const EdgeInsets.all(32),
-                                        decoration: BoxDecoration(
-                                          color: PerformanceService.isBlurEnabled
-                                              ? (Theme.of(context).brightness ==
-                                                      Brightness.dark
-                                                  ? Colors.grey[900]?.withOpacity(0.9)
-                                                  : Colors.white.withOpacity(0.9))
-                                              : (Theme.of(context).brightness ==
-                                                      Brightness.dark
-                                                  ? const Color(0xFF1E1E24)
-                                                  : Colors.white),
-                                          borderRadius: BorderRadius.circular(32),
-                                          border: Border.all(
-                                              color: PerformanceService.isBlurEnabled
-                                                  ? Colors.white.withOpacity(0.5)
-                                                  : Theme.of(context).dividerColor.withOpacity(0.1),
-                                              width: 1),
-                                        ),
-                                        child: Material(
-                                          color: Colors.transparent,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(16),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.expense
-                                                      .withOpacity(0.1),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  CupertinoIcons
-                                                      .exclamationmark_triangle_fill,
-                                                  color: AppColors.expense,
-                                                  size: 32,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 24),
-                                              Text('Baca Yaaa!',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                      fontSize: 20,
-                                                      fontWeight: FontWeight.w900,
-                                                      letterSpacing: -0.5,
-                                                      color: Theme.of(context)
-                                                              .textTheme
-                                                              .bodyLarge
-                                                              ?.color ??
-                                                          Colors.black87)),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                  'Ni AI gweh buat untuk manage uang di APP ini, bukan malah buat curhat anjerr, limit coo... *Archen',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                      color: Theme.of(context)
-                                                              .textTheme
-                                                              .bodyMedium
-                                                              ?.color ??
-                                                          Colors.grey,
-                                                      fontSize: 14,
-                                                      fontWeight: FontWeight.w600,
-                                                      height: 1.5)),
-                                              const SizedBox(height: 32),
-                                              InkWell(
-                                                onTap: () =>
-                                                    Navigator.pop(context),
-                                                child: Container(
-                                                  width: double.infinity,
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                          vertical: 16),
-                                                  decoration: BoxDecoration(
-                                                    color: Theme.of(context)
-                                                                .brightness ==
-                                                            Brightness.dark
-                                                        ? Colors.indigoAccent
-                                                        : Theme.of(context)
-                                                            .primaryColor,
-                                                    borderRadius:
-                                                        BorderRadius.circular(16),
-                                                    boxShadow: [
-                                                      BoxShadow(
-                                                          color: Colors.black
-                                                              .withOpacity(0.1),
-                                                          blurRadius: 10,
-                                                          offset:
-                                                              const Offset(0, 4)),
-                                                    ],
-                                                  ),
-                                                  child: Center(
-                                                    child: Text('Siap Kak!',
-                                                        style: TextStyle(
-                                                            color: Theme.of(context)
-                                                                        .brightness ==
-                                                                    Brightness
-                                                                        .dark
-                                                                ? Colors.white
-                                                                : Colors.white,
-                                                            fontWeight:
-                                                                FontWeight.w900,
-                                                            fontSize: 14)),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-
-                                      if (!PerformanceService.isBlurEnabled) {
-                                        return content;
-                                      }
-                                      return BackdropFilter(
-                                        filter: ui.ImageFilter.blur(
-                                            sigmaX: 15, sigmaY: 15),
-                                        child: content,
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                            transitionBuilder: (context, anim1, anim2, child) =>
-                                ScaleTransition(
-                              scale: CurvedAnimation(
-                                  parent: anim1, curve: Curves.easeOutBack),
-                              child:
-                                  FadeTransition(opacity: anim1, child: child),
-                            ),
-                          );
-                        },
-                        icon: Icon(CupertinoIcons.question_circle,
-                            color: Theme.of(context).hintColor)),
+                      onPressed: () => _showAiUsageGuidelines(context),
+                      icon: Icon(CupertinoIcons.question_circle,
+                          size: 18, color: textSecondary),
+                      tooltip: isEn ? 'AI Guidelines & BYOK' : 'Panduan AI',
+                      style: IconButton.styleFrom(
+                        backgroundColor: surface,
+                        minimumSize: const Size(34, 34),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const Divider(),
+              Divider(height: 1, thickness: 0.8, color: borderColor),
               if (_localApiKey == null)
                 Expanded(child: _buildKeySetup())
               else if (_currentSessionId == null)
@@ -4852,129 +4942,170 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     );
   }
 
-  void _showAPITutorial() {
-    showModalBottomSheet(
+  void _showAiUsageGuidelines(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
+    final dialogBg = isDark ? const Color(0xFF18181B) : Colors.white;
+    final cardBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mintAccent = isDark ? AppColors.pastelMint : const Color(0xFF059669);
+
+    showDialog(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.7,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(32),
-            topRight: Radius.circular(32),
+      barrierColor: Colors.black.withOpacity(0.55),
+      builder: (dialogCtx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: dialogBg,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: borderColor, width: 0.8),
           ),
-        ),
-        child: SafeArea(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white12
-                        : Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2)),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF5E54C8),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.sparkles,
+                      color: AppColors.pastelLime,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isEn ? 'AI Usage Guidelines' : 'Panduan Penggunaan AI',
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          isEn
+                              ? 'Archen Financial Assistant'
+                              : 'Asisten Keuangan Archen',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              const SizedBox(height: 16),
+              Text(
+                isEn
+                    ? 'Archen AI is specifically built to analyze your cashflow, monthly budgets, and spending habits in MyDuitGweh. Keep prompts focused on personal finance to preserve your daily quota.'
+                    : 'Archen AI dirancang khusus untuk menganalisis cashflow, anggaran bulanan, dan pola pengeluaran Anda di MyDuitGweh. Fokuskan percakapan pada topik keuangan agar kuota harian tetap optimal.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: textSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: borderColor, width: 0.8),
+                ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(CupertinoIcons.lightbulb_fill, color: Colors.amber),
-                    const SizedBox(width: 12),
-                    Text('Tutorial Dapatkan API Key',
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        CupertinoIcons.lock_shield_fill,
+                        size: 16,
+                        color: mintAccent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isEn
+                            ? 'BYOK (Bring Your Own Key): Personal API keys are stored encrypted in your device\'s local Keystore / Keychain and are never sent to MyDuitGweh servers.'
+                            : 'BYOK (Bring Your Own Key): API Key pribadi disimpan secara rahasia dan terenkripsi di Keystore / Keychain perangkat ini, tidak pernah dikirim ke server MyDuitGweh.',
                         style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
-                    const Spacer(),
-                    IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(CupertinoIcons.xmark,
-                            color:
-                                Theme.of(context).textTheme.bodyLarge?.color)),
+                          fontSize: 11.5,
+                          height: 1.45,
+                          color: textSecondary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Divider(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white10
-                    : null,
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor:
+                        isDark ? AppColors.pastelLime : AppColors.textPrimary,
+                    foregroundColor:
+                        isDark ? AppColors.textOnPastel : Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    isEn ? 'Got It' : 'Mengerti',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
               ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    _buildStepItem(
-                      step: '1',
-                      title: 'Buka Google AI Studio',
-                      desc: 'Cari atau kunjungi: aistudio.google.com',
+              const SizedBox(height: 6),
+              Center(
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogCtx);
+                    _showAPITutorial();
+                  },
+                  child: Text(
+                    isEn
+                        ? 'How to get a free API Key (BYOK)'
+                        : 'Panduan mendapatkan API Key (BYOK)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textSecondary,
+                      decoration: TextDecoration.underline,
                     ),
-                    _buildStepItem(
-                      step: '2',
-                      title: 'Login Akun Google',
-                      desc:
-                          'Masuk pakai akun Gmail atau Google Workspace kamu.',
-                    ),
-                    _buildStepItem(
-                      step: '3',
-                      title: 'Klik "Get API Key"',
-                      desc: 'Pilih tombol menu di samping kiri (ikon kunci).',
-                    ),
-                    _buildStepItem(
-                      step: '4',
-                      title: 'Buat API Key Baru',
-                      desc: 'Klik "Create API key in new project".',
-                    ),
-                    _buildStepItem(
-                      step: '5',
-                      title: 'Salin ke MyDuitGweh',
-                      desc:
-                          'Copy kode kuncinya, lalu pilih "Tambah API Key" di sini.',
-                      isLast: true,
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: (Theme.of(context).brightness == Brightness.dark
-                                ? Colors.indigoAccent
-                                : Colors.blue)
-                            .withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                            color:
-                                (Theme.of(context).brightness == Brightness.dark
-                                        ? Colors.indigoAccent
-                                        : Colors.blue)
-                                    .withOpacity(0.2)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(CupertinoIcons.info,
-                              color: Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? Colors.indigoAccent
-                                  : Colors.blue,
-                              size: 20),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'API Key Gemini (Free Tier) gratis untuk penggunaan personal.',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.indigoAccent
-                                      : Colors.blue),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -4984,12 +5115,338 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     );
   }
 
+  void _showAPITutorial() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final isEn = ToneManager.isEnglish;
+        final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+        final cardBg =
+            isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+        final borderColor =
+            isDark ? AppColors.borderDark : AppColors.borderLight;
+        final textPrimary =
+            isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        final textSecondary =
+            isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+        final mintAccent =
+            isDark ? AppColors.pastelMint : const Color(0xFF059669);
+        final lavenderAccent =
+            isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+        final amberAccent =
+            isDark ? AppColors.pastelAmber : const Color(0xFFD97706);
+
+        return Container(
+          height: MediaQuery.of(sheetCtx).size.height * 0.82,
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 12, bottom: 10),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF3F3F46)
+                        : const Color(0xFFD4D4D8),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isEn
+                                  ? 'API Key Guide (BYOK)'
+                                  : 'Panduan API Key (BYOK)',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                color: textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isEn
+                                  ? 'Bring Your Own Key for higher quota & privacy'
+                                  : 'Bring Your Own Key untuk kuota penuh & privasi maksimal',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        icon: Icon(CupertinoIcons.xmark,
+                            size: 18, color: textSecondary),
+                        style: IconButton.styleFrom(
+                          backgroundColor: cardBg,
+                          minimumSize: const Size(34, 34),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, thickness: 0.8, color: borderColor),
+                Expanded(
+                  child: ListView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                    children: [
+                      // Security & Privacy Explanation
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color:
+                              mintAccent.withOpacity(isDark ? 0.10 : 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: mintAccent.withOpacity(0.25),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(CupertinoIcons.lock_shield_fill,
+                                    color: mintAccent, size: 18),
+                                const SizedBox(width: 8),
+                                Text(
+                                  isEn
+                                      ? 'BYOK Security & Privacy'
+                                      : 'Keamanan & Privasi BYOK',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: mintAccent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              isEn
+                                  ? 'Your personal API Key is stored secretly and encrypted in your device\'s local storage (Android Keystore / iOS Keychain). AI requests are sent directly from your device to the provider and are never stored on MyDuitGweh servers.'
+                                  : 'API Key pribadi Anda disimpan secara rahasia dan terenkripsi di penyimpanan lokal perangkat (Android Keystore / iOS Keychain). Permintaan AI dikirim langsung dari perangkat Anda ke penyedia AI tanpa melewati atau disimpan di server MyDuitGweh.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.5,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+
+                      // Section 1: Google Gemini
+                      Row(
+                        children: [
+                          Icon(CupertinoIcons.sparkles,
+                              size: 15, color: lavenderAccent),
+                          const SizedBox(width: 6),
+                          Text(
+                            isEn
+                                ? 'GOOGLE GEMINI (RECOMMENDED)'
+                                : 'GOOGLE GEMINI (DIREKOMENDASIKAN)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: lavenderAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _buildStepItem(
+                        step: '1',
+                        title: isEn
+                            ? 'Open Google AI Studio'
+                            : 'Buka Google AI Studio',
+                        desc: isEn
+                            ? 'Visit aistudio.google.com in your browser and sign in with your Google account.'
+                            : 'Kunjungi aistudio.google.com melalui browser, lalu masuk menggunakan akun Google Anda.',
+                      ),
+                      _buildStepItem(
+                        step: '2',
+                        title: isEn
+                            ? 'Create a New API Key'
+                            : 'Buka Menu Get API Key',
+                        desc: isEn
+                            ? 'Select "Get API key" on the left panel, then click "Create API key".'
+                            : 'Pilih menu "Get API key" pada panel navigasi kiri, lalu tekan "Create API key".',
+                      ),
+                      _buildStepItem(
+                        step: '3',
+                        title: isEn
+                            ? 'Paste & Verify in MyDuitGweh'
+                            : 'Salin & Verifikasi di MyDuitGweh',
+                        desc: isEn
+                            ? 'Copy your key (starts with AIza...), open API Key Management here, select Google Gemini, and tap Verify & Save.'
+                            : 'Salin kode API Key (diawali AIza...), buka Manajemen API di aplikasi ini, pilih Google Gemini, lalu klik Verifikasi & Simpan.',
+                        isLast: true,
+                      ),
+
+                      const SizedBox(height: 8),
+                      Divider(height: 1, thickness: 0.8, color: borderColor),
+                      const SizedBox(height: 18),
+
+                      // Section 2: Groq Cloud
+                      Row(
+                        children: [
+                          Icon(CupertinoIcons.bolt_fill,
+                              size: 15, color: amberAccent),
+                          const SizedBox(width: 6),
+                          Text(
+                            isEn
+                                ? 'ALTERNATIVE: GROQ CLOUD (FAST)'
+                                : 'ALTERNATIF: GROQ CLOUD (SUPER CEPAT)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: amberAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: borderColor, width: 0.8),
+                        ),
+                        child: Text(
+                          isEn
+                              ? '1. Visit console.groq.com and sign in.\n'
+                                '2. Go to API Keys -> Create API Key.\n'
+                                '3. Copy the key (starts with gsk_...), pick Groq Cloud in API Management, and save.'
+                              : '1. Kunjungi console.groq.com dan masuk dengan akun Anda.\n'
+                                '2. Buka menu API Keys -> Create API Key.\n'
+                                '3. Salin kunci (diawali gsk_...), pilih tab Groq Cloud pada Manajemen API, lalu simpan.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.55,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Best practices note
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: borderColor, width: 0.8),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(CupertinoIcons.info_circle_fill,
+                                  color: textSecondary, size: 17),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                isEn
+                                    ? 'The Free Tier from Google Gemini or Groq is sufficient for personal finance tracking. Never share your API Key publicly; you can revoke it anytime from your provider dashboard.'
+                                    : 'Paket Free Tier dari Google Gemini maupun Groq sudah cukup untuk penggunaan finansial pribadi. Jangan pernah membagikan API Key Anda ke publik dan Anda dapat mencabutnya kapan saja dari dashboard penyedia.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.45,
+                                  color: textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _showManageAPIDialog();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark
+                                ? AppColors.pastelLime
+                                : AppColors.textPrimary,
+                            foregroundColor: isDark
+                                ? AppColors.textOnPastel
+                                : Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            isEn
+                                ? 'Open API Key Management'
+                                : 'Buka Manajemen API Key',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildStepItem({
     required String step,
     required String title,
     required String desc,
     bool isLast = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final badgeBg = isDark ? AppColors.surfaceVariantDark : const Color(0xFFE4E4E7);
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4997,42 +5454,58 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
           Column(
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: 26,
+                height: 26,
                 decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor,
-                    shape: BoxShape.circle),
+                  color: badgeBg,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: borderColor, width: 0.8),
+                ),
                 alignment: Alignment.center,
-                child: Text(step,
-                    style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text(
+                  step,
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
               if (!isLast)
                 Expanded(
                   child: Container(
-                    width: 2,
-                    color: Theme.of(context).primaryColor.withOpacity(0.2),
+                    width: 1.5,
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    color: borderColor,
                   ),
                 ),
             ],
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 24),
+              padding: EdgeInsets.only(bottom: isLast ? 12 : 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 4),
-                  Text(desc,
-                      style: TextStyle(
-                          color:
-                              Theme.of(context).textTheme.bodyMedium?.color ??
-                                  Colors.grey,
-                          fontSize: 13)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      letterSpacing: -0.2,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    desc,
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 12.5,
+                      height: 1.45,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -5043,75 +5516,110 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildKeySetup() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final lavenderAccent =
+        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+    final mintAccent =
+        isDark ? AppColors.pastelMint : const Color(0xFF059669);
+
     return Padding(
       padding: const EdgeInsets.all(24.0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(CupertinoIcons.sparkles,
-              size: 48,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.indigoAccent
-                  : Theme.of(context).primaryColor),
-          const SizedBox(height: 12),
-          Text('Pilih Mode AI Advisor',
-              style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 20,
-                  letterSpacing: -0.5)),
-          const SizedBox(height: 8),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: Color(0xFF5E54C8),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              CupertinoIcons.sparkles,
+              size: 25,
+              color: AppColors.pastelLime,
+            ),
+          ),
+          const SizedBox(height: 16),
           Text(
-              'Gunakan asisten keuangan pintar untuk menganalisis data Anda secara instan.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: Theme.of(context).textTheme.bodyMedium?.color ??
-                      Colors.grey,
-                  fontSize: 13)),
-          const SizedBox(height: 32),
+            isEn ? 'Choose AI Advisor Mode' : 'Pilih Mode AI Advisor',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 20,
+              letterSpacing: -0.5,
+              color: textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isEn
+                ? 'Analyze transactions and get smart savings insights automatically.'
+                : 'Analisa transaksi dan dapatkan rekomendasi hemat secara otomatis.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 13,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 26),
 
-          // Opsi Integrated
           _buildOptionCard(
-            title: 'AI Bawaan (Terintegrasi)',
-            subtitle: 'Gunakan API Key aplikasi Langsung.',
+            title: isEn ? 'Built-in AI (Integrated)' : 'AI Bawaan (Terintegrasi)',
+            subtitle: isEn
+                ? 'Use shared quota directly with zero setup.'
+                : 'Langsung pakai kuota bersama tanpa setup API Key.',
             icon: CupertinoIcons.bolt_fill,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.indigoAccent
-                : Theme.of(context).primaryColor,
-            isDark: Theme.of(context).brightness == Brightness.dark,
+            color: lavenderAccent,
+            isDark: isDark,
             onTap: () {
               setState(() => _localApiKey = "");
-              widget.onSaveKey("", "gemini"); // Save to prefs
+              widget.onSaveKey("", "gemini");
             },
           ),
           const SizedBox(height: 12),
-          Text('ATAU',
-              style: TextStyle(
-                  fontSize: 10,
-                  color: Theme.of(context).hintColor,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2)),
+          Text(
+            isEn ? 'OR' : 'ATAU',
+            style: TextStyle(
+              fontSize: 10,
+              color: textSecondary,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.8,
+            ),
+          ),
           const SizedBox(height: 12),
 
-          // Opsi Sendiri
           _buildOptionCard(
-            title: 'API Key Sendiri',
-            subtitle: 'Atur & pilih dari daftar API Key Kamu.',
-            icon: CupertinoIcons.lock_fill,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.grey
-                : Colors.blueGrey,
-            isDark: Theme.of(context).brightness == Brightness.dark,
+            title: isEn ? 'Personal API Key (BYOK)' : 'API Key Sendiri (BYOK)',
+            subtitle: isEn
+                ? 'Stored encrypted locally (Keystore / Keychain).'
+                : 'Terenkripsi lokal di perangkat (Keystore / Keychain).',
+            icon: CupertinoIcons.lock_shield_fill,
+            color: mintAccent,
+            isDark: isDark,
             onTap: _showManageAPIDialog,
           ),
           const SizedBox(height: 16),
           TextButton.icon(
             onPressed: _showAPITutorial,
-            icon: Icon(CupertinoIcons.question_circle, size: 14),
-            label: Text('Cara dapetin API Key gratis?',
-                style: TextStyle(
-                    fontSize: 12,
-                    decoration: TextDecoration.underline,
-                    color: Theme.of(context).hintColor)),
+            icon: Icon(CupertinoIcons.question_circle,
+                size: 15, color: textSecondary),
+            label: Text(
+              isEn
+                  ? 'How to get a free API Key (BYOK)'
+                  : 'Panduan mendapatkan API Key gratis (BYOK)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+                color: textSecondary,
+              ),
+            ),
           ),
         ],
       ),
@@ -5119,11 +5627,17 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildDashboard() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       children: [
         _buildHealthScoreCard(),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5134,40 +5648,86 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         Row(
           children: [
-            Text('RIWAYAT PERCAKAPAN',
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                    color: Theme.of(context).hintColor.withOpacity(0.8))),
+            Text(
+              isEn ? 'CONVERSATION HISTORY' : 'RIWAYAT PERCAKAPAN',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.9,
+                color: textSecondary,
+              ),
+            ),
             const Spacer(),
             if (_allSessions.isNotEmpty)
               TextButton(
-                  onPressed: _showClearAllConfirm,
-                  child: Text('Hapus Semua',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.redAccent,
-                          fontWeight: FontWeight.bold))),
+                onPressed: _showClearAllConfirm,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  isEn ? 'Clear All' : 'Hapus Semua',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark ? AppColors.expense : const Color(0xFFDC2626),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         _allSessions.isEmpty
             ? _buildEmptySessions()
-            : Column(
-                children: _allSessions
-                    .map((session) => _buildSessionItem(session))
-                    .toList(),
+            : Container(
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surfaceDark : AppColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                    width: 0.8,
+                  ),
+                ),
+                child: Column(
+                  children: List.generate(_allSessions.length, (i) {
+                    return Column(
+                      children: [
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            thickness: 0.8,
+                            indent: 48,
+                            endIndent: 14,
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight,
+                          ),
+                        _buildSessionItem(_allSessions[i]),
+                      ],
+                    );
+                  }),
+                ),
               ),
-        const SizedBox(height: 32),
       ],
     );
   }
 
   Widget _buildHealthScoreCard() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final innerSurface =
+        isDark ? AppColors.surfaceVariantDark.withOpacity(0.55) : const Color(0xFFF4F4F5);
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
     return StreamBuilder<List<TransactionModel>>(
         stream: _healthScoreTxnStream,
         builder: (context, snapshot) {
@@ -5184,49 +5744,46 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
           }
 
           double score = 100;
-          String status = "Sangat Sehat";
-          String initialAnalysis =
-              "**Archen** ( ˘︹˘ ):  Menghitung kesehatan keuanganmu...";
+          String status = isEn ? 'Excellent' : 'Sangat Sehat';
+          String initialAnalysis = isEn
+              ? 'Analyzing your financial health...'
+              : 'Menghitung kesehatan keuangan Anda...';
 
           if (income > 0) {
             double savingsRate = (income - expense) / income;
             score = (savingsRate * 100).clamp(0, 100);
 
             if (score > 80) {
-              status = "Sangat Sehat";
+              status = isEn ? 'Excellent' : 'Sangat Sehat';
             } else if (score > 50) {
-              status = "Cukup Sehat";
+              status = isEn ? 'Good' : 'Cukup Sehat';
             } else if (score > 20) {
-              status = "Waspada";
+              status = isEn ? 'Caution' : 'Waspada';
             } else {
-              status = "Kritis";
+              status = isEn ? 'Critical' : 'Kritis';
             }
           } else if (expense > 0) {
             score = 0;
-            status = "Kritis";
+            status = isEn ? 'Critical' : 'Kritis';
+          }
+
+          final Color scoreAccent;
+          if (score > 80) {
+            scoreAccent = isDark ? AppColors.income : const Color(0xFF059669);
+          } else if (score > 50) {
+            scoreAccent = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
+          } else if (score > 20) {
+            scoreAccent = isDark ? AppColors.warning : const Color(0xFFD97706);
+          } else {
+            scoreAccent = isDark ? AppColors.expense : const Color(0xFFDC2626);
           }
 
           return Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: score > 50
-                    ? [const Color(0xFF6A11CB), const Color(0xFF2575FC)]
-                    : [const Color(0xFFFF416C), const Color(0xFFFF4B2B)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: (score > 50
-                          ? const Color(0xFF6A11CB)
-                          : const Color(0xFFFF416C))
-                      .withOpacity(0.3),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+              color: surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: borderColor, width: 0.8),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5236,21 +5793,25 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
+                        color: scoreAccent.withOpacity(isDark ? 0.14 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
                       ),
-                      child: const Row(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(CupertinoIcons.shield_fill,
-                              color: Colors.white, size: 14),
-                          SizedBox(width: 6),
-                          Text('AI Health Diagnose',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold)),
+                              color: scoreAccent, size: 12),
+                          const SizedBox(width: 5),
+                          Text(
+                            isEn ? 'AI Health Score' : 'Skor Kesehatan AI',
+                            style: TextStyle(
+                              color: scoreAccent,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -5259,47 +5820,86 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                       builder: (context, prefsSnapshot) {
                         String lastUpdateStr = '--:--';
                         if (prefsSnapshot.hasData) {
-                          final storedTime = prefsSnapshot.data!
-                              .getString('advisor_last_update');
+                          final storedTime = prefsSnapshot.data!.getString(
+                                'advisor_last_update_${isEn ? 'en' : 'id'}',
+                              ) ??
+                              prefsSnapshot.data!
+                                  .getString('advisor_last_update');
                           if (storedTime != null) {
                             lastUpdateStr = DateFormat('HH:mm')
                                 .format(DateTime.parse(storedTime));
                           }
                         }
                         return Text(
-                          'Update: $lastUpdateStr',
-                          style: TextStyle(color: Colors.white70, fontSize: 10),
+                          '${isEn ? 'Updated' : 'Update'} $lastUpdateStr',
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         );
                       },
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(score.toStringAsFixed(0),
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 48,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              score.toStringAsFixed(0),
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 44,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: -2)),
-                        Text(status,
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold)),
+                                letterSpacing: -1.5,
+                                height: 1.0,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '/100',
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          status,
+                          style: TextStyle(
+                            color: scoreAccent,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                     const Spacer(),
                     Container(
-                      width: 70,
-                      height: 70,
+                      width: 60,
+                      height: 60,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white24, width: 6),
+                        color: scoreAccent.withOpacity(isDark ? 0.14 : 0.10),
+                        border: Border.all(
+                          color: scoreAccent.withOpacity(0.28),
+                          width: 1.5,
+                        ),
                       ),
                       child: AnimatedHeartbeat(
                         score: score,
@@ -5310,8 +5910,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                // REAL AI ANALYSIS TEXT
+                const SizedBox(height: 16),
                 FutureBuilder<String>(
                   future: (snapshot.hasData && snapshot.data!.isNotEmpty)
                       ? DebtService()
@@ -5336,8 +5935,9 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                     cleanedData = cleanedData.replaceFirst(prefixPattern, '');
 
                     String displayStr = (analysisSnapshot.data != null &&
-                            analysisSnapshot.data != initialAnalysis)
-                        ? "**Archen** (´･ω･`):  $cleanedData"
+                            analysisSnapshot.data != initialAnalysis &&
+                            cleanedData.isNotEmpty)
+                        ? cleanedData
                         : initialAnalysis;
                     String? drainingWarning;
                     if (displayStr.contains('(Archen Lagi draining')) {
@@ -5345,95 +5945,88 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                       displayStr = parts[0].trim();
                       if (parts.length > 1) {
                         drainingWarning =
-                            'Archen Lagi Draining ${parts[1].replaceAll(')', '').trim()}';
+                            'Cooldown ${parts[1].replaceAll(')', '').trim()}';
                       }
                     }
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        MarkdownBody(
-                          data: displayStr,
-                          styleSheet: MarkdownStyleSheet(
-                            p: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              height: 1.4,
-                              fontWeight: FontWeight.w400,
-                            ),
-                            strong: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              height: 1.4,
-                              fontWeight: FontWeight.w900,
-                            ),
-                            listBullet: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                            code: TextStyle(
-                              backgroundColor: Colors.transparent,
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontFamily: 'monospace',
-                            ),
-                            codeblockDecoration: BoxDecoration(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            blockquoteDecoration: BoxDecoration(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            horizontalRuleDecoration: BoxDecoration(
-                              border: Border(
-                                top: BorderSide(
-                                  width: 0.5,
-                                  color: Colors.white.withOpacity(0.2),
-                                ),
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: innerSurface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MarkdownBody(
+                            data: displayStr,
+                            styleSheet: MarkdownStyleSheet(
+                              p: TextStyle(
+                                color: textSecondary,
+                                fontSize: 12.5,
+                                height: 1.45,
+                              ),
+                              strong: TextStyle(
+                                color: textPrimary,
+                                fontSize: 12.5,
+                                height: 1.45,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              listBullet: TextStyle(
+                                color: textSecondary,
+                                fontSize: 12.5,
+                              ),
+                              code: TextStyle(
+                                backgroundColor: Colors.transparent,
+                                color: textPrimary,
+                                fontSize: 11.5,
+                                fontFamily: 'monospace',
                               ),
                             ),
                           ),
-                        ),
-                        if (drainingWarning != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 20),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
+                          if (drainingWarning != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
                               child: InkWell(
-                                onTap: () {
-                                  UIHelper.showInfoSnackBar(
-                                      context, drainingWarning!);
-                                },
-                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => UIHelper.showInfoSnackBar(
+                                    context, drainingWarning!),
+                                borderRadius: BorderRadius.circular(100),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 8),
+                                      horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: Colors.amberAccent.withOpacity(0.15),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                        color: Colors.white.withOpacity(0.3),
-                                        width: 0.5),
+                                    color: AppColors.warning.withOpacity(0.14),
+                                    borderRadius: BorderRadius.circular(100),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(CupertinoIcons.battery_empty,
-                                          color: Colors.amberAccent, size: 16),
-                                      SizedBox(width: 8),
-                                      Text('Status: Cooldown',
-                                          style: TextStyle(
-                                              color: Colors.amberAccent,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold)),
+                                      Icon(CupertinoIcons.clock_fill,
+                                          color: isDark
+                                              ? AppColors.warning
+                                              : const Color(0xFFD97706),
+                                          size: 12),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        isEn
+                                            ? 'Status: Cooldown'
+                                            : 'Status: Jeda Kuota',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? AppColors.warning
+                                              : const Color(0xFFD97706),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -5444,99 +6037,93 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildQuotaPreviewCard() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
     final int remaining = (_aiLimit - _aiCount).clamp(0, _aiLimit);
     final double progress = (_aiCount / _aiLimit).clamp(0.0, 1.0);
     final bool isHigh = progress > 0.8;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final accent = isHigh
+        ? (isDark ? AppColors.expense : const Color(0xFFDC2626))
+        : (isDark ? AppColors.pastelAmber : const Color(0xFFD97706));
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border:
-            Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 0.8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: (isHigh ? Colors.red : Theme.of(context).primaryColor)
-                      .withOpacity(
-                          Theme.of(context).brightness == Brightness.dark
-                              ? 0.2
-                              : 0.1),
-                  shape: BoxShape.circle,
+              Icon(CupertinoIcons.bolt_fill, size: 15, color: accent),
+              const SizedBox(width: 6),
+              Text(
+                isEn ? 'AI Quota' : 'Kuota AI',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: textSecondary,
                 ),
-                child: Icon(CupertinoIcons.bolt_fill,
-                    size: 16,
-                    color: isHigh
-                        ? Colors.red
-                        : (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.amber
-                            : Theme.of(context).primaryColor)),
               ),
-              const SizedBox(width: 8),
-              Text('AI Quota',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).hintColor)),
             ],
           ),
           const SizedBox(height: 12),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('$remaining',
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: isHigh
-                          ? Colors.red
-                          : Theme.of(context).textTheme.bodyLarge?.color ??
-                              Colors.black87)),
-              Text('/$_aiLimit',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).hintColor)),
+              Text(
+                '$remaining',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.6,
+                  color: isHigh ? accent : textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 2),
+              Text(
+                '/$_aiLimit',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(100),
             child: LinearProgressIndicator(
               value: progress,
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white10
-                  : Colors.grey.shade100,
-              valueColor: AlwaysStoppedAnimation<Color>(isHigh
-                  ? Colors.red
-                  : (Theme.of(context).brightness == Brightness.dark
-                      ? Colors.amber
-                      : Theme.of(context).primaryColor)),
-              minHeight: 4,
+              backgroundColor: isDark
+                  ? AppColors.surfaceVariantDark
+                  : const Color(0xFFE4E4E7),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+              minHeight: 5,
             ),
           ),
           if (_nextReset != null) ...[
             const SizedBox(height: 8),
             Text(
-              'Reset dlm $_nextReset',
+              isEn ? 'Resets in $_nextReset' : 'Reset dlm $_nextReset',
               style: TextStyle(
-                  fontSize: 9,
-                  color: Theme.of(context).hintColor.withOpacity(0.6),
-                  fontWeight: FontWeight.bold),
+                fontSize: 10,
+                color: textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ],
@@ -5545,50 +6132,69 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildNewChatQuickCard() {
+    final isEn = ToneManager.isEnglish;
+
     return InkWell(
       onTap: _createNewChat,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.indigo[900]?.withOpacity(0.8)
-              : Theme.of(context).primaryColor,
-          borderRadius: BorderRadius.circular(24),
-          border: Theme.of(context).brightness == Brightness.dark
-              ? Border.all(color: Colors.white.withOpacity(0.2), width: 1.5)
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).primaryColor.withOpacity(0.25),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          color: const Color(0xFF5E54C8),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(CupertinoIcons.chat_bubble_text_fill,
-                color: Colors.white, size: 20),
-            const SizedBox(height: 12),
-            Text('Tanya Archen',
-                style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12,
-                    color: Colors.white)),
-            const SizedBox(height: 4),
-            Text('Mulai chat baru',
-                style: TextStyle(color: Colors.white70, fontSize: 10)),
-            const Spacer(),
-            Icon(CupertinoIcons.arrow_right, color: Colors.white, size: 14),
-            const SizedBox(height: 8),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: AppColors.pastelLime,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                CupertinoIcons.chat_bubble_text_fill,
+                color: AppColors.textOnPastel,
+                size: 16,
+              ),
+            ),
+            const SizedBox(height: 14),
             Text(
-              'AI Assist',
+              isEn ? 'Ask Archen' : 'Tanya Archen',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 14.5,
+                letterSpacing: -0.2,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              isEn ? 'Start new chat' : 'Mulai obrolan baru',
               style: TextStyle(
-                  fontSize: 9,
-                  color: Colors.white.withOpacity(0.6),
-                  fontWeight: FontWeight.bold),
+                color: Colors.white.withOpacity(0.84),
+                fontSize: 11.5,
+              ),
+            ),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'AI Assist',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.white.withOpacity(0.75),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Icon(
+                  CupertinoIcons.arrow_right,
+                  color: Colors.white,
+                  size: 14,
+                ),
+              ],
             ),
           ],
         ),
@@ -5597,70 +6203,95 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildEmptySessions() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40),
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceDark : AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 0.8,
+        ),
+      ),
       alignment: Alignment.center,
       child: Column(
         children: [
-          Icon(CupertinoIcons.chat_bubble,
-              size: 48,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white.withOpacity(0.15)
-                  : Colors.grey.shade200),
-          const SizedBox(height: 16),
-          Text('Belum ada riwayat percakapan',
-              style:
-                  TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+          Icon(CupertinoIcons.chat_bubble_2,
+              size: 28, color: textSecondary.withOpacity(0.6)),
+          const SizedBox(height: 10),
+          Text(
+            isEn
+                ? 'No conversation history yet'
+                : 'Belum ada riwayat percakapan',
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildSessionItem(Map<String, dynamic> session) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border:
-            Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-      ),
-      child: ListTile(
-        onTap: () => _loadSession(session['id']),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withOpacity(
-                Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.1),
-            shape: BoxShape.circle,
-            border: Theme.of(context).brightness == Brightness.dark
-                ? Border.all(
-                    color: Theme.of(context).primaryColor.withOpacity(0.3),
-                    width: 1)
-                : null,
-          ),
-          child: Icon(CupertinoIcons.chat_bubble_fill,
-              size: 18,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white
-                  : Theme.of(context).primaryColor),
-        ),
-        title: Text(session['title'],
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        subtitle: Text(
-            DateFormat('dd MMM, HH:mm')
-                .format(DateTime.parse(session['lastUpdate'])),
-            style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor)),
-        trailing: IconButton(
-          icon: Icon(CupertinoIcons.trash,
-              size: 20,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white54
-                  : Colors.grey),
-          onPressed: () => _showDeleteConfirm(session['id']),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
+    return InkWell(
+      onTap: () => _loadSession(session['id']),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              CupertinoIcons.chat_bubble_text,
+              size: 19,
+              color: textSecondary,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    session['title'],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      letterSpacing: -0.2,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    DateFormat('dd MMM, HH:mm')
+                        .format(DateTime.parse(session['lastUpdate'])),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: Icon(CupertinoIcons.trash, size: 17, color: textSecondary),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: () => _showDeleteConfirm(session['id']),
+            ),
+          ],
         ),
       ),
     );
@@ -5710,44 +6341,60 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     required VoidCallback onTap,
     bool isDark = false,
   }) {
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: color.withOpacity(isDark ? 0.15 : 0.08),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: color.withOpacity(isDark ? 0.3 : 0.1)),
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: borderColor, width: 0.8),
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                  color: color, borderRadius: BorderRadius.circular(16)),
-              child: Icon(icon, color: Colors.white, size: 20),
+                color: color.withOpacity(isDark ? 0.14 : 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 20),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
-                          letterSpacing: -0.5)),
-                  Text(subtitle,
-                      style: TextStyle(
-                          fontSize: 11,
-                          color:
-                              Theme.of(context).textTheme.bodyMedium?.color ??
-                                  Colors.grey)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      letterSpacing: -0.2,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
-            Icon(CupertinoIcons.chevron_right, color: color.withOpacity(0.5)),
+            Icon(CupertinoIcons.chevron_right, size: 15, color: textSecondary),
           ],
         ),
       ),
@@ -5768,7 +6415,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                   _buildSuggestions()
                 else ...[
                   ..._messages.map((m) => _buildMessageBubble(
-                        m['isAI'] ? '✧Archen AI' : 'Anda',
+                        m['isAI'] ? 'Archen AI' : 'common_you'.tr,
                         m['text'],
                         isAI: m['isAI'],
                       )),
@@ -5784,38 +6431,51 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildSuggestions() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
     final suggestions = [
-      'Berapa pengeluaran kopi saya?',
-      'Berikan tips hemat 500rb bulan depan',
-      'Analisis pola pengeluaran saya',
-      'Masukan investasi yang cocok untuk saya'
+      'ai_suggest_1'.tr,
+      'ai_suggest_2'.tr,
+      'ai_suggest_3'.tr,
+      'ai_suggest_4'.tr,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Coba tanya ini:',
-            style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).hintColor)),
+        Text(
+          'ai_suggest_title'.tr,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: textSecondary,
+          ),
+        ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: suggestions
               .map((s) => ActionChip(
-                    label: Text(s,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black)),
+                    label: Text(
+                      s,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: textPrimary,
+                      ),
+                    ),
                     onPressed: () => _handleQuery(s),
-                    backgroundColor:
-                        Theme.of(context).brightness == Brightness.dark
-                            ? AppColors.surfaceVariantDark
-                            : AppColors.surfaceVariant,
-                    side: BorderSide.none,
+                    backgroundColor: isDark
+                        ? AppColors.surfaceDark
+                        : const Color(0xFFF4F4F5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: borderColor, width: 0.8),
+                    ),
                   ))
               .toList(),
         ),
