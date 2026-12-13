@@ -15,12 +15,8 @@ class AboutScreen extends StatelessWidget {
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
     final textSecondary =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-    final skyAccent = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
-    final lavenderAccent =
-        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
-    final amberAccent =
-        isDark ? AppColors.pastelAmber : const Color(0xFFD97706);
-    final mintAccent = isDark ? AppColors.pastelMint : const Color(0xFF059669);
+    final surfaceColor = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -36,6 +32,7 @@ class AboutScreen extends StatelessWidget {
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         leading: IconButton(
           icon: Icon(CupertinoIcons.back, color: textPrimary),
@@ -44,365 +41,218 @@ class AboutScreen extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // TOP ROW: Brand Card & Version Card
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: _buildBentoCard(
-                      context,
-                      color: const Color(0xFF5E54C8),
-                      showBorder: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: const BoxDecoration(
-                              color: AppColors.pastelLime,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              CupertinoIcons.creditcard_fill,
-                              color: AppColors.textOnPastel,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'MyDuitGweh',
+            // Centered Minimalist Brand Header
+            Column(
+              children: [
+                SizedBox(
+                  width: 76,
+                  height: 76,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/images/logo_loading.png',
+                        width: 76,
+                        height: 76,
+                        cacheWidth: 152,
+                        cacheHeight: 152,
+                        fit: BoxFit.contain,
+                      ),
+                      Image.asset(
+                        'assets/images/element_logo_aligned.png',
+                        width: 76,
+                        height: 76,
+                        cacheWidth: 152,
+                        cacheHeight: 152,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'MyDuitGweh',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    color: textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Smart Financial Tracker',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
+
+            // Single-Row Version & Update Card
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                color: surfaceColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: FutureBuilder<PackageInfo>(
+                future: PackageInfo.fromPlatform(),
+                builder: (context, snapshot) {
+                  final version = snapshot.data?.version ?? '1.0.0';
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'about_version'.tr,
                               style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                letterSpacing: -0.5,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: textSecondary,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Smart Tracker',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white.withOpacity(0.84),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 4,
-                    child: _buildBentoCard(
-                      context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: skyAccent.withOpacity(isDark ? 0.14 : 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              CupertinoIcons.rocket_fill,
-                              color: skyAccent,
-                              size: 21,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'about_version'.tr,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FutureBuilder<PackageInfo>(
-                            future: PackageInfo.fromPlatform(),
-                            builder: (context, snapshot) {
-                              final version = snapshot.data?.version ?? '1.0.0';
-                              return Column(
-                                children: [
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      'v$version',
-                                      style: TextStyle(
-                                        fontSize: 19,
-                                        fontWeight: FontWeight.w800,
-                                        color: textPrimary,
-                                        letterSpacing: -0.4,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures()
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  InkWell(
-                                    onTap: () =>
-                                        UpdateService.checkUpdateManual(context),
-                                    borderRadius: BorderRadius.circular(100),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 11, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? AppColors.pastelLime
-                                            : AppColors.textPrimary,
-                                        borderRadius:
-                                            BorderRadius.circular(100),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            CupertinoIcons.refresh,
-                                            size: 12,
-                                            color: isDark
-                                                ? AppColors.textOnPastel
-                                                : Colors.white,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'about_check_update'.tr,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: isDark
-                                                  ? AppColors.textOnPastel
-                                                  : Colors.white,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'v$version',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                                color: textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
                                 ],
-                              );
-                            },
-                          ),
-                        ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Mission Card
-            _buildBentoCard(
-              context,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(CupertinoIcons.compass_fill,
-                          color: lavenderAccent, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'about_mission_title'.tr,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                          color: textPrimary,
+                      const SizedBox(width: 12),
+                      Material(
+                        color: isDark
+                            ? AppColors.pastelLime
+                            : AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(100),
+                        child: InkWell(
+                          onTap: () => UpdateService.checkUpdateManual(context),
+                          borderRadius: BorderRadius.circular(100),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 9),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.refresh,
+                                  size: 13,
+                                  color: isDark
+                                      ? AppColors.textOnPastel
+                                      : Colors.white,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'about_check_update'.tr,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? AppColors.textOnPastel
+                                        : Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'about_mission_desc'.tr,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.5,
-                      color: textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // What's New Card
-            _buildBentoCard(
-              context,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(CupertinoIcons.sparkles,
-                          color: amberAccent, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'about_whats_new'.tr,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  _buildChangelogItem(
-                    context,
-                    dotColor: lavenderAccent,
-                    title: 'about_c1_title'.tr,
-                    desc: 'about_c1_desc'.tr,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildChangelogItem(
-                    context,
-                    dotColor: skyAccent,
-                    title: 'about_c2_title'.tr,
-                    desc: 'about_c2_desc'.tr,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildChangelogItem(
-                    context,
-                    dotColor: mintAccent,
-                    title: 'about_c3_title'.tr,
-                    desc: 'about_c3_desc'.tr,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // BOTTOM ROW: Developer & Tech Stack
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _buildBentoCard(
-                      context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color:
-                                  skyAccent.withOpacity(isDark ? 0.14 : 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(CupertinoIcons.person_fill,
-                                color: skyAccent, size: 18),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'about_developer'.tr,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                              color: textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Muhamad Sidik\n(Arch)',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: textPrimary,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildBentoCard(
-                      context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color:
-                                  mintAccent.withOpacity(isDark ? 0.14 : 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(CupertinoIcons.layers_alt_fill,
-                                color: mintAccent, size: 18),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'about_tech'.tr,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                              color: textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Flutter, Firebase\n& Google AI',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: textPrimary,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
             const SizedBox(height: 24),
+
+            // Mission Section
+            _buildSectionLabel('about_mission_title'.tr, textSecondary),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: surfaceColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: Text(
+                'about_mission_desc'.tr,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.55,
+                  color: textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // What's New Section
+            _buildSectionLabel('about_whats_new'.tr, textSecondary),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: surfaceColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: Column(
+                children: [
+                  _buildChangelogRow(
+                    title: 'about_c1_title'.tr,
+                    desc: 'about_c1_desc'.tr,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                  ),
+                  Divider(
+                      height: 1, indent: 18, endIndent: 18, color: borderColor),
+                  _buildChangelogRow(
+                    title: 'about_c2_title'.tr,
+                    desc: 'about_c2_desc'.tr,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                  ),
+                  Divider(
+                      height: 1, indent: 18, endIndent: 18, color: borderColor),
+                  _buildChangelogRow(
+                    title: 'about_c3_title'.tr,
+                    desc: 'about_c3_desc'.tr,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 36),
+
+            // Quiet Footer
             Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.copyright_rounded,
-                        size: 13, color: textSecondary),
-                    const SizedBox(width: 4),
-                    Text(
-                      '2026 MyDuitGweh | Arch Studio',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: textSecondary,
-                      ),
-                    ),
-                  ],
+                Text(
+                  '© 2026 MyDuitGweh · Arch Studio',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -410,89 +260,63 @@ class AboutScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: textSecondary.withOpacity(0.75),
+                    color: textSecondary.withOpacity(0.7),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 32),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBentoCard(
-    BuildContext context, {
-    required Widget child,
-    Color? color,
-    bool showBorder = true,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: color ?? (isDark ? AppColors.surfaceDark : AppColors.surface),
-        borderRadius: BorderRadius.circular(20),
-        border:
-            showBorder ? Border.all(color: borderColor, width: 0.8) : null,
+  Widget _buildSectionLabel(String text, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+          color: color,
+        ),
       ),
-      child: child,
     );
   }
 
-  Widget _buildChangelogItem(
-    BuildContext context, {
-    required Color dotColor,
+  Widget _buildChangelogRow({
     required String title,
     required String desc,
+    required Color textPrimary,
+    required Color textSecondary,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    final textSecondary =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          margin: const EdgeInsets.only(top: 6),
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: dotColor,
-            shape: BoxShape.circle,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: textPrimary,
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: textSecondary,
-                  height: 1.35,
-                ),
-              ),
-            ],
+          const SizedBox(height: 3),
+          Text(
+            desc,
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: textSecondary,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
