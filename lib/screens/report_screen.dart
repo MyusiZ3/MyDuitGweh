@@ -110,11 +110,10 @@ class _ReportScreenState extends State<ReportScreen> {
     final granted = await NotifListenerBridge.isAccessGranted();
     final prefs = await SharedPreferences.getInstance();
     final dismissed = prefs.getBool('notif_banner_dismissed') ?? false;
-    final budget = (_uid.isNotEmpty
-            ? prefs.getDouble('${_uid}_monthly_budget')
-            : null) ??
-        prefs.getDouble('monthly_budget') ??
-        0.0;
+    final budget =
+        (_uid.isNotEmpty ? prefs.getDouble('${_uid}_monthly_budget') : null) ??
+            prefs.getDouble('monthly_budget') ??
+            0.0;
 
     if (mounted) {
       setState(() {
@@ -529,182 +528,190 @@ class _ReportScreenState extends State<ReportScreen> {
             _buildHeader(context, isDark),
             Expanded(
               child: StreamBuilder<List<WalletModel>>(
-          stream: _walletStream,
-          builder: (context, walletSnapshot) {
-            if (walletSnapshot.connectionState == ConnectionState.waiting &&
-                !walletSnapshot.hasData) {
-              return const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
-                  child: ShimmerTransactionList());
-            }
-
-            final wallets = walletSnapshot.data ?? [];
-            if (wallets.isEmpty) {
-              return _buildNoData(ToneManager.t('wallet_empty_title'),
-                  ToneManager.t('wallet_empty_msg'));
-            }
-
-            final walletIds = wallets.map((w) => w.id).toList();
-            _allWallets = wallets;
-            final set1 = _currentWalletIds.toSet();
-            final set2 = walletIds.toSet();
-            if (set1.length != set2.length || !set1.containsAll(set2)) {
-              _currentWalletIds = walletIds;
-            }
-
-            return StreamBuilder<List<TransactionModel>>(
-              stream: _getTxnStream(walletIds),
-              builder: (context, txnSnapshot) {
-                final transactions = txnSnapshot.data;
-                if (transactions != null) {
-                  _cachedTransactions = transactions;
-                }
-
-                final displayTransactions = transactions ?? _cachedTransactions;
-                final isLoading =
-                    txnSnapshot.connectionState == ConnectionState.waiting;
-
-                if (isLoading &&
-                    (displayTransactions == null ||
-                        displayTransactions.isEmpty)) {
-                  return const Padding(
-                      padding: EdgeInsets.fromLTRB(24, 100, 24, 0),
-                      child: ShimmerTransactionList());
-                }
-
-                final data = displayTransactions ?? [];
-                if (data.isEmpty) {
-                  return ListView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 20),
-                    children: [
-                      _buildQuickPresets(),
-                      const SizedBox(height: 16),
-                      _buildDateFilter(),
-                      const SizedBox(height: 40),
-                      _buildNoData(ToneManager.t('home_empty_title'),
-                          ToneManager.t('home_empty_msg')),
-                    ],
-                  );
-                }
-
-                double totalIncome = 0;
-                double totalExpense = 0;
-                Map<String, double> categoryTotals = {};
-
-                for (var txn in data) {
-                  if (txn.isIncome) {
-                    totalIncome += txn.amount;
-                  } else if (txn.isExpense) {
-                    totalExpense += txn.amount;
-                    categoryTotals[txn.category] =
-                        (categoryTotals[txn.category] ?? 0) + txn.amount;
+                stream: _walletStream,
+                builder: (context, walletSnapshot) {
+                  if (walletSnapshot.connectionState ==
+                          ConnectionState.waiting &&
+                      !walletSnapshot.hasData) {
+                    return const Padding(
+                        padding: EdgeInsets.fromLTRB(24, 24, 24, 0),
+                        child: ShimmerTransactionList());
                   }
-                }
 
-                // Sort category totals by amount descending (largest to smallest)
-                final sortedCategoryEntries = categoryTotals.entries.toList()
-                  ..sort((a, b) => b.value.compareTo(a.value));
-                final sortedCategoryTotals =
-                    Map.fromEntries(sortedCategoryEntries);
+                  final wallets = walletSnapshot.data ?? [];
+                  if (wallets.isEmpty) {
+                    return _buildNoData(ToneManager.t('wallet_empty_title'),
+                        ToneManager.t('wallet_empty_msg'));
+                  }
 
-                return ListView(
-                  cacheExtent: 500,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.only(
-                      left: 20, right: 20, top: 12, bottom: 140),
-                  children: [
-                    _StaggeredReveal(index: 0, child: _buildQuickPresets()),
-                    const SizedBox(height: 14),
-                    _StaggeredReveal(index: 1, child: _buildDateFilter()),
-                    const SizedBox(height: 18),
-                    RepaintBoundary(
-                      child: _StaggeredReveal(
-                        index: 2,
-                        child: _buildSummaryCard(
-                            totalIncome - totalExpense, totalIncome, totalExpense),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    RepaintBoundary(
-                      child: _StaggeredReveal(
-                          index: 3, child: _buildAiAdvisorBanner()),
-                    ),
-                    const SizedBox(height: 20),
-                    if (_monthlyBudget > 0) ...[
-                      RepaintBoundary(
-                        child: _StaggeredReveal(
-                            index: 4, child: _buildBudgetRings()),
-                      ),
-                      const SizedBox(height: 20),
-                    ],
-                    RepaintBoundary(
-                      child: _StaggeredReveal(
-                        index: 5,
-                        child: NotchedSectionCard(
-                          radius: 28,
-                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-                          child: Column(
-                            children: [
-                              _buildInsightToggle(),
-                              const SizedBox(height: 20),
-                              if (_isCategoryMode)
-                                if (totalExpense > 0)
-                                  _buildInteractivePieChart(
-                                      sortedCategoryTotals, totalExpense)
-                                else
-                                  EmptyStateWidget(
-                                    title: 'report_no_expense_title'.tr,
-                                    subtitle: 'report_no_expense_sub'.tr,
-                                    icon: CupertinoIcons.chart_pie_fill,
-                                    paddingVertical: 24,
-                                  )
-                              else
-                                _buildWeeklyTrendChart(data),
-                              if (_isCategoryMode && totalExpense > 0) ...[
-                                const SizedBox(height: 20),
-                                Divider(
-                                  height: 1,
-                                  thickness: 0.8,
-                                  color: isDark
-                                      ? AppColors.borderDark
-                                      : AppColors.borderLight,
-                                ),
-                                const SizedBox(height: 20),
-                                _buildCategoryList(
-                                    sortedCategoryTotals, totalExpense),
-                              ],
-                            ],
+                  final walletIds = wallets.map((w) => w.id).toList();
+                  _allWallets = wallets;
+                  final set1 = _currentWalletIds.toSet();
+                  final set2 = walletIds.toSet();
+                  if (set1.length != set2.length || !set1.containsAll(set2)) {
+                    _currentWalletIds = walletIds;
+                  }
+
+                  return StreamBuilder<List<TransactionModel>>(
+                    stream: _getTxnStream(walletIds),
+                    builder: (context, txnSnapshot) {
+                      final transactions = txnSnapshot.data;
+                      if (transactions != null) {
+                        _cachedTransactions = transactions;
+                      }
+
+                      final displayTransactions =
+                          transactions ?? _cachedTransactions;
+                      final isLoading = txnSnapshot.connectionState ==
+                          ConnectionState.waiting;
+
+                      if (isLoading &&
+                          (displayTransactions == null ||
+                              displayTransactions.isEmpty)) {
+                        return const Padding(
+                            padding: EdgeInsets.fromLTRB(24, 100, 24, 0),
+                            child: ShimmerTransactionList());
+                      }
+
+                      final data = displayTransactions ?? [];
+                      if (data.isEmpty) {
+                        return ListView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 20),
+                          children: [
+                            _buildQuickPresets(),
+                            const SizedBox(height: 16),
+                            _buildDateFilter(),
+                            const SizedBox(height: 40),
+                            _buildNoData(ToneManager.t('home_empty_title'),
+                                ToneManager.t('home_empty_msg')),
+                          ],
+                        );
+                      }
+
+                      double totalIncome = 0;
+                      double totalExpense = 0;
+                      Map<String, double> categoryTotals = {};
+
+                      for (var txn in data) {
+                        if (txn.isIncome) {
+                          totalIncome += txn.amount;
+                        } else if (txn.isExpense) {
+                          totalExpense += txn.amount;
+                          categoryTotals[txn.category] =
+                              (categoryTotals[txn.category] ?? 0) + txn.amount;
+                        }
+                      }
+
+                      // Sort category totals by amount descending (largest to smallest)
+                      final sortedCategoryEntries = categoryTotals.entries
+                          .toList()
+                        ..sort((a, b) => b.value.compareTo(a.value));
+                      final sortedCategoryTotals =
+                          Map.fromEntries(sortedCategoryEntries);
+
+                      return ListView(
+                        cacheExtent: 500,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.only(
+                            left: 20, right: 20, top: 12, bottom: 140),
+                        children: [
+                          _StaggeredReveal(
+                              index: 0, child: _buildQuickPresets()),
+                          const SizedBox(height: 14),
+                          _StaggeredReveal(index: 1, child: _buildDateFilter()),
+                          const SizedBox(height: 18),
+                          RepaintBoundary(
+                            child: _StaggeredReveal(
+                              index: 2,
+                              child: _buildSummaryCard(
+                                  totalIncome - totalExpense,
+                                  totalIncome,
+                                  totalExpense),
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    RepaintBoundary(
-                      child: _StaggeredReveal(
-                          index: 6, child: _buildActivityHeatmap(data)),
-                    ),
-                    const SizedBox(height: 24),
-                    if (totalExpense > 0) ...[
-                      RepaintBoundary(
-                        child: _StaggeredReveal(
-                            index: 7,
-                            child: _buildStackedCategoryTimeline(data)),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                    RepaintBoundary(
-                      child: _StaggeredReveal(
-                          index: 8, child: _buildNotifSettingsCard()),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                );
-              },
-            );
-          },
-        ),
+                          const SizedBox(height: 14),
+                          RepaintBoundary(
+                            child: _StaggeredReveal(
+                                index: 3, child: _buildAiAdvisorBanner()),
+                          ),
+                          const SizedBox(height: 20),
+                          if (_monthlyBudget > 0) ...[
+                            RepaintBoundary(
+                              child: _StaggeredReveal(
+                                  index: 4, child: _buildBudgetRings()),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
+                          RepaintBoundary(
+                            child: _StaggeredReveal(
+                              index: 5,
+                              child: NotchedSectionCard(
+                                radius: 28,
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 20, 16, 20),
+                                child: Column(
+                                  children: [
+                                    _buildInsightToggle(),
+                                    const SizedBox(height: 20),
+                                    if (_isCategoryMode)
+                                      if (totalExpense > 0)
+                                        _buildInteractivePieChart(
+                                            sortedCategoryTotals, totalExpense)
+                                      else
+                                        EmptyStateWidget(
+                                          title: 'report_no_expense_title'.tr,
+                                          subtitle: 'report_no_expense_sub'.tr,
+                                          icon: CupertinoIcons.chart_pie_fill,
+                                          paddingVertical: 24,
+                                        )
+                                    else
+                                      _buildWeeklyTrendChart(data),
+                                    if (_isCategoryMode &&
+                                        totalExpense > 0) ...[
+                                      const SizedBox(height: 20),
+                                      Divider(
+                                        height: 1,
+                                        thickness: 0.8,
+                                        color: isDark
+                                            ? AppColors.borderDark
+                                            : AppColors.borderLight,
+                                      ),
+                                      const SizedBox(height: 20),
+                                      _buildCategoryList(
+                                          sortedCategoryTotals, totalExpense),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          RepaintBoundary(
+                            child: _StaggeredReveal(
+                                index: 6, child: _buildActivityHeatmap(data)),
+                          ),
+                          const SizedBox(height: 24),
+                          if (totalExpense > 0) ...[
+                            RepaintBoundary(
+                              child: _StaggeredReveal(
+                                  index: 7,
+                                  child: _buildStackedCategoryTimeline(data)),
+                            ),
+                            const SizedBox(height: 24),
+                          ],
+                          RepaintBoundary(
+                            child: _StaggeredReveal(
+                                index: 8, child: _buildNotifSettingsCard()),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -868,8 +875,7 @@ class _ReportScreenState extends State<ReportScreen> {
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
     final textSecondary =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-    final accent =
-        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+    final accent = isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
 
     return InkWell(
       onTap: _selectDateRange,
@@ -949,24 +955,34 @@ class _ReportScreenState extends State<ReportScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            final isDarkDialog = Theme.of(context).brightness == Brightness.dark;
-            final cardBg = isDarkDialog ? const Color(0xFF242429) : Colors.white;
-            final textColor = isDarkDialog ? Colors.white : const Color(0xFF18181B);
-            final hintColor = isDarkDialog ? Colors.white54 : const Color(0xFF71717A);
+            final isDarkDialog =
+                Theme.of(context).brightness == Brightness.dark;
+            final cardBg =
+                isDarkDialog ? const Color(0xFF242429) : Colors.white;
+            final textColor =
+                isDarkDialog ? Colors.white : const Color(0xFF18181B);
+            final hintColor =
+                isDarkDialog ? Colors.white54 : const Color(0xFF71717A);
 
             const primaryAccent = Color(0xFF60A5FA); // Soft Pastel Blue
-            final rangeBg = primaryAccent.withOpacity(isDarkDialog ? 0.25 : 0.18);
-            final rangeText = isDarkDialog ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF);
+            final rangeBg =
+                primaryAccent.withOpacity(isDarkDialog ? 0.25 : 0.18);
+            final rangeText = isDarkDialog
+                ? const Color(0xFF93C5FD)
+                : const Color(0xFF1E40AF);
 
-            final daysInMonth = DateTime(displayMonth.year, displayMonth.month + 1, 0).day;
-            final firstWeekday = DateTime(displayMonth.year, displayMonth.month, 1).weekday % 7;
+            final daysInMonth =
+                DateTime(displayMonth.year, displayMonth.month + 1, 0).day;
+            final firstWeekday =
+                DateTime(displayMonth.year, displayMonth.month, 1).weekday % 7;
 
             final weekdays = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
             final endVal = tempEnd;
 
             return Dialog(
               backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: Container(
                 width: 340,
                 padding: const EdgeInsets.all(20),
@@ -975,7 +991,8 @@ class _ReportScreenState extends State<ReportScreen> {
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(isDarkDialog ? 0.5 : 0.15),
+                      color:
+                          Colors.black.withOpacity(isDarkDialog ? 0.5 : 0.15),
                       blurRadius: 30,
                       offset: const Offset(0, 10),
                     ),
@@ -1005,22 +1022,30 @@ class _ReportScreenState extends State<ReportScreen> {
                         ),
                         IconButton(
                           icon: Icon(
-                            isTextInputMode ? CupertinoIcons.calendar : CupertinoIcons.pencil,
+                            isTextInputMode
+                                ? CupertinoIcons.calendar
+                                : CupertinoIcons.pencil,
                             size: 20,
                             color: primaryAccent,
                           ),
-                          tooltip: isTextInputMode ? 'Mode Kalender' : 'Ketik Manual',
+                          tooltip: isTextInputMode
+                              ? 'Mode Kalender'
+                              : 'Ketik Manual',
                           onPressed: () {
                             setDialogState(() {
                               if (!isTextInputMode) {
                                 // Switching to Text Input Mode
-                                startController.text = DateFormat('dd/MM/yyyy').format(tempStart);
-                                endController.text = DateFormat('dd/MM/yyyy').format(tempEnd ?? tempStart);
+                                startController.text =
+                                    DateFormat('dd/MM/yyyy').format(tempStart);
+                                endController.text = DateFormat('dd/MM/yyyy')
+                                    .format(tempEnd ?? tempStart);
                               } else {
                                 // Switching back to Calendar Grid Mode
                                 try {
-                                  final pStart = DateFormat('dd/MM/yyyy').parseStrict(startController.text.trim());
-                                  final pEnd = DateFormat('dd/MM/yyyy').parseStrict(endController.text.trim());
+                                  final pStart = DateFormat('dd/MM/yyyy')
+                                      .parseStrict(startController.text.trim());
+                                  final pEnd = DateFormat('dd/MM/yyyy')
+                                      .parseStrict(endController.text.trim());
                                   if (pEnd.isBefore(pStart)) {
                                     tempStart = pEnd;
                                     tempEnd = pStart;
@@ -1028,10 +1053,12 @@ class _ReportScreenState extends State<ReportScreen> {
                                     tempStart = pStart;
                                     tempEnd = pEnd;
                                   }
-                                  displayMonth = DateTime(tempStart.year, tempStart.month, 1);
+                                  displayMonth = DateTime(
+                                      tempStart.year, tempStart.month, 1);
                                   inputError = null;
                                 } catch (_) {
-                                  inputError = 'Format tgl salah (Gunakan: DD/MM/YYYY)';
+                                  inputError =
+                                      'Format tgl salah (Gunakan: DD/MM/YYYY)';
                                 }
                               }
                               if (inputError == null) {
@@ -1084,20 +1111,26 @@ class _ReportScreenState extends State<ReportScreen> {
                                       ),
                                       decoration: InputDecoration(
                                         hintText: '05/08/2026',
-                                        hintStyle: TextStyle(color: hintColor.withOpacity(0.5)),
+                                        hintStyle: TextStyle(
+                                            color: hintColor.withOpacity(0.5)),
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 10),
                                         filled: true,
                                         fillColor: isDarkDialog
                                             ? Colors.white.withOpacity(0.05)
                                             : Colors.black.withOpacity(0.03),
                                         border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
                                           borderSide: BorderSide.none,
                                         ),
                                         focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: primaryAccent, width: 1.5),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: const BorderSide(
+                                              color: primaryAccent, width: 1.5),
                                         ),
                                       ),
                                     ),
@@ -1129,20 +1162,26 @@ class _ReportScreenState extends State<ReportScreen> {
                                       ),
                                       decoration: InputDecoration(
                                         hintText: '12/08/2026',
-                                        hintStyle: TextStyle(color: hintColor.withOpacity(0.5)),
+                                        hintStyle: TextStyle(
+                                            color: hintColor.withOpacity(0.5)),
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 10),
                                         filled: true,
                                         fillColor: isDarkDialog
                                             ? Colors.white.withOpacity(0.05)
                                             : Colors.black.withOpacity(0.03),
                                         border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
                                           borderSide: BorderSide.none,
                                         ),
                                         focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: primaryAccent, width: 1.5),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: const BorderSide(
+                                              color: primaryAccent, width: 1.5),
                                         ),
                                       ),
                                     ),
@@ -1155,7 +1194,10 @@ class _ReportScreenState extends State<ReportScreen> {
                             const SizedBox(height: 8),
                             Text(
                               inputError!,
-                              style: const TextStyle(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.redAccent,
+                                  fontWeight: FontWeight.w600),
                             ),
                           ],
                         ],
@@ -1167,11 +1209,13 @@ class _ReportScreenState extends State<ReportScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           IconButton(
-                            icon: const Icon(CupertinoIcons.chevron_left, size: 18),
+                            icon: const Icon(CupertinoIcons.chevron_left,
+                                size: 18),
                             color: textColor,
                             onPressed: () {
                               setDialogState(() {
-                                displayMonth = DateTime(displayMonth.year, displayMonth.month - 1, 1);
+                                displayMonth = DateTime(displayMonth.year,
+                                    displayMonth.month - 1, 1);
                               });
                             },
                           ),
@@ -1185,11 +1229,13 @@ class _ReportScreenState extends State<ReportScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(CupertinoIcons.chevron_right, size: 18),
+                            icon: const Icon(CupertinoIcons.chevron_right,
+                                size: 18),
                             color: textColor,
                             onPressed: () {
                               setDialogState(() {
-                                displayMonth = DateTime(displayMonth.year, displayMonth.month + 1, 1);
+                                displayMonth = DateTime(displayMonth.year,
+                                    displayMonth.month + 1, 1);
                               });
                             },
                           ),
@@ -1221,7 +1267,8 @@ class _ReportScreenState extends State<ReportScreen> {
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: firstWeekday + daysInMonth,
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 7,
                           mainAxisSpacing: 4,
                           crossAxisSpacing: 2,
@@ -1232,7 +1279,8 @@ class _ReportScreenState extends State<ReportScreen> {
                             return const SizedBox.shrink();
                           }
                           final dayNumber = index - firstWeekday + 1;
-                          final cellDate = DateTime(displayMonth.year, displayMonth.month, dayNumber);
+                          final cellDate = DateTime(
+                              displayMonth.year, displayMonth.month, dayNumber);
 
                           final isStart = cellDate.year == tempStart.year &&
                               cellDate.month == tempStart.month &&
@@ -1287,12 +1335,12 @@ class _ReportScreenState extends State<ReportScreen> {
                                     fontSize: 13,
                                     fontWeight: isSelectedBoundary
                                         ? FontWeight.w900
-                                        : (isInRange ? FontWeight.bold : FontWeight.w500),
+                                        : (isInRange
+                                            ? FontWeight.bold
+                                            : FontWeight.w500),
                                     color: isSelectedBoundary
                                         ? Colors.white
-                                        : (isInRange
-                                            ? rangeText
-                                            : textColor),
+                                        : (isInRange ? rangeText : textColor),
                                   ),
                                 ),
                               ),
@@ -1312,7 +1360,8 @@ class _ReportScreenState extends State<ReportScreen> {
                             !isTextInputMode
                                 ? (endVal != null
                                     ? '${DateFormat('dd MMM').format(tempStart)} - ${DateFormat('dd MMM yyyy').format(endVal)}'
-                                    : DateFormat('dd MMM yyyy').format(tempStart))
+                                    : DateFormat('dd MMM yyyy')
+                                        .format(tempStart))
                                 : '',
                             style: TextStyle(
                               fontSize: 11,
@@ -1328,7 +1377,10 @@ class _ReportScreenState extends State<ReportScreen> {
                               onPressed: () => Navigator.pop(context),
                               child: Text(
                                 'common_cancel'.tr,
-                                style: TextStyle(color: hintColor, fontSize: 13, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                    color: hintColor,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -1336,8 +1388,11 @@ class _ReportScreenState extends State<ReportScreen> {
                               onPressed: () {
                                 if (isTextInputMode) {
                                   try {
-                                    final pStart = DateFormat('dd/MM/yyyy').parseStrict(startController.text.trim());
-                                    final pEnd = DateFormat('dd/MM/yyyy').parseStrict(endController.text.trim());
+                                    final pStart = DateFormat('dd/MM/yyyy')
+                                        .parseStrict(
+                                            startController.text.trim());
+                                    final pEnd = DateFormat('dd/MM/yyyy')
+                                        .parseStrict(endController.text.trim());
                                     DateTime finalS = pStart;
                                     DateTime finalE = pEnd;
                                     if (pEnd.isBefore(pStart)) {
@@ -1350,14 +1405,16 @@ class _ReportScreenState extends State<ReportScreen> {
                                     );
                                   } catch (_) {
                                     setDialogState(() {
-                                      inputError = 'Format tgl salah (Gunakan: DD/MM/YYYY)';
+                                      inputError =
+                                          'Format tgl salah (Gunakan: DD/MM/YYYY)';
                                     });
                                   }
                                 } else {
                                   final finalEnd = tempEnd ?? tempStart;
                                   Navigator.pop(
                                     context,
-                                    DateTimeRange(start: tempStart, end: finalEnd),
+                                    DateTimeRange(
+                                        start: tempStart, end: finalEnd),
                                   );
                                 }
                               },
@@ -1365,14 +1422,16 @@ class _ReportScreenState extends State<ReportScreen> {
                                 backgroundColor: primaryAccent,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 10),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
                               child: Text(
                                 'common_apply'.tr,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13),
                               ),
                             ),
                           ],
@@ -1409,7 +1468,9 @@ class _ReportScreenState extends State<ReportScreen> {
       builder: (context, snapshot) {
         final currentExpense = snapshot.data ?? 0.0;
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final percent = (_monthlyBudget > 0 ? currentExpense / _monthlyBudget : 0.0).clamp(0.0, 1.0);
+        final percent =
+            (_monthlyBudget > 0 ? currentExpense / _monthlyBudget : 0.0)
+                .clamp(0.0, 1.0);
         final isOverBudget = currentExpense > _monthlyBudget;
 
         // Crisp semantic colors matching Home Budget Tracker
@@ -1524,8 +1585,7 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Widget _buildStackedCategoryTimeline(List<TransactionModel> transactions) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final expenseTransactions =
-        transactions.where((t) => t.isExpense).toList();
+    final expenseTransactions = transactions.where((t) => t.isExpense).toList();
 
     if (expenseTransactions.isEmpty) return const SizedBox.shrink();
 
@@ -1598,15 +1658,13 @@ class _ReportScreenState extends State<ReportScreen> {
           sideTitles: SideTitles(
             showTitles: true,
             getTitlesWidget: (value, meta) {
-              if (value.toInt() >= 0 &&
-                  value.toInt() < sortedDates.length) {
+              if (value.toInt() >= 0 && value.toInt() < sortedDates.length) {
                 final dateStr = sortedDates[value.toInt()];
                 final day = dateStr.split('-').last;
                 bool showLabel = true;
                 if (sortedDates.length > 7) {
                   showLabel =
-                      value.toInt() % (sortedDates.length ~/ 4 + 1) ==
-                          0;
+                      value.toInt() % (sortedDates.length ~/ 4 + 1) == 0;
                 }
 
                 if (!showLabel) return const SizedBox.shrink();
@@ -1644,10 +1702,9 @@ class _ReportScreenState extends State<ReportScreen> {
             reservedSize: 32,
           ),
         ),
-        topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false)),
-        rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false)),
+        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        rightTitles:
+            const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       ),
       gridData: FlGridData(
         show: true,
@@ -1771,7 +1828,8 @@ class _ReportScreenState extends State<ReportScreen> {
             children: categories.asMap().entries.map((e) {
               final color = colors[e.key % colors.length];
               final isLight = color.computeLuminance() > 0.6;
-              final textColor = isLight ? const Color(0xFF18181B) : Colors.white;
+              final textColor =
+                  isLight ? const Color(0xFF18181B) : Colors.white;
 
               return Container(
                 padding:
@@ -1821,9 +1879,8 @@ class _ReportScreenState extends State<ReportScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
     // Anchor 28-day window to selectedDateRange.end (capped at today)
-    final anchor = selectedDateRange.end.isBefore(now)
-        ? selectedDateRange.end
-        : now;
+    final anchor =
+        selectedDateRange.end.isBefore(now) ? selectedDateRange.end : now;
     final anchorDate = DateTime(anchor.year, anchor.month, anchor.day);
 
     Map<DateTime, int> dailyCounts = {};
@@ -2118,9 +2175,8 @@ class _ReportScreenState extends State<ReportScreen> {
                         const Duration(seconds: 2), _checkNotifStatus);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark
-                        ? AppColors.pastelLime
-                        : AppColors.textPrimary,
+                    backgroundColor:
+                        isDark ? AppColors.pastelLime : AppColors.textPrimary,
                     foregroundColor:
                         isDark ? AppColors.textOnPastel : Colors.white,
                     elevation: 0,
@@ -2177,7 +2233,9 @@ class _ReportScreenState extends State<ReportScreen> {
     final textColor =
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
 
-    final days = selectedDateRange.duration.inDays > 0 ? selectedDateRange.duration.inDays : 1;
+    final days = selectedDateRange.duration.inDays > 0
+        ? selectedDateRange.duration.inDays
+        : 1;
     final dailyAvg = expense / days;
 
     final double safeIncome = income > 0 ? income : 0;
@@ -2196,7 +2254,8 @@ class _ReportScreenState extends State<ReportScreen> {
           label: incomeLabel,
           value: safeIncome,
           formattedValue: CurrencyFormatter.formatCurrency(income),
-          color: const Color(0xFFFFD8A8), // Warm Peach Cream from reference image
+          color:
+              const Color(0xFFFFD8A8), // Warm Peach Cream from reference image
           radius: 24,
         ),
       if (safeExpense > 0)
@@ -2204,7 +2263,8 @@ class _ReportScreenState extends State<ReportScreen> {
           label: expenseLabel,
           value: safeExpense,
           formattedValue: CurrencyFormatter.formatCurrency(expense),
-          color: const Color(0xFFFF8C94), // Soft Pink Coral from reference image
+          color:
+              const Color(0xFFFF8C94), // Soft Pink Coral from reference image
           radius: 18,
         ),
       if (safeBalance > 0)
@@ -2212,7 +2272,8 @@ class _ReportScreenState extends State<ReportScreen> {
           label: balanceLabel,
           value: safeBalance,
           formattedValue: CurrencyFormatter.formatCurrency(balance),
-          color: const Color(0xFF7B78FF), // Soft Indigo Violet from reference image
+          color: const Color(
+              0xFF7B78FF), // Soft Indigo Violet from reference image
           radius: 22,
         ),
       if (dailyAvg > 0)
@@ -2239,294 +2300,318 @@ class _ReportScreenState extends State<ReportScreen> {
             const Color(0xFF6C5CE7); // Solid purple/indigo like reference image
 
         return NotchedSectionCard(
-      radius: 28,
-      backgroundColor: cardBg,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          radius: 28,
+          backgroundColor: cardBg,
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'report_analytics_title'.tr,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    SizedBox(
-                      height: 18,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          child: activeItem != null
-                              ? Row(
-                                  key: ValueKey(activeItem.label),
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: activeItem.color,
-                                        shape: BoxShape.circle,
+              // Header Row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'report_analytics_title'.tr,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        SizedBox(
+                          height: 18,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              child: activeItem != null
+                                  ? Row(
+                                      key: ValueKey(activeItem.label),
+                                      children: [
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: activeItem.color,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '${activeItem.label} (${activeItem.formattedValue})',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDark
+                                                  ? activeItem.color
+                                                  : const Color(0xFF4C1D95),
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      'report_chart_hint'.tr,
+                                      key: const ValueKey('default_subtitle'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: hintColor,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF2C2C2E)
+                          : const Color(0xFFF4F4F5),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      CupertinoIcons.arrow_up_right,
+                      size: 16,
+                      color: isDark ? Colors.white70 : const Color(0xFF27272A),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Main Body Row (fixed height so holding/expanding slices never shifts card layout)
+              SizedBox(
+                height: 128,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Left: Organic Donut Chart with Solid Purple Badge in Center
+                    SizedBox(
+                      width: 126,
+                      height: 126,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PieChart(
+                            PieChartData(
+                              sectionsSpace: 5,
+                              centerSpaceRadius: 35,
+                              startDegreeOffset: -90,
+                              pieTouchData: PieTouchData(
+                                touchCallback:
+                                    (FlTouchEvent event, pieTouchResponse) {
+                                  if (!event.isInterestedForInteractions ||
+                                      pieTouchResponse == null ||
+                                      pieTouchResponse.touchedSection == null) {
+                                    if (_summaryTouchedIndex != -1) {
+                                      setSummaryState(
+                                          () => _summaryTouchedIndex = -1);
+                                    }
+                                    return;
+                                  }
+                                  final newIndex = pieTouchResponse
+                                      .touchedSection!.touchedSectionIndex;
+                                  if (newIndex >= 0 &&
+                                      newIndex < items.length &&
+                                      newIndex != _summaryTouchedIndex) {
+                                    HapticFeedback.selectionClick();
+                                    setSummaryState(
+                                        () => _summaryTouchedIndex = newIndex);
+                                  }
+                                },
+                              ),
+                              sections: items.isEmpty
+                                  ? [
+                                      PieChartSectionData(
+                                        color: isDark
+                                            ? Colors.white.withOpacity(0.08)
+                                            : Colors.black.withOpacity(0.08),
+                                        value: 1,
+                                        title: '',
+                                        radius: 14,
+                                      )
+                                    ]
+                                  : items.asMap().entries.map((entry) {
+                                      final idx = entry.key;
+                                      final item = entry.value;
+                                      final isSelected =
+                                          idx == _summaryTouchedIndex;
+                                      return PieChartSectionData(
+                                        color: item.color,
+                                        value: item.value,
+                                        title: '',
+                                        radius: isSelected
+                                            ? item.radius + 5
+                                            : item.radius,
+                                      );
+                                    }).toList(),
+                            ),
+                          ),
+                          // Solid Central Circle (matching reference image)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 66,
+                            height: 66,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: centerColor,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: centerColor.withOpacity(0.35),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(4.0),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
                                       child: Text(
-                                        '${activeItem.label} (${activeItem.formattedValue})',
+                                        centerValue,
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark
-                                              ? activeItem.color
-                                              : const Color(0xFF4C1D95),
+                                          fontWeight: FontWeight.w900,
+                                          color: activeItem != null &&
+                                                  activeItem.color
+                                                          .computeLuminance() >
+                                                      0.6
+                                              ? Colors.black87
+                                              : Colors.white,
+                                          letterSpacing: -0.3,
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      centerLabel,
+                                      style: TextStyle(
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.w600,
+                                        color: activeItem != null &&
+                                                activeItem.color
+                                                        .computeLuminance() >
+                                                    0.6
+                                            ? Colors.black54
+                                            : Colors.white70,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ],
-                                )
-                              : Text(
-                                  'report_chart_hint'.tr,
-                                  key: const ValueKey('default_subtitle'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: hintColor,
-                                  ),
                                 ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF4F4F5),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  CupertinoIcons.arrow_up_right,
-                  size: 16,
-                  color: isDark ? Colors.white70 : const Color(0xFF27272A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Main Body Row (fixed height so holding/expanding slices never shifts card layout)
-          SizedBox(
-            height: 128,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Left: Organic Donut Chart with Solid Purple Badge in Center
-                SizedBox(
-                  width: 126,
-                  height: 126,
-                  child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 5,
-                        centerSpaceRadius: 35,
-                        startDegreeOffset: -90,
-                        pieTouchData: PieTouchData(
-                          touchCallback: (FlTouchEvent event, pieTouchResponse) {
-                            if (!event.isInterestedForInteractions ||
-                                pieTouchResponse == null ||
-                                pieTouchResponse.touchedSection == null) {
-                              if (_summaryTouchedIndex != -1) {
-                                setSummaryState(() => _summaryTouchedIndex = -1);
-                              }
-                              return;
-                            }
-                            final newIndex =
-                                pieTouchResponse.touchedSection!.touchedSectionIndex;
-                            if (newIndex >= 0 &&
-                                newIndex < items.length &&
-                                newIndex != _summaryTouchedIndex) {
-                              HapticFeedback.selectionClick();
-                              setSummaryState(() => _summaryTouchedIndex = newIndex);
-                            }
-                          },
-                        ),
-                        sections: items.isEmpty
-                            ? [
-                                PieChartSectionData(
-                                  color: isDark
-                                      ? Colors.white.withOpacity(0.08)
-                                      : Colors.black.withOpacity(0.08),
-                                  value: 1,
-                                  title: '',
-                                  radius: 14,
-                                )
-                              ]
-                            : items.asMap().entries.map((entry) {
-                                final idx = entry.key;
-                                final item = entry.value;
-                                final isSelected = idx == _summaryTouchedIndex;
-                                return PieChartSectionData(
-                                  color: item.color,
-                                  value: item.value,
-                                  title: '',
-                                  radius: isSelected ? item.radius + 5 : item.radius,
-                                );
-                              }).toList(),
-                      ),
-                    ),
-                    // Solid Central Circle (matching reference image)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 66,
-                      height: 66,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: centerColor,
-                        boxShadow: [
-                          BoxShadow(
-                            color: centerColor.withOpacity(0.35),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(4.0),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
+                    ),
+                    const SizedBox(width: 12),
+                    // Right: 2x2 Grid Legend matching reference image colors
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(
                             children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  centerValue,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: activeItem != null && activeItem.color.computeLuminance() > 0.6
-                                        ? Colors.black87
-                                        : Colors.white,
-                                    letterSpacing: -0.3,
-                                  ),
+                              Expanded(
+                                child: _buildMetricTile(
+                                  color: const Color(0xFFFFD8A8), // Warm Peach
+                                  label: incomeLabel,
+                                  value:
+                                      CurrencyFormatter.formatCurrency(income),
+                                  isDark: isDark,
+                                  isSelected: activeItem?.label == incomeLabel,
                                 ),
                               ),
-                              const SizedBox(height: 1),
-                              Text(
-                                centerLabel,
-                                style: TextStyle(
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w600,
-                                  color: activeItem != null && activeItem.color.computeLuminance() > 0.6
-                                      ? Colors.black54
-                                      : Colors.white70,
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _buildMetricTile(
+                                  color: const Color(0xFFFF8C94), // Soft Pink
+                                  label: expenseLabel,
+                                  value:
+                                      CurrencyFormatter.formatCurrency(expense),
+                                  isDark: isDark,
+                                  isSelected: activeItem?.label == expenseLabel,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildMetricTile(
+                                  color: const Color(
+                                      0xFF7B78FF), // Soft Indigo Violet matching slice
+                                  label: balanceLabel,
+                                  value:
+                                      CurrencyFormatter.formatCurrency(balance),
+                                  isDark: isDark,
+                                  isSelected: activeItem?.label == balanceLabel,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _buildMetricTile(
+                                  color: const Color(0xFF4ECDC4), // Soft Teal
+                                  label: dailyAvgLabel,
+                                  value: CurrencyFormatter.formatCurrency(
+                                      dailyAvg),
+                                  isDark: isDark,
+                                  isSelected:
+                                      activeItem?.label == dailyAvgLabel,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              // Right: 2x2 Grid Legend matching reference image colors
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMetricTile(
-                            color: const Color(0xFFFFD8A8), // Warm Peach
-                            label: incomeLabel,
-                            value: CurrencyFormatter.formatCurrency(income),
-                            isDark: isDark,
-                            isSelected: activeItem?.label == incomeLabel,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _buildMetricTile(
-                            color: const Color(0xFFFF8C94), // Soft Pink
-                            label: expenseLabel,
-                            value: CurrencyFormatter.formatCurrency(expense),
-                            isDark: isDark,
-                            isSelected: activeItem?.label == expenseLabel,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMetricTile(
-                            color: const Color(0xFF7B78FF), // Soft Indigo Violet matching slice
-                            label: balanceLabel,
-                            value: CurrencyFormatter.formatCurrency(balance),
-                            isDark: isDark,
-                            isSelected: activeItem?.label == balanceLabel,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _buildMetricTile(
-                            color: const Color(0xFF4ECDC4), // Soft Teal
-                            label: dailyAvgLabel,
-                            value: CurrencyFormatter.formatCurrency(dailyAvg),
-                            isDark: isDark,
-                            isSelected: activeItem?.label == dailyAvgLabel,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+              if (!_isLoadingPrev && (_prevIncome > 0 || _prevExpense > 0)) ...[
+                const SizedBox(height: 16),
+                Divider(
+                  height: 1,
+                  color: isDark
+                      ? Colors.white.withOpacity(0.08)
+                      : Colors.black.withOpacity(0.06),
                 ),
-              ),
+                const SizedBox(height: 12),
+                _buildComparisonRow(income, _prevIncome, incomeLabel,
+                    isInverse: false),
+                const SizedBox(height: 8),
+                _buildComparisonRow(expense, _prevExpense, expenseLabel,
+                    isInverse: true),
+              ],
             ],
           ),
-        ),
-          if (!_isLoadingPrev && (_prevIncome > 0 || _prevExpense > 0)) ...[
-            const SizedBox(height: 16),
-            Divider(
-              height: 1,
-              color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06),
-            ),
-            const SizedBox(height: 12),
-            _buildComparisonRow(income, _prevIncome, incomeLabel, isInverse: false),
-            const SizedBox(height: 8),
-            _buildComparisonRow(expense, _prevExpense, expenseLabel, isInverse: true),
-          ],
-        ],
-      ),
+        );
+      },
     );
-  },
-);
   }
 
   Widget _buildMetricTile({
@@ -2570,7 +2655,8 @@ class _ReportScreenState extends State<ReportScreen> {
                     label,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight:
+                          isSelected ? FontWeight.w800 : FontWeight.w600,
                       color: isSelected
                           ? (isDark ? Colors.white : Colors.black)
                           : (isDark ? Colors.white70 : const Color(0xFF52525B)),
@@ -2669,13 +2755,9 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
-
-
-
   Widget _buildInsightToggle() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final trackBg =
-        isDark ? AppColors.backgroundDark : const Color(0xFFF4F4F5);
+    final trackBg = isDark ? AppColors.backgroundDark : const Color(0xFFF4F4F5);
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
     final activeBg = isDark ? Colors.white : AppColors.textPrimary;
     final activeFg = isDark ? AppColors.textOnPastel : Colors.white;
@@ -2879,8 +2961,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 duration: const Duration(milliseconds: 200),
                 width: 102,
                 height: 102,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: cardBg, // Keep center background clean & unfilled
@@ -2955,7 +3036,6 @@ class _ReportScreenState extends State<ReportScreen> {
       },
     );
   }
-
 
   Widget _buildWeeklyTrendChart(List<TransactionModel> transactions) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -3170,8 +3250,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                   response.spot == null) {
                                 return;
                               }
-                              final idx = response
-                                  .spot!.touchedBarGroupIndex;
+                              final idx = response.spot!.touchedBarGroupIndex;
                               if (idx >= 0 &&
                                   idx < 7 &&
                                   idx != _touchedTrendIndex) {
@@ -3181,15 +3260,16 @@ class _ReportScreenState extends State<ReportScreen> {
                             });
                           },
                           touchTooltipData: BarTouchTooltipData(
-                            tooltipBgColor: const Color(0xFFFFEE8C), // Pastel Yellow background
+                            tooltipBgColor: const Color(
+                                0xFFFFEE8C), // Pastel Yellow background
                             tooltipRoundedRadius: 10,
-                            getTooltipItem:
-                                (group, groupIndex, rod, rodIndex) {
+                            getTooltipItem: (group, groupIndex, rod, rodIndex) {
                               // Custom Floating Yellow Tooltip Bubble (Gambar 1 style)
                               return BarTooltipItem(
                                 CurrencyFormatter.formatCurrency(activeValue),
                                 const TextStyle(
-                                  color: Color(0xFF18181B), // Crisp Dark Black text
+                                  color: Color(
+                                      0xFF18181B), // Crisp Dark Black text
                                   fontWeight: FontWeight.w900,
                                   fontSize: 12,
                                 ),
@@ -3454,7 +3534,8 @@ class _ReportScreenState extends State<ReportScreen> {
         backgroundColor: Colors.transparent,
         builder: (ctx) => StatefulBuilder(builder: (context, setSheetState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          final accentColor = isDark ? AppColors.pastelLime : AppColors.textPrimary;
+          final accentColor =
+              isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
           return Container(
             decoration: BoxDecoration(
@@ -3540,14 +3621,17 @@ class _ReportScreenState extends State<ReportScreen> {
                       margin: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                       backgroundColor: Colors.transparent,
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F6),
+                        color: isDark
+                            ? AppColors.surfaceDark
+                            : const Color(0xFFF4F4F6),
                         borderRadius: BorderRadius.circular(18),
                       ),
                       children: availableCategories.map((cat) {
                         final isSelected = selectedCategories.contains(cat);
                         return CupertinoListTile.notched(
-                          backgroundColor:
-                              isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F6),
+                          backgroundColor: isDark
+                              ? AppColors.surfaceDark
+                              : const Color(0xFFF4F4F6),
                           onTap: () {
                             HapticFeedback.selectionClick();
                             setSheetState(() {
@@ -3570,7 +3654,8 @@ class _ReportScreenState extends State<ReportScreen> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white : AppColors.textPrimary,
+                              color:
+                                  isDark ? Colors.white : AppColors.textPrimary,
                             ),
                           ),
                           trailing: isSelected
@@ -3597,7 +3682,8 @@ class _ReportScreenState extends State<ReportScreen> {
                           label: 'PDF',
                           icon: CupertinoIcons.doc_text_fill,
                           iconColor: const Color(0xFFFF746C), // Pastel Red
-                          iconBgColor: const Color(0xFFFF746C).withOpacity(0.18),
+                          iconBgColor:
+                              const Color(0xFFFF746C).withOpacity(0.18),
                           isDark: isDark,
                           onPressed: selectedCategories.isEmpty
                               ? null
@@ -3614,7 +3700,8 @@ class _ReportScreenState extends State<ReportScreen> {
                           label: 'CSV',
                           icon: CupertinoIcons.table,
                           iconColor: const Color(0xFF4ADE80), // Pastel Green
-                          iconBgColor: const Color(0xFF4ADE80).withOpacity(0.18),
+                          iconBgColor:
+                              const Color(0xFF4ADE80).withOpacity(0.18),
                           isDark: isDark,
                           onPressed: selectedCategories.isEmpty
                               ? null
@@ -3838,8 +3925,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeBg = isDark ? Colors.white : AppColors.textPrimary;
     final activeFg = isDark ? AppColors.textOnPastel : Colors.white;
-    final inactiveBg =
-        isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+    final inactiveBg = isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
     final inactiveFg =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
@@ -3853,9 +3939,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
         decoration: BoxDecoration(
           color: isSelected ? activeBg : inactiveBg,
           borderRadius: BorderRadius.circular(14),
-          border: isSelected
-              ? null
-              : Border.all(color: borderColor, width: 0.8),
+          border:
+              isSelected ? null : Border.all(color: borderColor, width: 0.8),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -4126,8 +4211,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: mintAccent
-                                  .withOpacity(isDark ? 0.10 : 0.08),
+                              color:
+                                  mintAccent.withOpacity(isDark ? 0.10 : 0.08),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: mintAccent.withOpacity(0.25),
@@ -4230,7 +4315,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                           TextField(
                             controller: controller,
                             obscureText: obscureInput,
-                            style: TextStyle(fontSize: 13.5, color: textPrimary),
+                            style:
+                                TextStyle(fontSize: 13.5, color: textPrimary),
                             decoration: InputDecoration(
                               hintText: selectedPlatform == 'gemini'
                                   ? 'AIzaSy...'
@@ -4329,8 +4415,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                                 () => isCheckingKey = true);
 
                                             final isValid = await _aiService
-                                                .checkPlatformQuota(textKey,
-                                                    selectedPlatform);
+                                                .checkPlatformQuota(
+                                                    textKey, selectedPlatform);
 
                                             if (!sheetCtx.mounted) return;
 
@@ -4528,12 +4614,12 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                               decoration: BoxDecoration(
                                 color: cardBg,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                    color: borderColor, width: 0.8),
+                                border:
+                                    Border.all(color: borderColor, width: 0.8),
                               ),
                               child: Column(
-                                children: List.generate(
-                                    _localAllApiKeys.length, (i) {
+                                children:
+                                    List.generate(_localAllApiKeys.length, (i) {
                                   final entry = _localAllApiKeys[i];
                                   final parts = entry.split('|');
                                   final key = parts[0];
@@ -4694,9 +4780,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                                   minHeight: 32,
                                                 ),
                                                 onPressed: () async {
-                                                  final confirm =
-                                                      await UIHelper
-                                                          .showConfirmDialog(
+                                                  final confirm = await UIHelper
+                                                      .showConfirmDialog(
                                                     context: sheetCtx,
                                                     title: 'Hapus API Key?',
                                                     message:
@@ -4712,7 +4797,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                                       _localApiKey = null;
                                                     }
                                                     _apiStatus.remove(key);
-                                                    _localAllApiKeys.removeWhere(
+                                                    _localAllApiKeys
+                                                        .removeWhere(
                                                       (item) =>
                                                           item == entry ||
                                                           item
@@ -4727,7 +4813,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                                                     }
                                                   });
                                                   if (sheetCtx.mounted) {
-                                                    UIHelper.showSuccessSnackBar(
+                                                    UIHelper
+                                                        .showSuccessSnackBar(
                                                       sheetCtx,
                                                       ToneManager.t(
                                                           'snack_api_deleted'),
@@ -4993,7 +5080,9 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isEn ? 'AI Usage Guidelines' : 'Panduan Penggunaan AI',
+                          isEn
+                              ? 'AI Usage Guidelines'
+                              : 'Panduan Penggunaan AI',
                           style: TextStyle(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w800,
@@ -5125,8 +5214,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
         final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
         final isEn = ToneManager.isEnglish;
         final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
-        final cardBg =
-            isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+        final cardBg = isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
         final borderColor =
             isDark ? AppColors.borderDark : AppColors.borderLight;
         final textPrimary =
@@ -5144,8 +5232,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
           height: MediaQuery.of(sheetCtx).size.height * 0.82,
           decoration: BoxDecoration(
             color: sheetBg,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(28)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SafeArea(
             top: false,
@@ -5216,8 +5303,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color:
-                              mintAccent.withOpacity(isDark ? 0.10 : 0.08),
+                          color: mintAccent.withOpacity(isDark ? 0.10 : 0.08),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: mintAccent.withOpacity(0.25),
@@ -5343,11 +5429,11 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                         child: Text(
                           isEn
                               ? '1. Visit console.groq.com and sign in.\n'
-                                '2. Go to API Keys -> Create API Key.\n'
-                                '3. Copy the key (starts with gsk_...), pick Groq Cloud in API Management, and save.'
+                                  '2. Go to API Keys -> Create API Key.\n'
+                                  '3. Copy the key (starts with gsk_...), pick Groq Cloud in API Management, and save.'
                               : '1. Kunjungi console.groq.com dan masuk dengan akun Anda.\n'
-                                '2. Buka menu API Keys -> Create API Key.\n'
-                                '3. Salin kunci (diawali gsk_...), pilih tab Groq Cloud pada Manajemen API, lalu simpan.',
+                                  '2. Buka menu API Keys -> Create API Key.\n'
+                                  '3. Salin kunci (diawali gsk_...), pilih tab Groq Cloud pada Manajemen API, lalu simpan.',
                           style: TextStyle(
                             fontSize: 12.5,
                             height: 1.55,
@@ -5402,9 +5488,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                             backgroundColor: isDark
                                 ? AppColors.pastelLime
                                 : AppColors.textPrimary,
-                            foregroundColor: isDark
-                                ? AppColors.textOnPastel
-                                : Colors.white,
+                            foregroundColor:
+                                isDark ? AppColors.textOnPastel : Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             shape: RoundedRectangleBorder(
@@ -5444,7 +5529,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
     final textSecondary =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-    final badgeBg = isDark ? AppColors.surfaceVariantDark : const Color(0xFFE4E4E7);
+    final badgeBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFE4E4E7);
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return IntrinsicHeight(
@@ -5524,8 +5610,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     final lavenderAccent =
         isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
-    final mintAccent =
-        isDark ? AppColors.pastelMint : const Color(0xFF059669);
+    final mintAccent = isDark ? AppColors.pastelMint : const Color(0xFF059669);
 
     return Padding(
       padding: const EdgeInsets.all(24.0),
@@ -5568,9 +5653,9 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
             ),
           ),
           const SizedBox(height: 26),
-
           _buildOptionCard(
-            title: isEn ? 'Built-in AI (Integrated)' : 'AI Bawaan (Terintegrasi)',
+            title:
+                isEn ? 'Built-in AI (Integrated)' : 'AI Bawaan (Terintegrasi)',
             subtitle: isEn
                 ? 'Use shared quota directly with zero setup.'
                 : 'Langsung pakai kuota bersama tanpa setup API Key.',
@@ -5593,7 +5678,6 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
             ),
           ),
           const SizedBox(height: 12),
-
           _buildOptionCard(
             title: isEn ? 'Personal API Key (BYOK)' : 'API Key Sendiri (BYOK)',
             subtitle: isEn
@@ -5665,7 +5749,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
               TextButton(
                 onPressed: _showClearAllConfirm,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -5688,7 +5773,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                   color: isDark ? AppColors.surfaceDark : AppColors.surface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                    color:
+                        isDark ? AppColors.borderDark : AppColors.borderLight,
                     width: 0.8,
                   ),
                 ),
@@ -5720,8 +5806,9 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEn = ToneManager.isEnglish;
     final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
-    final innerSurface =
-        isDark ? AppColors.surfaceVariantDark.withOpacity(0.55) : const Color(0xFFF4F4F5);
+    final innerSurface = isDark
+        ? AppColors.surfaceVariantDark.withOpacity(0.55)
+        : const Color(0xFFF4F4F5);
     final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
     final textPrimary =
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
@@ -5771,7 +5858,8 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
           if (score > 80) {
             scoreAccent = isDark ? AppColors.income : const Color(0xFF059669);
           } else if (score > 50) {
-            scoreAccent = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
+            scoreAccent =
+                isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
           } else if (score > 20) {
             scoreAccent = isDark ? AppColors.warning : const Color(0xFFD97706);
           } else {
@@ -6484,42 +6572,47 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
   }
 
   Widget _buildMessageBubble(String sender, String text, {required bool isAI}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
       alignment: isAI ? Alignment.centerLeft : Alignment.centerRight,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
         decoration: BoxDecoration(
           color: isAI
-              ? (Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.surfaceVariantDark
-                  : AppColors.surfaceVariant)
-              : (Theme.of(context).brightness == Brightness.dark
-                  ? const ui.Color.fromARGB(255, 61, 61, 61)
-                  : Theme.of(context).primaryColor),
+              ? (isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5))
+              : (isDark ? const Color(0xFF27272A) : AppColors.textPrimary),
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isAI ? 0 : 20),
-            bottomRight: Radius.circular(isAI ? 20 : 0),
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(isAI ? 4 : 18),
+            bottomRight: Radius.circular(isAI ? 18 : 4),
           ),
-          border: (!isAI && Theme.of(context).brightness == Brightness.dark)
-              ? Border.all(color: Colors.white.withOpacity(0.2), width: 1.5)
-              : null,
+          border: Border.all(
+            color: isAI
+                ? (isDark ? AppColors.borderDark : AppColors.borderLight)
+                : (isDark
+                    ? Colors.white.withOpacity(0.10)
+                    : Colors.transparent),
+            width: 0.8,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(sender,
                 style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color:
-                        isAI ? Theme.of(context).hintColor : Colors.white70)),
-            const SizedBox(height: 8),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isAI
+                        ? (isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondary)
+                        : Colors.white60)),
+            const SizedBox(height: 6),
             if (isAI)
               MarkdownBody(
                 data: text,
@@ -6537,19 +6630,22 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                   p: TextStyle(
                       fontSize: 14,
                       height: 1.5,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white.withOpacity(0.9)
+                      color: isDark
+                          ? Colors.white.withOpacity(0.92)
                           : AppColors.textPrimary),
                   strong: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF5AC8FA)
-                          : Theme.of(context).primaryColor),
+                      fontWeight: FontWeight.w800,
+                      color: isDark
+                          ? AppColors.pastelLime
+                          : AppColors.textPrimary),
                   listBullet: TextStyle(
-                      fontSize: 14, color: Theme.of(context).primaryColor),
+                      fontSize: 14,
+                      color: isDark
+                          ? AppColors.pastelLime
+                          : AppColors.textPrimary),
                   code: TextStyle(
                     backgroundColor: Colors.transparent,
-                    color: Theme.of(context).primaryColor,
+                    color: isDark ? AppColors.pastelSky : AppColors.textPrimary,
                     fontSize: 13,
                     fontFamily: 'monospace',
                   ),
@@ -6564,7 +6660,9 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                 ),
               )
             else
-              Text(text, style: TextStyle(height: 1.4, color: Colors.white)),
+              Text(text,
+                  style: const TextStyle(
+                      fontSize: 14, height: 1.45, color: Colors.white)),
           ],
         ),
       ),
@@ -6594,81 +6692,116 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
 
   Widget _buildInputArea() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final pillBg = isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
+    final sendBg = isDark ? AppColors.pastelLime : AppColors.textPrimary;
+    final sendFg = isDark ? AppColors.textOnPastel : Colors.white;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, bottomInset > 0 ? bottomInset + 8 : 14),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -2))
-        ],
+        color: isDark ? const Color(0xFF0E0E10) : Colors.white,
+        border: Border(
+          top: BorderSide(color: borderColor, width: 0.7),
+        ),
       ),
-      child: Row(
-        children: [
-          ValueListenableBuilder<AppTone>(
-            valueListenable: ToneManager.notifier,
-            builder: (context, tone, child) {
-              return Material(
-                color: Colors.transparent,
-                child: InkWell(
+      child: ValueListenableBuilder<AppTone>(
+        valueListenable: ToneManager.notifier,
+        builder: (context, tone, _) {
+          return Container(
+            padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
+            decoration: BoxDecoration(
+              color: pillBg,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: borderColor, width: 0.9),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                GestureDetector(
                   onTap: () => UIHelper.showToneSelector(context),
-                  borderRadius: BorderRadius.circular(20),
+                  behavior: HitTestBehavior.opaque,
                   child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.all(12),
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor.withOpacity(0.1),
-                      shape: BoxShape.circle,
+                      color: isDark
+                          ? Colors.white.withOpacity(0.06)
+                          : Colors.black.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(17),
                     ),
                     child: Text(
                       tone == AppTone.english ? 'EN' : 'ID',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: Theme.of(context).primaryColor,
+                        letterSpacing: 0.3,
+                        color: isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimary,
                       ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF2C2C2C) : AppColors.background,
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: TextField(
-                controller: _queryController,
-                style: TextStyle(color: isDark ? Colors.white : Colors.black),
-                decoration: InputDecoration(
-                    hintText: 'Tanyakan sesuatu...',
-                    hintStyle:
-                        TextStyle(color: isDark ? Colors.white54 : Colors.grey),
-                    border: InputBorder.none,
-                    filled: false,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 16)),
-                onSubmitted: _handleQuery,
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _queryController,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.35,
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'ai_chat_input_hint'.tr,
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        color: isDark
+                            ? AppColors.textSecondaryDark.withOpacity(0.75)
+                            : AppColors.textHint,
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
+                    ),
+                    onSubmitted: _handleQuery,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () => _handleQuery(_queryController.text),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: sendBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      CupertinoIcons.arrow_up,
+                      color: sendFg,
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).primaryColor,
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              onPressed: () => _handleQuery(_queryController.text),
-              icon: Icon(CupertinoIcons.paperplane_fill,
-                  color: Colors.white, size: 20),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -6741,8 +6874,7 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
       if (mounted) {
         setState(() {
           _messages.add({
-            'text':
-                'Maaf, asisten AI sedang mengalami gangguan atau limit pada layanan. Silakan coba kembali beberapa saat lagi atau periksa konfigurasi kunci API Anda di pengaturan.',
+            'text': 'ai_chat_error'.tr,
             'isAI': true,
           });
           _isLoading = false;
@@ -6869,7 +7001,3 @@ class _BouncingScaleButtonState extends State<_BouncingScaleButton> {
     );
   }
 }
-
-
-
-
