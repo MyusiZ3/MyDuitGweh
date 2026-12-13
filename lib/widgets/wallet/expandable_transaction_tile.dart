@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../models/transaction_model.dart';
 import '../../models/wallet_model.dart';
 import '../../utils/app_theme.dart';
+import '../../l10n/app_strings.dart';
 import '../../utils/currency_formatter.dart';
 
 class ExpandableTransactionTile extends StatefulWidget {
@@ -100,7 +101,7 @@ class _ExpandableTransactionTileState
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        t.category,
+                        t.category.trCategory,
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,

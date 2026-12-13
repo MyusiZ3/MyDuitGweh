@@ -11,6 +11,7 @@ import '../models/transaction_model.dart';
 import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/category_matcher.dart';
 
@@ -434,7 +435,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       iconColor: _selectedCategory == null
                           ? textSecondary
                           : activeColor,
-                      label: _selectedCategory ??
+                      label: _selectedCategory?.trCategory ??
                           (isEn ? 'Select category' : 'Pilih kategori'),
                       isPlaceholder: _selectedCategory == null,
                       textPrimary: textPrimary,
@@ -888,7 +889,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                       const SizedBox(width: 14),
                                       Expanded(
                                         child: Text(
-                                          category,
+                                          category.trCategory,
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: isSelected

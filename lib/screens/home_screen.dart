@@ -17,6 +17,7 @@ import '../services/debt_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 import 'main_nav.dart';
 import 'add_transaction_screen.dart';
 import 'notifications_screen.dart';
@@ -532,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 return const ShimmerHomeScreen();
               }
               if (!snapshot.hasData) {
-                return const Center(child: Text('Tidak ada data'));
+                return Center(child: Text('common_no_data'.tr));
               }
 
               final wallets = snapshot.data!;
@@ -648,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(24, 32, 24, 12),
                             child: Text(
-                              'Daftar Dompet',
+                              'home_wallet_list_title'.tr,
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,

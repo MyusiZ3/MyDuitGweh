@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/transaction_model.dart';
 import '../utils/app_theme.dart';
+import '../l10n/app_strings.dart';
 import '../utils/currency_formatter.dart';
 
 class TransactionCard extends StatelessWidget {
@@ -78,7 +79,7 @@ class TransactionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  transaction.category,
+                  transaction.category.trCategory,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

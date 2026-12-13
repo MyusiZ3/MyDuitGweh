@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../utils/app_theme.dart';
+import '../l10n/app_strings.dart';
 
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
@@ -45,37 +46,32 @@ class HelpScreen extends StatelessWidget {
 
     final guides = [
       (
-        title: 'Cara Menambahkan Transaksi',
-        desc:
-            'Ketuk tombol Tambah atau scan struk. Pilih jenis transaksi (Pengeluaran, Pemasukan, atau Transfer), masukkan nominal dan kategori, lalu simpan.',
+        title: 'help_g1_title'.tr,
+        desc: 'help_g1_desc'.tr,
         icon: CupertinoIcons.plus_circle_fill,
         color: isDark ? AppColors.pastelLime : const Color(0xFF4F46E5),
       ),
       (
-        title: 'Scan Struk Otomatis (AI)',
-        desc:
-            'Gunakan tombol Scan untuk memfoto struk belanja. Teknologi OCR AI otomatis mendeteksi nominal total dan kategori transaksi.',
+        title: 'help_g2_title'.tr,
+        desc: 'help_g2_desc'.tr,
         icon: CupertinoIcons.viewfinder,
         color: isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8),
       ),
       (
-        title: 'Dompet Bersama & Kolaborasi',
-        desc:
-            'Buat atau gabung dompet kolaborasi untuk mencatat transaksi secara transparan bersama pasangan, keluarga, atau tim.',
+        title: 'help_g3_title'.tr,
+        desc: 'help_g3_desc'.tr,
         icon: CupertinoIcons.person_2_fill,
         color: isDark ? AppColors.pastelSky : const Color(0xFF0284C7),
       ),
       (
-        title: 'Kode Undangan 6-Digit',
-        desc:
-            'Buka kartu dompet bersama di tab Collab, salin kode unik 6-digit, lalu bagikan kepada anggota yang ingin diundang.',
+        title: 'help_g4_title'.tr,
+        desc: 'help_g4_desc'.tr,
         icon: CupertinoIcons.ticket_fill,
         color: isDark ? AppColors.pastelAmber : const Color(0xFFD97706),
       ),
       (
-        title: 'Kunci Sidik Jari / Wajah',
-        desc:
-            'Aktifkan opsi Biometrik di menu Profil untuk mengamankan akses aplikasi MyDuitGweh.',
+        title: 'help_g5_title'.tr,
+        desc: 'help_g5_desc'.tr,
         icon: CupertinoIcons.lock_shield_fill,
         color: isDark ? AppColors.pastelMint : const Color(0xFF059669),
       ),
@@ -86,7 +82,7 @@ class HelpScreen extends StatelessWidget {
       appBar: AppBar(
         centerTitle: true,
         title: Text(
-          'Bantuan & Dukungan',
+          'help_title'.tr,
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 17,
@@ -135,9 +131,9 @@ class HelpScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Pusat Bantuan',
-                          style: TextStyle(
+                        Text(
+                          'help_hero_title'.tr,
+                          style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
@@ -146,7 +142,7 @@ class HelpScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Panduan ringkas penggunaan fitur MyDuitGweh.',
+                          'help_hero_sub'.tr,
                           style: TextStyle(
                             fontSize: 12.5,
                             color: Colors.white.withOpacity(0.88),
@@ -165,7 +161,7 @@ class HelpScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 10),
               child: Text(
-                'PANDUAN FITUR',
+                'help_section_guides'.tr,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -269,7 +265,7 @@ class HelpScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'Butuh Bantuan Lebih Lanjut?',
+                        'help_support_title'.tr,
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,
@@ -281,7 +277,7 @@ class HelpScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Tim dukungan kami siap membantu kendala teknis atau pertanyaan terkait akunmu.',
+                    'help_support_sub'.tr,
                     style: TextStyle(
                       fontSize: 13,
                       color: textSecondary,
@@ -306,9 +302,9 @@ class HelpScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: const Text(
-                        'Kirim Email ke Support',
-                        style: TextStyle(
+                      child: Text(
+                        'help_support_btn'.tr,
+                        style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                         ),

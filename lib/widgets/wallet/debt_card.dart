@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../models/debt_model.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
+import '../../l10n/app_strings.dart';
 
 import '../notched_section_card.dart';
 
@@ -37,14 +38,18 @@ class DebtCard extends StatelessWidget {
               Navigator.pop(sheetCtx);
               onIncrease();
             },
-            child: Text('Tambah Nominal ${debt.isUtang ? 'Hutang' : 'Piutang'}'),
+            child: Text(debt.isUtang
+                ? 'debt_add_payable'.tr
+                : 'debt_add_receivable'.tr),
           ),
           CupertinoActionSheetAction(
             onPressed: () {
               Navigator.pop(sheetCtx);
               onEdit();
             },
-            child: Text('Edit ${debt.isUtang ? 'Hutang' : 'Piutang'}'),
+            child: Text(debt.isUtang
+                ? 'debt_edit_payable'.tr
+                : 'debt_edit_receivable'.tr),
           ),
           CupertinoActionSheetAction(
             isDestructiveAction: true,
@@ -52,12 +57,12 @@ class DebtCard extends StatelessWidget {
               Navigator.pop(sheetCtx);
               onDelete();
             },
-            child: const Text('Hapus Catatan'),
+            child: Text('debt_delete_record'.tr),
           ),
         ],
         cancelButton: CupertinoActionSheetAction(
           onPressed: () => Navigator.pop(sheetCtx),
-          child: const Text('Batal'),
+          child: Text('common_cancel'.tr),
         ),
       ),
     );
@@ -128,7 +133,10 @@ class DebtCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Sisa: ${CurrencyFormatter.formatCurrency(remaining)}',
+                            'debt_remaining'.trParams({
+                              'amount':
+                                  CurrencyFormatter.formatCurrency(remaining),
+                            }),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -166,7 +174,7 @@ class DebtCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(100),
                           ),
                           child: Text(
-                            remaining <= 0 ? 'LUNAS' : 'BELUM LUNAS',
+                            remaining <= 0 ? 'debt_paid'.tr : 'debt_unpaid'.tr,
                             style: TextStyle(
                               fontSize: 8.5,
                               fontWeight: FontWeight.w800,
@@ -198,7 +206,7 @@ class DebtCard extends StatelessWidget {
                     Expanded(
                       child: DebtActionButton(
                         icon: CupertinoIcons.info,
-                        label: 'Detail',
+                        label: 'common_detail'.tr,
                         onTap: onTap,
                         color: subTextColor,
                       ),
@@ -207,7 +215,7 @@ class DebtCard extends StatelessWidget {
                     Expanded(
                       child: DebtActionButton(
                         icon: CupertinoIcons.add,
-                        label: 'Bayar',
+                        label: 'common_pay'.tr,
                         onTap: onPay ?? onIncrease,
                         color: accentColor,
                       ),
@@ -216,7 +224,7 @@ class DebtCard extends StatelessWidget {
                     Expanded(
                       child: DebtActionButton(
                         icon: CupertinoIcons.ellipsis,
-                        label: 'Opsi',
+                        label: 'common_options'.tr,
                         onTap: () => _showDebtOptions(context),
                         color: subTextColor,
                       ),

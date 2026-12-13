@@ -10,6 +10,7 @@ import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 import '../utils/debouncer.dart';
 import '../widgets/bottom_sheets/create_wallet_sheet.dart';
 import '../widgets/wallet/slidable_delete_tile.dart';
@@ -195,7 +196,7 @@ class ColabScreenState extends State<ColabScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'TOTAL DANA BERSAMA',
+                  'colab_total_balance'.tr,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
@@ -229,7 +230,7 @@ class ColabScreenState extends State<ColabScreen> {
               borderRadius: BorderRadius.circular(100),
             ),
             child: Text(
-              '$walletCount Dompet',
+              'wallet_count'.trParams({'count': '$walletCount'}),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -255,7 +256,7 @@ class ColabScreenState extends State<ColabScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Kolaborasi',
+                    'colab_title'.tr,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 24,
@@ -287,7 +288,7 @@ class ColabScreenState extends State<ColabScreen> {
         children: [
           _buildCircularIconButton(
             icon: _isSearchOpen ? CupertinoIcons.xmark : CupertinoIcons.search,
-            tooltip: 'Cari',
+            tooltip: 'common_search'.tr,
             onPressed: () {
               setState(() {
                 _isSearchOpen = !_isSearchOpen;
@@ -302,13 +303,13 @@ class ColabScreenState extends State<ColabScreen> {
           ),
           _buildCircularIconButton(
             icon: CupertinoIcons.person_badge_plus,
-            tooltip: 'Gabung Pakai Kode',
+            tooltip: 'colab_join_tooltip'.tr,
             onPressed: _showJoinWalletDialog,
             isDark: isDark,
           ),
           _buildCircularIconButton(
             icon: CupertinoIcons.plus,
-            tooltip: 'Buat Dompet Bersama',
+            tooltip: 'colab_create_tooltip'.tr,
             onPressed: () => showCreateWalletSheet(context),
             isDark: isDark,
             isPrimaryAccent: true,
@@ -386,7 +387,7 @@ class ColabScreenState extends State<ColabScreen> {
             if (mounted) setState(() => _searchQuery = val.toLowerCase());
           }),
           decoration: InputDecoration(
-            hintText: 'Cari dompet kolaborasi...',
+            hintText: 'colab_search_hint'.tr,
             hintStyle: TextStyle(
               color: mutedColor,
               fontSize: 13.5,
@@ -452,7 +453,7 @@ class ColabScreenState extends State<ColabScreen> {
               const SizedBox(height: 22),
               Text(
                 isSearchEmpty
-                    ? 'Dompet Tidak Ditemukan'
+                    ? 'colab_not_found_title'.tr
                     : ToneManager.t('colab_empty_title'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -465,7 +466,7 @@ class ColabScreenState extends State<ColabScreen> {
               const SizedBox(height: 8),
               Text(
                 isSearchEmpty
-                    ? 'Coba kata kunci lain atau hapus filter pencarian.'
+                    ? 'colab_not_found_msg'.tr
                     : ToneManager.t('colab_empty_msg'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -482,9 +483,9 @@ class ColabScreenState extends State<ColabScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _showJoinWalletDialog,
                     icon: const Icon(CupertinoIcons.person_badge_plus, size: 18),
-                    label: const Text(
-                      'Gabung Pakai Kode',
-                      style: TextStyle(
+                    label: Text(
+                      'colab_join_btn'.tr,
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -510,9 +511,9 @@ class ColabScreenState extends State<ColabScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => showCreateWalletSheet(context),
                     icon: const Icon(CupertinoIcons.plus, size: 18),
-                    label: const Text(
-                      'Buat Dompet Bersama',
-                      style: TextStyle(
+                    label: Text(
+                      'colab_create_btn'.tr,
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -593,7 +594,7 @@ class ColabScreenState extends State<ColabScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Gabung Dompet',
+                            'colab_join_sheet_title'.tr,
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -603,7 +604,7 @@ class ColabScreenState extends State<ColabScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Masukkan 6 digit kode undangan dari pemilik dompet',
+                            'colab_join_sheet_sub'.tr,
                             style: TextStyle(
                               fontSize: 12.5,
                               color: textSecondary,
@@ -667,7 +668,7 @@ class ColabScreenState extends State<ColabScreen> {
                             final code = codeController.text.trim().toUpperCase();
                             if (code.length < 6) {
                               UIHelper.showErrorSnackBar(
-                                  sbCtx, 'Kode undangan harus 6 karakter');
+                                  sbCtx, 'colab_join_err_len'.tr);
                               return;
                             }
                             setModalState(() => isChecking = true);
@@ -679,11 +680,11 @@ class ColabScreenState extends State<ColabScreen> {
                                 Navigator.pop(sbCtx);
                                 if (mounted) {
                                   UIHelper.showSuccessSnackBar(
-                                      context, 'Berhasil bergabung ke dompet');
+                                      context, 'colab_join_success'.tr);
                                 }
                               } else {
-                                UIHelper.showErrorSnackBar(sbCtx,
-                                    'Kode tidak valid atau kamu sudah bergabung');
+                                UIHelper.showErrorSnackBar(
+                                    sbCtx, 'colab_join_invalid'.tr);
                                 setModalState(() => isChecking = false);
                               }
                             } catch (e) {
@@ -717,9 +718,9 @@ class ColabScreenState extends State<ColabScreen> {
                                   : Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Gabung Sekarang',
-                            style: TextStyle(
+                        : Text(
+                            'colab_join_submit'.tr,
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
@@ -919,7 +920,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${widget.wallet.members.length} Anggota',
+                              'wallet_members_count'.trParams({
+                                'count': '${widget.wallet.members.length}',
+                              }),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: textSecondary,
@@ -1002,7 +1005,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'ANGGOTA',
+                'colab_members_header'.tr,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
@@ -1026,7 +1029,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                             Clipboard.setData(ClipboardData(text: inviteCode));
                             HapticFeedback.lightImpact();
                             UIHelper.showSuccessSnackBar(
-                                context, 'Kode $inviteCode disalin');
+                              context,
+                              'colab_code_copied'.trParams({'code': inviteCode}),
+                            );
                           },
                           borderRadius: BorderRadius.circular(100),
                           child: Padding(
@@ -1072,7 +1077,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                                   size: 12, color: skyAccent),
                               const SizedBox(width: 5),
                               Text(
-                                'Undang',
+                                'colab_invite_btn'.tr,
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
@@ -1125,9 +1130,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      'Buka Chat',
-                      style: TextStyle(
+                    child: Text(
+                      'colab_open_chat'.tr,
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.2,
@@ -1233,7 +1238,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                 ],
                 Flexible(
                   child: Text(
-                    isMe ? '$name (Kamu)' : name,
+                    isMe ? '$name (${'common_you'.tr})' : name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1296,8 +1301,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                 ),
                 child: Text(
                   _showAllMembers
-                      ? 'Lebih Sedikit'
-                      : '+${members.length - limit} Lainnya',
+                      ? 'common_less'.tr
+                      : 'common_more'
+                          .trParams({'count': '${members.length - limit}'}),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -1330,7 +1336,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'RIWAYAT TRANSAKSI',
+              'colab_tx_header'.tr,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
@@ -1339,7 +1345,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
               ),
             ),
             Text(
-              '20 Terbaru',
+              'colab_tx_latest'.tr,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -1368,7 +1374,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                     Icon(CupertinoIcons.tray, size: 26, color: textSecondary),
                     const SizedBox(height: 8),
                     Text(
-                      'Belum ada transaksi',
+                      'colab_tx_empty'.tr,
                       style: TextStyle(
                         color: textSecondary,
                         fontSize: 12.5,
@@ -1452,7 +1458,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  txn.category,
+                                  txn.category.trCategory,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -1559,7 +1565,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Undang Anggota',
+                            'colab_invite_title'.tr,
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -1569,7 +1575,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Masukkan email teman yang sudah terdaftar di MyDuitGweh',
+                            'colab_invite_sub'.tr,
                             style: TextStyle(
                               fontSize: 12.5,
                               color: textSecondary,
@@ -1676,9 +1682,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                                   : Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Kirim Undangan',
-                            style: TextStyle(
+                        : Text(
+                            'colab_invite_send'.tr,
+                            style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
                             ),

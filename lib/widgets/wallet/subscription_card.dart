@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../models/subscription_model.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
+import '../../l10n/app_strings.dart';
 
 import '../notched_section_card.dart';
 
@@ -112,7 +113,8 @@ class SubscriptionCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Jatuh tempo: Tanggal ${subscription.dueDay}',
+                            'sub_due_day'
+                                .trParams({'day': '${subscription.dueDay}'}),
                             style: TextStyle(
                               fontSize: 12,
                               color: subTextColor,
@@ -136,7 +138,7 @@ class SubscriptionCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '/ bulan',
+                          'sub_per_month'.tr,
                           style: TextStyle(
                             fontSize: 11,
                             color: subTextColor,
@@ -171,7 +173,7 @@ class SubscriptionCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            isPaid ? 'Lunas Bulan Ini' : 'Belum Bayar',
+                            isPaid ? 'sub_paid_month'.tr : 'sub_unpaid'.tr,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -204,9 +206,9 @@ class SubscriptionCard extends StatelessWidget {
                             HapticFeedback.mediumImpact();
                             onPay();
                           },
-                          child: const Text(
-                            'Bayar',
-                            style: TextStyle(
+                          child: Text(
+                            'common_pay'.tr,
+                            style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),

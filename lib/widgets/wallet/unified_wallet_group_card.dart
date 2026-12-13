@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../models/wallet_model.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/app_theme.dart';
+import '../../l10n/app_strings.dart';
 import '../notched_section_card.dart';
 
 class UnifiedWalletGroupCard extends StatelessWidget {
@@ -50,7 +51,9 @@ class UnifiedWalletGroupCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isColab ? 'TOTAL DOMPET BERSAMA' : 'TOTAL DOMPET PRIBADI',
+                        isColab
+                            ? 'wallet_total_shared'.tr
+                            : 'wallet_total_personal'.tr,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -89,7 +92,7 @@ class UnifiedWalletGroupCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
-                    '${wallets.length} Dompet',
+                    'wallet_count'.trParams({'count': '${wallets.length}'}),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -187,20 +190,25 @@ class WalletRowItem extends StatelessWidget {
 
   String? get _subtitle {
     if (wallet.isDebt) {
-      final label = wallet.debtType == 'payable' ? 'Hutang' : 'Piutang';
+      final label = wallet.debtType == 'payable'
+          ? 'wallet_type_payable'.tr
+          : 'wallet_type_receivable'.tr;
       final name = wallet.debtorName?.isNotEmpty == true
           ? ' · ${wallet.debtorName}'
           : '';
       return '$label$name';
     }
-    if (wallet.isColab) return '${wallet.members.length} Anggota';
+    if (wallet.isColab) {
+      return 'wallet_members_count'
+          .trParams({'count': '${wallet.members.length}'});
+    }
     switch (wallet.type) {
       case 'bank':
-        return 'Bank';
+        return 'wallet_type_bank'.tr;
       case 'cash':
-        return 'Tunai';
+        return 'wallet_type_cash'.tr;
       case 'e-wallet':
-        return 'E-Wallet';
+        return 'wallet_type_ewallet'.tr;
       default:
         return null;
     }

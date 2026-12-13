@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../utils/app_theme.dart';
+import '../l10n/app_strings.dart';
 import '../services/update_service.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -25,7 +26,7 @@ class AboutScreen extends StatelessWidget {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          'Tentang Aplikasi',
+          'about_title'.tr,
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 17,
@@ -123,7 +124,7 @@ class AboutScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Versi',
+                            'about_version'.tr,
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -179,7 +180,7 @@ class AboutScreen extends StatelessWidget {
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            'Cek Update',
+                                            'about_check_update'.tr,
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
@@ -217,7 +218,7 @@ class AboutScreen extends StatelessWidget {
                           color: lavenderAccent, size: 18),
                       const SizedBox(width: 8),
                       Text(
-                        'Misi Kami',
+                        'about_mission_title'.tr,
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,
@@ -229,7 +230,7 @@ class AboutScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Membantu mengelola keuangan secara bijak, memantau cashflow harian dengan cermat, serta mencapai tujuan finansial lewat pengalaman aplikasi yang bersih dan cepat.',
+                    'about_mission_desc'.tr,
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.5,
@@ -253,7 +254,7 @@ class AboutScreen extends StatelessWidget {
                           color: amberAccent, size: 18),
                       const SizedBox(width: 8),
                       Text(
-                        'Fitur & Pembaharuan Terbaru',
+                        'about_whats_new'.tr,
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,
@@ -267,25 +268,22 @@ class AboutScreen extends StatelessWidget {
                   _buildChangelogItem(
                     context,
                     dotColor: lavenderAccent,
-                    title: 'Archen AI Financial Assistant',
-                    desc:
-                        'Analisis transaksi otomatis dan saran penghematan pintar.',
+                    title: 'about_c1_title'.tr,
+                    desc: 'about_c1_desc'.tr,
                   ),
                   const SizedBox(height: 10),
                   _buildChangelogItem(
                     context,
                     dotColor: skyAccent,
-                    title: 'Scan Struk OCR Instan',
-                    desc:
-                        'Foto nota belanja dan catat pengeluaran tanpa mengetik manual.',
+                    title: 'about_c2_title'.tr,
+                    desc: 'about_c2_desc'.tr,
                   ),
                   const SizedBox(height: 10),
                   _buildChangelogItem(
                     context,
                     dotColor: mintAccent,
-                    title: 'Desain Neutral Zinc & Neo-Pastel',
-                    desc:
-                        'Tampilan bersih dengan dukungan Dark & Light Mode serta optimasi performa.',
+                    title: 'about_c3_title'.tr,
+                    desc: 'about_c3_desc'.tr,
                   ),
                 ],
               ),
@@ -316,7 +314,7 @@ class AboutScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'Pengembang',
+                            'about_developer'.tr,
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,
@@ -360,7 +358,7 @@ class AboutScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'Teknologi',
+                            'about_tech'.tr,
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,
@@ -408,7 +406,7 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hak Cipta Dilindungi Undang-Undang',
+                  'about_rights'.tr,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
