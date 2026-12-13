@@ -226,482 +226,513 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
   }
 
+  Color _activeSemanticColor(bool isDark) {
+    if (_selectedType == 'expense') {
+      return isDark ? AppColors.pastelCoral : const Color(0xFFDC2626);
+    }
+    if (_selectedType == 'income') {
+      return isDark ? AppColors.pastelMint : const Color(0xFF047857);
+    }
+    return isDark ? AppColors.pastelSky : const Color(0xFF0369A1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    final sectionColor = isDark ? const Color(0xFF27272A) : Colors.white;
-    final backgroundColor =
-        isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.05);
+    final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+    final cardBg = isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final activeColor = _activeSemanticColor(isDark);
 
-    final Color activeColor = _selectedType == 'expense'
-        ? AppColors.expense
-        : (_selectedType == 'income'
-            ? AppColors.income
-            : AppColors.pastelBlue);
+    final sourceWalletName = _selectedWalletId == null
+        ? (_selectedType == 'transfer'
+            ? (isEn ? 'Select source wallet' : 'Pilih dompet asal')
+            : (isEn ? 'Select wallet' : 'Pilih dompet'))
+        : _wallets
+            .firstWhere(
+              (w) => w.id == _selectedWalletId,
+              orElse: () => WalletModel(
+                id: '',
+                walletName: _selectedType == 'transfer'
+                    ? (isEn ? 'Select source wallet' : 'Pilih dompet asal')
+                    : (isEn ? 'Select wallet' : 'Pilih dompet'),
+                type: '',
+                balance: 0,
+                owner: '',
+                createdAt: DateTime.now(),
+                members: [],
+              ),
+            )
+            .walletName;
+
+    final targetWalletName = _targetWalletId == null
+        ? (isEn ? 'Select destination wallet' : 'Pilih dompet tujuan')
+        : _wallets
+            .firstWhere(
+              (w) => w.id == _targetWalletId,
+              orElse: () => WalletModel(
+                id: '',
+                walletName: isEn
+                    ? 'Select destination wallet'
+                    : 'Pilih dompet tujuan',
+                type: '',
+                balance: 0,
+                owner: '',
+                createdAt: DateTime.now(),
+                members: [],
+              ),
+            )
+            .walletName;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(context).viewInsets.bottom +
-              (bottomPadding > 0 ? bottomPadding : 32)),
+        20,
+        12,
+        20,
+        MediaQuery.of(context).viewInsets.bottom +
+            (bottomPadding > 0 ? bottomPadding + 12 : 24),
+      ),
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: sheetBg,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle bar
+            // Drag handle
             Center(
               child: Container(
-                width: 36,
+                width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : Colors.black12,
+                  color: isDark
+                      ? const Color(0xFF3F3F46)
+                      : const Color(0xFFD4D4D8),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
-            Text('Tambah Transaksi',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-                )),
-            const SizedBox(height: 20),
-
-            // Type toggle
-            _buildTypeToggle(),
-            const SizedBox(height: 20),
-
-            // Amount
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: sectionColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: borderColor),
-              ),
-              child: TextField(
-                controller: _amountController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -1,
-                  color: activeColor,
-                ),
-                decoration: InputDecoration(
-                  hintText: '0',
-                  hintStyle: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1,
-                    color: activeColor.withOpacity(0.3),
+            // Header Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  isEn ? 'Add Transaction' : 'Tambah Transaksi',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: textPrimary,
                   ),
-                  prefixIcon: Container(
-                    width: 42,
-                    alignment: Alignment.centerLeft,
-                    child: Text('Rp',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1,
-                          color: activeColor,
-                        )),
-                  ),
-                  prefixIconConstraints:
-                      const BoxConstraints(minWidth: 0, minHeight: 0),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                  isDense: true,
                 ),
-              ),
+                IconButton(
+                  tooltip: isEn ? 'Close' : 'Tutup',
+                  icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 22),
+                  color: textSecondary,
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
             ),
+            const SizedBox(height: 12),
+
+            // Type segmented control
+            _buildTypeToggle(isDark, isEn),
             const SizedBox(height: 16),
 
-            // Category selector (Searchable)
-            if (_selectedType != 'transfer') ...[
-              InkWell(
-                onTap: _showCategoryPicker,
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  decoration: BoxDecoration(
-                    color: sectionColor,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: borderColor),
+            // Amount card with visible label
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEn ? 'Amount' : 'Nominal',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textSecondary,
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: (_selectedCategory == null
-                                  ? (isDark
-                                      ? const Color(0xFFA1A1AA)
-                                      : const Color(0xFF71717A))
-                                  : activeColor)
-                              .withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          _selectedCategory == null
-                              ? CupertinoIcons.square_grid_2x2
-                              : TransactionCategory.getIconForCategory(
-                                  _selectedCategory!),
-                          color: _selectedCategory == null
-                              ? (isDark
-                                  ? const Color(0xFFA1A1AA)
-                                  : const Color(0xFF71717A))
-                              : activeColor,
-                          size: 20,
-                        ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _amountController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.0,
+                      color: activeColor,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '0',
+                      hintStyle: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.0,
+                        color: textSecondary.withOpacity(0.45),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.only(right: 8),
                         child: Text(
-                          _selectedCategory ?? 'Pilih Kategori',
+                          'Rp',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: _selectedCategory == null
-                                ? FontWeight.w500
-                                : FontWeight.w700,
-                            color: _selectedCategory == null
-                                ? (isDark
-                                    ? const Color(0xFFA1A1AA)
-                                    : const Color(0xFF71717A))
-                                : (isDark
-                                    ? Colors.white
-                                    : const Color(0xFF1C1C1E)),
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.8,
+                            color: activeColor,
                           ),
                         ),
                       ),
-                      Icon(CupertinoIcons.chevron_right,
-                          size: 20,
-                          color: isDark ? Colors.white38 : Colors.black38),
-                    ],
+                      prefixIconConstraints:
+                          const BoxConstraints(minWidth: 0, minHeight: 0),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      isDense: true,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // Wallet selector (Searchable) - "Dari Dompet" if transfer
-            InkWell(
-              onTap: () => _showWalletPicker(isSource: true),
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                decoration: BoxDecoration(
-                  color: sectionColor,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.income.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.creditcard,
-                        color: AppColors.income,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        _selectedWalletId == null
-                            ? (_selectedType == 'transfer'
-                                ? 'Pilih Dompet Asal'
-                                : 'Pilih Dompet')
-                            : _wallets
-                                .firstWhere((w) => w.id == _selectedWalletId,
-                                    orElse: () => WalletModel(
-                                        id: '',
-                                        walletName: _selectedType == 'transfer'
-                                            ? 'Pilih Dompet Asal'
-                                            : 'Pilih Dompet',
-                                        type: '',
-                                        balance: 0,
-                                        owner: '',
-                                        createdAt: DateTime.now(),
-                                        members: []))
-                                .walletName,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: _selectedWalletId == null
-                              ? FontWeight.w500
-                              : FontWeight.w700,
-                          color: _selectedWalletId == null
-                              ? (isDark
-                                  ? const Color(0xFFA1A1AA)
-                                  : const Color(0xFF71717A))
-                              : (isDark
-                                  ? Colors.white
-                                  : const Color(0xFF1C1C1E)),
-                        ),
-                      ),
-                    ),
-                    Icon(CupertinoIcons.chevron_right,
-                        size: 20,
-                        color: isDark ? Colors.white38 : Colors.black38),
-                  ],
-                ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
 
-            // Target Wallet selector (only if type is transfer)
-            if (_selectedType == 'transfer') ...[
-              InkWell(
-                onTap: () => _showWalletPicker(isSource: false),
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  decoration: BoxDecoration(
-                    color: sectionColor,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: borderColor),
+            // Grouped Details Card (AppliQ Style: Category, Wallet(s), Note)
+            Material(
+              color: cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: borderColor, width: 0.8),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_selectedType != 'transfer') ...[
+                    _buildSelectorRow(
+                      icon: _selectedCategory == null
+                          ? CupertinoIcons.square_grid_2x2
+                          : TransactionCategory.getIconForCategory(
+                              _selectedCategory!),
+                      iconColor: _selectedCategory == null
+                          ? textSecondary
+                          : activeColor,
+                      label: _selectedCategory ??
+                          (isEn ? 'Select category' : 'Pilih kategori'),
+                      isPlaceholder: _selectedCategory == null,
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                      onTap: _showCategoryPicker,
+                    ),
+                    Divider(
+                      height: 1,
+                      thickness: 0.8,
+                      indent: 50,
+                      color: borderColor,
+                    ),
+                  ],
+                  _buildSelectorRow(
+                    icon: CupertinoIcons.creditcard,
+                    iconColor: isDark
+                        ? AppColors.pastelMint
+                        : const Color(0xFF047857),
+                    label: sourceWalletName,
+                    isPlaceholder: _selectedWalletId == null,
+                    trailingHint: _selectedType == 'transfer'
+                        ? (isEn ? 'From' : 'Asal')
+                        : null,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                    onTap: () => _showWalletPicker(isSource: true),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.income.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.creditcard_fill,
-                          color: AppColors.income,
+                  if (_selectedType == 'transfer') ...[
+                    Divider(
+                      height: 1,
+                      thickness: 0.8,
+                      indent: 50,
+                      color: borderColor,
+                    ),
+                    _buildSelectorRow(
+                      icon: CupertinoIcons.creditcard_fill,
+                      iconColor: isDark
+                          ? AppColors.pastelSky
+                          : const Color(0xFF0369A1),
+                      label: targetWalletName,
+                      isPlaceholder: _targetWalletId == null,
+                      trailingHint: isEn ? 'To' : 'Tujuan',
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                      onTap: () => _showWalletPicker(isSource: false),
+                    ),
+                  ],
+                  Divider(
+                    height: 1,
+                    thickness: 0.8,
+                    indent: 50,
+                    color: borderColor,
+                  ),
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          CupertinoIcons.doc_text,
                           size: 20,
+                          color: textSecondary,
                         ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          _targetWalletId == null
-                              ? 'Pilih Dompet Tujuan'
-                              : _wallets
-                                  .firstWhere((w) => w.id == _targetWalletId,
-                                      orElse: () => WalletModel(
-                                          id: '',
-                                          walletName: 'Pilih Dompet Tujuan',
-                                          type: '',
-                                          balance: 0,
-                                          owner: '',
-                                          createdAt: DateTime.now(),
-                                          members: []))
-                                  .walletName,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: _targetWalletId == null
-                                ? FontWeight.w500
-                                : FontWeight.w700,
-                            color: _targetWalletId == null
-                                ? (isDark
-                                    ? const Color(0xFFA1A1AA)
-                                    : const Color(0xFF71717A))
-                                : (isDark
-                                    ? Colors.white
-                                    : const Color(0xFF1C1C1E)),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: TextField(
+                            controller: _noteController,
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: isEn
+                                  ? 'Note (optional)'
+                                  : 'Catatan (opsional)',
+                              hintStyle: TextStyle(
+                                color: textSecondary,
+                                fontSize: 14.5,
+                              ),
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                            ),
                           ),
                         ),
-                      ),
-                      Icon(CupertinoIcons.chevron_right,
-                          size: 20,
-                          color: isDark ? Colors.white38 : Colors.black38),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // Note
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: sectionColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: borderColor),
-              ),
-              child: TextField(
-                controller: _noteController,
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-                  fontSize: 16,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Catatan (opsional)',
-                  hintStyle: TextStyle(
-                    color: isDark
-                        ? const Color(0xFFA1A1AA)
-                        : const Color(0xFF71717A),
-                  ),
-                  prefixIcon: Container(
-                    margin: const EdgeInsets.only(right: 14),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: (isDark
-                              ? const Color(0xFFA1A1AA)
-                              : const Color(0xFF71717A))
-                          .withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      CupertinoIcons.doc_text,
-                      color: isDark
-                          ? const Color(0xFFA1A1AA)
-                          : const Color(0xFF71717A),
-                      size: 20,
+                      ],
                     ),
                   ),
-                  prefixIconConstraints:
-                      const BoxConstraints(minWidth: 0, minHeight: 0),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
 
-            // Save button
+            // Save button (AppliQ Neo-Pastel Lime in dark / Obsidian in light)
             SizedBox(
               width: double.infinity,
-              height: 54,
+              height: 52,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _saveTransaction,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isDark
-                      ? const Color(0xFF27272A)
-                      : const Color(0xFF18181B),
-                  foregroundColor: Colors.white,
+                  backgroundColor:
+                      isDark ? AppColors.pastelLime : AppColors.surfaceDark,
+                  foregroundColor:
+                      isDark ? AppColors.textOnPastel : Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(100),
                   ),
                   elevation: 0,
                 ),
                 child: _isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white))
-                    : const Text('Simpan Transaksi',
-                        style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2)),
+                          strokeWidth: 2.5,
+                          color: isDark ? AppColors.textOnPastel : Colors.white,
+                        ),
+                      )
+                    : Text(
+                        isEn ? 'Save Transaction' : 'Simpan Transaksi',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
               ),
             ),
-            const SizedBox(height: 12),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTypeToggle() {
-    return Row(
-      children: [
-        Expanded(
-            child: _buildTypeButton('expense', 'Pengeluaran',
-                CupertinoIcons.arrow_down_circle, AppColors.expense)),
-        const SizedBox(width: 8),
-        Expanded(
-            child: _buildTypeButton('income', 'Pemasukan',
-                CupertinoIcons.arrow_up_circle, AppColors.income)),
-        const SizedBox(width: 8),
-        Expanded(
-            child: _buildTypeButton('transfer', 'Pindah Dana',
-                CupertinoIcons.arrow_right_arrow_left, AppColors.pastelBlue)),
-      ],
+  Widget _buildSelectorRow({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required bool isPlaceholder,
+    required Color textPrimary,
+    required Color textSecondary,
+    required VoidCallback onTap,
+    String? trailingHint,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Icon(icon, color: iconColor, size: 20),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight:
+                        isPlaceholder ? FontWeight.w500 : FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: isPlaceholder ? textSecondary : textPrimary,
+                  ),
+                ),
+              ),
+              if (trailingHint != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  trailingHint,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 16,
+                color: textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildTypeButton(
-      String type, String label, IconData icon, Color color) {
+  Widget _buildTypeToggle(bool isDark, bool isEn) {
+    final containerBg =
+        isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F5);
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: containerBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 0.8),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildTypeButton(
+              type: 'expense',
+              label: isEn ? 'Expense' : 'Pengeluaran',
+              icon: CupertinoIcons.arrow_up_right,
+              accentColor:
+                  isDark ? AppColors.pastelCoral : const Color(0xFFDC2626),
+              isDark: isDark,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildTypeButton(
+              type: 'income',
+              label: isEn ? 'Income' : 'Pemasukan',
+              icon: CupertinoIcons.arrow_down_left,
+              accentColor:
+                  isDark ? AppColors.pastelMint : const Color(0xFF047857),
+              isDark: isDark,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildTypeButton(
+              type: 'transfer',
+              label: isEn ? 'Transfer' : 'Transfer',
+              icon: CupertinoIcons.arrow_right_arrow_left,
+              accentColor:
+                  isDark ? AppColors.pastelSky : const Color(0xFF0369A1),
+              isDark: isDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTypeButton({
+    required String type,
+    required String label,
+    required IconData icon,
+    required Color accentColor,
+    required bool isDark,
+  }) {
     final isSelected = _selectedType == type;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _selectedType = type;
-        _selectedCategory = type == 'transfer' ? 'Pindah Dana' : null;
-      }),
+    final selectedBg = isDark ? accentColor : AppColors.surfaceDark;
+    final selectedFg = isDark ? AppColors.textOnPastel : Colors.white;
+    final unselectedFg =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _selectedType = type;
+          _selectedCategory = type == 'transfer' ? 'Pindah Dana' : null;
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        duration: const Duration(milliseconds: 180),
+        constraints: const BoxConstraints(minHeight: 42),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected
-              ? color.withOpacity(0.12)
-              : (isDark
-                  ? const Color(0xFF27272A)
-                  : const Color(0xFFF4F4F5)),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: isSelected
-                  ? color
-                  : (isDark
-                      ? Colors.white.withOpacity(0.05)
-                      : Colors.black.withOpacity(0.04)),
-              width: 1.5),
+          color: isSelected ? selectedBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon,
-                color: isSelected
-                    ? color
-                    : (isDark
-                        ? const Color(0xFFA1A1AA)
-                        : const Color(0xFF71717A)),
-                size: 16),
-            const SizedBox(width: 4),
+            Icon(
+              icon,
+              color: isSelected ? selectedFg : unselectedFg,
+              size: 14,
+            ),
+            const SizedBox(width: 5),
             Flexible(
-              child: Text(label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: isSelected
-                          ? color
-                          : (isDark
-                              ? const Color(0xFFA1A1AA)
-                              : const Color(0xFF71717A)),
-                      fontSize: 11)),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected ? selectedFg : unselectedFg,
+                  fontSize: 12,
+                  letterSpacing: -0.1,
+                ),
+              ),
             ),
           ],
         ),
@@ -711,9 +742,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   void _showCategoryPicker() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
     final categories = TransactionCategory.getCategoriesForType(_selectedType);
     final searchController = TextEditingController();
     List<String> filteredCategories = List.from(categories);
+    final activeColor = _activeSemanticColor(isDark);
+    final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
     showModalBottomSheet(
       context: context,
@@ -723,43 +762,57 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         final safeBottom = MediaQuery.of(context).padding.bottom;
         return StatefulBuilder(
           builder: (context, setModalState) => Container(
-            height: MediaQuery.of(context).size.height * 0.75,
+            height: MediaQuery.of(context).size.height * 0.72,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF18181B) : Colors.white,
+              color: sheetBg,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
+                  const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: Column(
               children: [
-                // iOS Drag Handle & Title
                 const SizedBox(height: 12),
                 Container(
-                  width: 36,
+                  width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.black12,
+                    color: isDark
+                        ? const Color(0xFF3F3F46)
+                        : const Color(0xFFD4D4D8),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'Pilih Kategori',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF1C1C1E),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isEn ? 'Select Category' : 'Pilih Kategori',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: textPrimary,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: isEn ? 'Close' : 'Tutup',
+                        icon: const Icon(CupertinoIcons.xmark_circle_fill,
+                            size: 22),
+                        color: textSecondary,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
 
-                // Search Bar
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: CupertinoSearchTextField(
                     controller: searchController,
-                    placeholder: 'Cari kategori...',
-                    style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF1C1C1E)),
+                    placeholder:
+                        isEn ? 'Search categories...' : 'Cari kategori...',
+                    style: TextStyle(color: textPrimary),
                     onChanged: (val) {
                       setModalState(() {
                         filteredCategories = categories
@@ -770,7 +823,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
 
                 Expanded(
                   child: filteredCategories.isEmpty
@@ -779,100 +832,92 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(CupertinoIcons.search,
-                                  size: 48,
-                                  color: isDark
-                                      ? Colors.white24
-                                      : Colors.black12),
-                              const SizedBox(height: 16),
+                                  size: 40, color: textSecondary),
+                              const SizedBox(height: 12),
                               Text(
                                 ToneManager.t('category_not_found'),
                                 style: TextStyle(
-                                    color: isDark
-                                        ? Colors.white38
-                                        : Colors.black38,
-                                    fontSize: 15),
+                                  color: textSecondary,
+                                  fontSize: 14,
+                                ),
                               ),
                             ],
                           ),
                         )
                       : ListView.separated(
                           padding: EdgeInsets.only(
-                            left: 16,
-                            right: 16,
+                            left: 20,
+                            right: 20,
                             bottom: safeBottom > 0 ? safeBottom + 24 : 24,
                           ),
                           itemCount: filteredCategories.length,
-                          separatorBuilder: (context, index) => Divider(
+                          separatorBuilder: (_, __) => Divider(
                             height: 1,
-                            indent: 50,
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.black.withOpacity(0.05),
+                            thickness: 0.8,
+                            indent: 34,
+                            color: borderColor,
                           ),
                           itemBuilder: (context, index) {
                             final category = filteredCategories[index];
                             final isSelected = _selectedCategory == category;
                             final iconData =
-                                TransactionCategory.getIconForCategory(category);
-                            final activeColor = _selectedType == 'expense'
-                                ? AppColors.expense
-                                : (_selectedType == 'income'
-                                    ? AppColors.income
-                                    : AppColors.pastelBlue);
+                                TransactionCategory.getIconForCategory(
+                                    category);
 
                             return InkWell(
                               onTap: () {
-                                HapticFeedback.lightImpact();
+                                HapticFeedback.selectionClick();
                                 setState(() => _selectedCategory = category);
                                 Navigator.pop(context);
                               },
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? activeColor.withOpacity(0.15)
-                                            : (isDark
-                                                ? const Color(0xFF27272A)
-                                                : const Color(0xFFF4F4F5)),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Icon(
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(minHeight: 50),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Icon(
                                         iconData,
                                         color: isSelected
                                             ? activeColor
-                                            : (isDark
-                                                ? const Color(0xFFA1A1AA)
-                                                : const Color(0xFF71717A)),
+                                            : textSecondary,
                                         size: 20,
                                       ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Text(
-                                        category,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w700
-                                              : FontWeight.w400,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF1C1C1E),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Text(
+                                          category,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: textPrimary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    if (isSelected)
-                                      Icon(
-                                        CupertinoIcons.checkmark_alt,
-                                        color: activeColor,
-                                        size: 20,
-                                      ),
-                                  ],
+                                      if (isSelected)
+                                        Container(
+                                          width: 22,
+                                          height: 22,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: isDark
+                                                ? Colors.white
+                                                : AppColors.surfaceDark,
+                                          ),
+                                          child: Icon(
+                                            CupertinoIcons.checkmark_alt,
+                                            size: 14,
+                                            color: isDark
+                                                ? AppColors.surfaceDark
+                                                : Colors.white,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
@@ -892,8 +937,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   void _showWalletPicker({bool isSource = true}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
     final searchController = TextEditingController();
     List<WalletModel> filteredWallets = List.from(_wallets);
+    final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final accentIconColor = isSource
+        ? (isDark ? AppColors.pastelMint : const Color(0xFF047857))
+        : (isDark ? AppColors.pastelSky : const Color(0xFF0369A1));
 
     showModalBottomSheet(
       context: context,
@@ -903,43 +958,60 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         final safeBottom = MediaQuery.of(context).padding.bottom;
         return StatefulBuilder(
           builder: (context, setModalState) => Container(
-            height: MediaQuery.of(context).size.height * 0.75,
+            height: MediaQuery.of(context).size.height * 0.72,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF18181B) : Colors.white,
+              color: sheetBg,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
+                  const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: Column(
               children: [
-                // iOS Drag Handle & Title
                 const SizedBox(height: 12),
                 Container(
-                  width: 36,
+                  width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.black12,
+                    color: isDark
+                        ? const Color(0xFF3F3F46)
+                        : const Color(0xFFD4D4D8),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  isSource ? 'Pilih Dompet Asal' : 'Pilih Dompet Tujuan',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF1C1C1E),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        isSource
+                            ? (isEn ? 'Select Source Wallet' : 'Pilih Dompet Asal')
+                            : (isEn
+                                ? 'Select Destination Wallet'
+                                : 'Pilih Dompet Tujuan'),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: textPrimary,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: isEn ? 'Close' : 'Tutup',
+                        icon: const Icon(CupertinoIcons.xmark_circle_fill,
+                            size: 22),
+                        color: textSecondary,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
 
-                // Search Bar
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: CupertinoSearchTextField(
                     controller: searchController,
-                    placeholder: 'Cari dompet...',
-                    style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF1C1C1E)),
+                    placeholder: isEn ? 'Search wallets...' : 'Cari dompet...',
+                    style: TextStyle(color: textPrimary),
                     onChanged: (val) {
                       setModalState(() {
                         filteredWallets = _wallets
@@ -951,7 +1023,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
 
                 Expanded(
                   child: filteredWallets.isEmpty
@@ -960,51 +1032,42 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(CupertinoIcons.creditcard,
-                                  size: 48,
-                                  color: isDark
-                                      ? Colors.white24
-                                      : Colors.black12),
-                              const SizedBox(height: 16),
+                                  size: 40, color: textSecondary),
+                              const SizedBox(height: 12),
                               Text(
                                 ToneManager.t('wallet_not_found'),
                                 style: TextStyle(
-                                    color: isDark
-                                        ? Colors.white38
-                                        : Colors.black38,
-                                    fontSize: 15),
+                                  color: textSecondary,
+                                  fontSize: 14,
+                                ),
                               ),
                             ],
                           ),
                         )
                       : ListView.separated(
                           padding: EdgeInsets.only(
-                            left: 16,
-                            right: 16,
+                            left: 20,
+                            right: 20,
                             bottom: safeBottom > 0 ? safeBottom + 24 : 24,
                           ),
                           itemCount: filteredWallets.length,
-                          separatorBuilder: (context, index) => Divider(
+                          separatorBuilder: (_, __) => Divider(
                             height: 1,
-                            indent: 50,
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.black.withOpacity(0.05),
+                            thickness: 0.8,
+                            indent: 34,
+                            color: borderColor,
                           ),
                           itemBuilder: (context, index) {
                             final wallet = filteredWallets[index];
                             final isSelected = isSource
                                 ? _selectedWalletId == wallet.id
                                 : _targetWalletId == wallet.id;
-                            final activeColor = isSource
-                                ? const Color(0xFF34D399)
-                                : AppColors.primary;
-
                             final isMostUsed = index == 0 &&
                                 (_usageMap[wallet.id] ?? 0) > 0;
 
                             return InkWell(
                               onTap: () {
-                                HapticFeedback.lightImpact();
+                                HapticFeedback.selectionClick();
                                 setState(() {
                                   if (isSource) {
                                     _selectedWalletId = wallet.id;
@@ -1014,111 +1077,106 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 });
                                 Navigator.pop(context);
                               },
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? activeColor.withOpacity(0.15)
-                                            : (isDark
-                                                ? const Color(0xFF27272A)
-                                                : const Color(0xFFF4F4F5)),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Icon(
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(minHeight: 56),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Icon(
                                         CupertinoIcons.creditcard_fill,
                                         color: isSelected
-                                            ? activeColor
-                                            : (isDark
-                                                ? const Color(0xFFA1A1AA)
-                                                : const Color(0xFF71717A)),
+                                            ? accentIconColor
+                                            : textSecondary,
                                         size: 20,
                                       ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Flexible(
-                                                child: Text(
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Wrap(
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              spacing: 8,
+                                              runSpacing: 4,
+                                              children: [
+                                                Text(
                                                   wallet.walletName,
                                                   style: TextStyle(
-                                                    fontSize: 16,
+                                                    fontSize: 15,
                                                     fontWeight: isSelected
                                                         ? FontWeight.w700
                                                         : FontWeight.w500,
-                                                    color: isDark
-                                                        ? Colors.white
-                                                        : const Color(
-                                                            0xFF1C1C1E),
+                                                    color: textPrimary,
                                                   ),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
                                                 ),
-                                              ),
-                                              if (isMostUsed) ...[
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
+                                                if (isMostUsed)
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
                                                       horizontal: 6,
-                                                      vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: isDark
-                                                        ? const Color(
-                                                            0xFF3F3F46)
-                                                        : const Color(
-                                                            0xFFE4E4E7),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            6),
-                                                  ),
-                                                  child: Text(
-                                                    'Sering dipakai',
-                                                    style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.w600,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
                                                       color: isDark
-                                                          ? const Color(
-                                                              0xFFA1A1AA)
+                                                          ? AppColors
+                                                              .surfaceVariantDark
                                                           : const Color(
-                                                              0xFF71717A),
+                                                              0xFFE4E4E7),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
+                                                    ),
+                                                    child: Text(
+                                                      isEn
+                                                          ? 'Most used'
+                                                          : 'Sering dipakai',
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: textSecondary,
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
                                               ],
-                                            ],
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            CurrencyFormatter.formatCurrency(
-                                                wallet.balance),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: isDark
-                                                  ? const Color(0xFFA1A1AA)
-                                                  : const Color(0xFF71717A),
                                             ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              CurrencyFormatter.formatCurrency(
+                                                  wallet.balance),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        Container(
+                                          width: 22,
+                                          height: 22,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: isDark
+                                                ? Colors.white
+                                                : AppColors.surfaceDark,
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (isSelected)
-                                      Icon(
-                                        CupertinoIcons.checkmark_alt,
-                                        color: activeColor,
-                                        size: 20,
-                                      ),
-                                  ],
+                                          child: Icon(
+                                            CupertinoIcons.checkmark_alt,
+                                            size: 14,
+                                            color: isDark
+                                                ? AppColors.surfaceDark
+                                                : Colors.white,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
