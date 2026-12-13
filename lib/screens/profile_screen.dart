@@ -1404,12 +1404,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
           width: 0.8,
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: (photoUrl != null && photoUrl.isNotEmpty)
-          ? Image(
-              image: ResizeImage(NetworkImage(photoUrl), width: 144),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Center(
+      child: ClipOval(
+        child: (photoUrl != null && photoUrl.isNotEmpty)
+            ? Image(
+                image: ResizeImage(NetworkImage(photoUrl), width: 144),
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? _textPrimaryDark : _textPrimaryLight,
+                    ),
+                  ),
+                ),
+              )
+            : Center(
                 child: Text(
                   initial,
                   style: TextStyle(
@@ -1419,17 +1432,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-            )
-          : Center(
-              child: Text(
-                initial,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? _textPrimaryDark : _textPrimaryLight,
-                ),
-              ),
-            ),
+      ),
     );
   }
 

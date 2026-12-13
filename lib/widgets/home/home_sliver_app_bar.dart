@@ -224,12 +224,28 @@ class HomeSliverAppBar extends StatelessWidget {
                 width: 1,
               ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: (user?.photoURL != null && user!.photoURL!.isNotEmpty)
-                ? Image(
-                    image: ResizeImage(NetworkImage(user!.photoURL!), width: 120),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Center(
+            child: ClipOval(
+              child: (user?.photoURL != null && user!.photoURL!.isNotEmpty)
+                  ? Image(
+                      image:
+                          ResizeImage(NetworkImage(user!.photoURL!), width: 120),
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Text(
+                          initial,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? AppColors.textPrimaryDark
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
                       child: Text(
                         initial,
                         style: TextStyle(
@@ -241,19 +257,7 @@ class HomeSliverAppBar extends StatelessWidget {
                         ),
                       ),
                     ),
-                  )
-                : Center(
-                    child: Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
+            ),
           ),
         ),
       ),
