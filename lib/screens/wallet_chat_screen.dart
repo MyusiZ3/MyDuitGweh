@@ -5,6 +5,7 @@ import '../services/firestore_service.dart';
 import '../models/chat_message_model.dart';
 import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
+import '../l10n/app_strings.dart';
 import 'package:intl/intl.dart';
 
 class WalletChatScreen extends StatefulWidget {
@@ -80,7 +81,7 @@ class _WalletChatScreenState extends State<WalletChatScreen>
       _firestoreService.sendMessage(
         walletId: widget.walletId,
         senderUid: _currentUser.uid,
-        senderName: _currentUser.displayName ?? 'Anonim',
+        senderName: _currentUser.displayName ?? 'chat_anonymous'.tr,
         message: text,
       );
     }
@@ -108,13 +109,19 @@ class _WalletChatScreenState extends State<WalletChatScreen>
     final isMe = msg.senderUid == _currentUser.uid;
     if (!isMe || msg.isDeleted) return;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: isDark ? const Color(0xFF141416) : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            ),
+          ),
         ),
         padding: EdgeInsets.only(
           top: 8,
@@ -141,15 +148,19 @@ class _WalletChatScreenState extends State<WalletChatScreen>
               padding: const EdgeInsets.all(16),
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
-                color: Theme.of(context).canvasColor,
+                color: isDark ? AppColors.surfaceDark : const Color(0xFFF4F4F6),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                ),
               ),
               child: Text(
                 msg.message,
-                style: const TextStyle(
-                    fontSize: 14, color: AppColors.textPrimary, height: 1.4),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  height: 1.4,
+                ),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -160,74 +171,74 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                 Navigator.pop(ctx);
                 _startEditing(msg);
               },
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF60A5FA).withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(CupertinoIcons.pencil,
-                    color: Color(0xFF60A5FA), size: 20),
+              leading: Icon(
+                CupertinoIcons.pencil,
+                color: isDark ? AppColors.pastelSky : AppColors.textPrimary,
+                size: 20,
               ),
-              title: const Text('Edit Pesan',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      letterSpacing: -0.3)),
-              subtitle: const Text('Ubah isi pesan ini',
-                  style: TextStyle(fontSize: 12, color: AppColors.textHint)),
+              title: Text(
+                'chat_edit'.tr,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  letterSpacing: -0.3,
+                  color: isDark ? Colors.white : AppColors.textPrimary,
+                ),
+              ),
+              subtitle: Text(
+                'chat_edit_sub'.tr,
+                style: const TextStyle(fontSize: 12, color: AppColors.textHint),
+              ),
             ),
-            // Unsend option (only if within 5 minutes)
+            // Unsend option (only if within 15 minutes)
             if (msg.canUnsend)
               ListTile(
                 onTap: () {
                   Navigator.pop(ctx);
                   _confirmUnsend(msg);
                 },
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.expense.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(CupertinoIcons.trash,
-                      color: AppColors.expense, size: 20),
+                leading: const Icon(
+                  CupertinoIcons.trash,
+                  color: AppColors.expense,
+                  size: 20,
                 ),
-                title: const Text('Hapus Pesan',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        letterSpacing: -0.3,
-                        color: AppColors.expense)),
+                title: Text(
+                  'chat_delete'.tr,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    letterSpacing: -0.3,
+                    color: AppColors.expense,
+                  ),
+                ),
                 subtitle: Text(
-                  'Sisa waktu: ${15 - DateTime.now().difference(msg.timestamp).inMinutes} menit',
-                  style:
-                      const TextStyle(fontSize: 12, color: AppColors.textHint),
+                  'chat_delete_remaining'.trParams({
+                    'min': '${15 - DateTime.now().difference(msg.timestamp).inMinutes}',
+                  }),
+                  style: const TextStyle(fontSize: 12, color: AppColors.textHint),
                 ),
               ),
             if (!msg.canUnsend)
               ListTile(
                 enabled: false,
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.textHint.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(CupertinoIcons.timer,
-                      color: AppColors.textHint.withOpacity(0.5), size: 20),
+                leading: Icon(
+                  CupertinoIcons.timer,
+                  color: AppColors.textHint.withOpacity(0.5),
+                  size: 20,
                 ),
-                title: Text('Hapus Pesan',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        letterSpacing: -0.3,
-                        color: AppColors.textHint.withOpacity(0.5))),
-                subtitle: const Text('Batas waktu 15 menit sudah lewat',
-                    style: TextStyle(fontSize: 12, color: AppColors.textHint)),
+                title: Text(
+                  'chat_delete'.tr,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    letterSpacing: -0.3,
+                    color: AppColors.textHint.withOpacity(0.5),
+                  ),
+                ),
+                subtitle: Text(
+                  'chat_delete_expired'.tr,
+                  style: const TextStyle(fontSize: 12, color: AppColors.textHint),
+                ),
               ),
           ],
         ),
@@ -238,10 +249,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
   void _confirmUnsend(ChatMessage msg) async {
     final confirm = await UIHelper.showConfirmDialog(
       context: context,
-      title: 'Hapus Pesan?',
-      message:
-          'Pesan ini akan dihapus untuk semua orang. Tindakan ini tidak dapat dibatalkan.',
-      confirmText: 'Ya, Hapus',
+      title: 'chat_delete_confirm_title'.tr,
+      message: 'chat_delete_confirm_msg'.tr,
+      confirmText: 'chat_delete_confirm_btn'.tr,
       isDangerous: true,
     );
 
@@ -284,11 +294,16 @@ class _WalletChatScreenState extends State<WalletChatScreen>
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0xFF60A5FA).withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
+                color: isDark
+                    ? Colors.white.withOpacity(0.08)
+                    : Colors.black.withOpacity(0.06),
+                shape: BoxShape.circle,
               ),
-              child: const Icon(CupertinoIcons.person_2_fill,
-                  color: Color(0xFF60A5FA), size: 19),
+              child: Icon(
+                CupertinoIcons.person_2_fill,
+                color: isDark ? Colors.white : AppColors.textPrimary,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -306,7 +321,7 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    'Chat Grup',
+                    'chat_group_sub'.tr,
                     style: TextStyle(
                       fontSize: 11,
                       color: isDark ? Colors.white54 : AppColors.textSecondary,
@@ -362,22 +377,26 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                         Container(
                           padding: const EdgeInsets.all(22),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF60A5FA).withOpacity(0.12),
+                            color: isDark
+                                ? Colors.white.withOpacity(0.06)
+                                : Colors.black.withOpacity(0.05),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(CupertinoIcons.chat_bubble_2_fill,
-                              size: 42,
-                              color: Color(0xFF60A5FA)),
+                          child: Icon(
+                            CupertinoIcons.chat_bubble_2_fill,
+                            size: 40,
+                            color: isDark ? Colors.white70 : AppColors.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 16),
-                        Text('Belum ada pesan',
+                        Text('chat_empty_title'.tr,
                             style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: isDark ? Colors.white : AppColors.textPrimary)),
                         const SizedBox(height: 6),
                         Text(
-                            'Mulai obrolan dengan anggota\ndompet kolaborasi ini!',
+                            'chat_empty_sub'.tr,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 color: isDark ? Colors.white54 : AppColors.textHint,
@@ -449,12 +468,12 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Mengedit pesan',
-                            style: TextStyle(
+                        Text('chat_editing_banner'.tr,
+                            style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.orange)),
-                        Text('Tekan silang untuk membatalkan',
+                        Text('chat_editing_cancel'.tr,
                             style: TextStyle(
                                 fontSize: 11,
                                 color: isDark ? Colors.white54 : AppColors.textHint)),
@@ -645,7 +664,7 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                                     : AppColors.textHint),
                             const SizedBox(width: 6),
                             Text(
-                              msg.message,
+                              'chat_deleted_msg'.tr,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontStyle: FontStyle.italic,
@@ -675,7 +694,7 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                         children: [
                           if (msg.isEdited && !msg.isDeleted)
                             Text(
-                              'diedit  ',
+                              'chat_edited_tag'.tr,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontStyle: FontStyle.italic,
@@ -756,7 +775,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                   decoration: InputDecoration(
                     filled: false,
                     fillColor: Colors.transparent,
-                    hintText: _isEditing ? 'Ubah pesan...' : 'Masukkan pesan...',
+                    hintText: _isEditing
+                        ? 'chat_input_edit_hint'.tr
+                        : 'chat_input_hint'.tr,
                     hintStyle: TextStyle(
                       color: isDark ? Colors.white38 : AppColors.textHint,
                       fontSize: 14.5,
@@ -858,9 +879,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
     final msgDate = DateTime(date.year, date.month, date.day);
 
     if (msgDate == today) {
-      return 'Hari ini';
+      return 'chat_today'.tr;
     } else if (msgDate == yesterday) {
-      return 'Kemarin';
+      return 'chat_yesterday'.tr;
     } else if (date.year == now.year) {
       return _dayMonthFormat.format(date);
     } else {
