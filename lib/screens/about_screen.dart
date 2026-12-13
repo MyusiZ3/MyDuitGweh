@@ -7,38 +7,46 @@ import '../services/update_service.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const Color pastelBlue = Color(0xFF60A5FA);
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final skyAccent = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
+    final lavenderAccent =
+        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+    final amberAccent =
+        isDark ? AppColors.pastelAmber : const Color(0xFFD97706);
+    final mintAccent = isDark ? AppColors.pastelMint : const Color(0xFF059669);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Tentang Aplikasi',
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            fontSize: 18,
-            letterSpacing: -0.5,
-            color: Theme.of(context).textTheme.titleLarge?.color,
+            fontSize: 17,
+            letterSpacing: -0.4,
+            color: textPrimary,
           ),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: pastelBlue),
+          icon: Icon(CupertinoIcons.back, color: textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
         child: Column(
           children: [
-            // TOP ROW: APP Name + Icon & Version
+            // TOP ROW: Brand Card & Version Card
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,29 +55,31 @@ class AboutScreen extends StatelessWidget {
                     flex: 5,
                     child: _buildBentoCard(
                       context,
-                      color: pastelBlue,
+                      color: const Color(0xFF5E54C8),
+                      showBorder: false,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.22),
-                              borderRadius: BorderRadius.circular(16),
+                            width: 46,
+                            height: 46,
+                            decoration: const BoxDecoration(
+                              color: AppColors.pastelLime,
+                              shape: BoxShape.circle,
                             ),
                             child: const Icon(
                               CupertinoIcons.creditcard_fill,
-                              color: Colors.white,
-                              size: 32,
+                              color: AppColors.textOnPastel,
+                              size: 22,
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 18),
                           const FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
                               'MyDuitGweh',
                               style: TextStyle(
-                                fontSize: 24,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
                                 letterSpacing: -0.5,
@@ -77,19 +87,19 @@ class AboutScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
+                          Text(
                             'Smart Tracker',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: Colors.white70,
+                              color: Colors.white.withOpacity(0.84),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     flex: 4,
                     child: _buildBentoCard(
@@ -99,24 +109,25 @@ class AboutScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
-                              color: pastelBlue.withOpacity(0.12),
+                              color: skyAccent.withOpacity(isDark ? 0.14 : 0.12),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               CupertinoIcons.rocket_fill,
-                              color: pastelBlue,
-                              size: 26,
+                              color: skyAccent,
+                              size: 21,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           Text(
-                            'Versi Aplikasi',
+                            'Versi',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: Theme.of(context).hintColor,
+                              color: textSecondary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -131,13 +142,13 @@ class AboutScreen extends StatelessWidget {
                                     child: Text(
                                       'v$version',
                                       style: TextStyle(
-                                        fontSize: 20,
+                                        fontSize: 19,
                                         fontWeight: FontWeight.w800,
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge
-                                            ?.color,
-                                        letterSpacing: -0.5,
+                                        color: textPrimary,
+                                        letterSpacing: -0.4,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -145,29 +156,36 @@ class AboutScreen extends StatelessWidget {
                                   InkWell(
                                     onTap: () =>
                                         UpdateService.checkUpdateManual(context),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(100),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
+                                          horizontal: 11, vertical: 6),
                                       decoration: BoxDecoration(
-                                        color: pastelBlue.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: pastelBlue.withOpacity(0.3),
-                                        ),
+                                        color: isDark
+                                            ? AppColors.pastelLime
+                                            : AppColors.textPrimary,
+                                        borderRadius:
+                                            BorderRadius.circular(100),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(CupertinoIcons.refresh,
-                                              size: 13, color: pastelBlue),
-                                          SizedBox(width: 4),
+                                          Icon(
+                                            CupertinoIcons.refresh,
+                                            size: 12,
+                                            color: isDark
+                                                ? AppColors.textOnPastel
+                                                : Colors.white,
+                                          ),
+                                          const SizedBox(width: 4),
                                           Text(
                                             'Cek Update',
                                             style: TextStyle(
                                               fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                              color: pastelBlue,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDark
+                                                  ? AppColors.textOnPastel
+                                                  : Colors.white,
                                             ),
                                           ),
                                         ],
@@ -185,9 +203,9 @@ class AboutScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // MIDDLE ROW: Description / Mission
+            // Mission Card
             _buildBentoCard(
               context,
               child: Column(
@@ -195,43 +213,35 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: pastelBlue.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(CupertinoIcons.compass_fill,
-                            color: pastelBlue, size: 16),
-                      ),
-                      const SizedBox(width: 10),
+                      Icon(CupertinoIcons.compass_fill,
+                          color: lavenderAccent, size: 18),
+                      const SizedBox(width: 8),
                       Text(
                         'Misi Kami',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
-                          color: Theme.of(context).textTheme.titleLarge?.color,
+                          color: textPrimary,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(
-                    'Membantu Anda mengelola keuangan secara bijak, memantau cashflow harian dengan cermat, serta mencapai kebebasan finansial melalui pengalaman aplikasi yang simpel, modern, dan intuitif.',
+                    'Membantu mengelola keuangan secara bijak, memantau cashflow harian dengan cermat, serta mencapai tujuan finansial lewat pengalaman aplikasi yang bersih dan cepat.',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13.5,
                       height: 1.5,
-                      fontWeight: FontWeight.w400,
-                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                      color: textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // WHAT'S NEW SECTION
+            // What's New Card
             _buildBentoCard(
               context,
               child: Column(
@@ -239,23 +249,16 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(CupertinoIcons.sparkles,
-                            color: Colors.amber, size: 16),
-                      ),
-                      const SizedBox(width: 10),
+                      Icon(CupertinoIcons.sparkles,
+                          color: amberAccent, size: 18),
+                      const SizedBox(width: 8),
                       Text(
                         'Fitur & Pembaharuan Terbaru',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
-                          color: Theme.of(context).textTheme.titleLarge?.color,
+                          color: textPrimary,
                         ),
                       ),
                     ],
@@ -263,25 +266,31 @@ class AboutScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   _buildChangelogItem(
                     context,
+                    dotColor: lavenderAccent,
                     title: 'Archen AI Financial Assistant',
-                    desc: 'Analisis transaksi otomatis dan saran penghematan pintar.',
+                    desc:
+                        'Analisis transaksi otomatis dan saran penghematan pintar.',
                   ),
                   const SizedBox(height: 10),
                   _buildChangelogItem(
                     context,
+                    dotColor: skyAccent,
                     title: 'Scan Struk OCR Instan',
-                    desc: 'Foto nota belanja dan catat pengeluaran tanpa perlu mengetik manual.',
+                    desc:
+                        'Foto nota belanja dan catat pengeluaran tanpa mengetik manual.',
                   ),
                   const SizedBox(height: 10),
                   _buildChangelogItem(
                     context,
-                    title: 'Palet Warna Pastel Modern',
-                    desc: 'Tampilan visual ramah mata dengan dukungan penuh Dark & Light Mode.',
+                    dotColor: mintAccent,
+                    title: 'Desain Neutral Zinc & Neo-Pastel',
+                    desc:
+                        'Tampilan bersih dengan dukungan Dark & Light Mode serta optimasi performa.',
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // BOTTOM ROW: Developer & Tech Stack
             IntrinsicHeight(
@@ -295,21 +304,23 @@ class AboutScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(8),
+                            width: 38,
+                            height: 38,
                             decoration: BoxDecoration(
-                              color: pastelBlue.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(10),
+                              color:
+                                  skyAccent.withOpacity(isDark ? 0.14 : 0.12),
+                              shape: BoxShape.circle,
                             ),
-                            child: const Icon(CupertinoIcons.person_fill,
-                                color: pastelBlue, size: 20),
+                            child: Icon(CupertinoIcons.person_fill,
+                                color: skyAccent, size: 18),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
                           Text(
                             'Pengembang',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textHint,
+                              color: textSecondary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -320,10 +331,7 @@ class AboutScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.color,
+                                color: textPrimary,
                                 letterSpacing: -0.3,
                               ),
                             ),
@@ -332,7 +340,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: _buildBentoCard(
                       context,
@@ -340,21 +348,23 @@ class AboutScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(8),
+                            width: 38,
+                            height: 38,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF34D399).withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(10),
+                              color:
+                                  mintAccent.withOpacity(isDark ? 0.14 : 0.12),
+                              shape: BoxShape.circle,
                             ),
-                            child: const Icon(CupertinoIcons.layers_alt_fill,
-                                color: Color(0xFF34D399), size: 20),
+                            child: Icon(CupertinoIcons.layers_alt_fill,
+                                color: mintAccent, size: 18),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
                           Text(
                             'Teknologi',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textHint,
+                              color: textSecondary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -365,10 +375,7 @@ class AboutScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.color,
+                                color: textPrimary,
                                 letterSpacing: -0.3,
                               ),
                             ),
@@ -380,21 +387,21 @@ class AboutScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.copyright_rounded,
-                        size: 14, color: AppColors.textHint),
+                        size: 13, color: textSecondary),
                     const SizedBox(width: 4),
                     Text(
                       '2026 MyDuitGweh | Arch Studio',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textHint,
+                        color: textSecondary,
                       ),
                     ),
                   ],
@@ -405,7 +412,7 @@ class AboutScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textHint,
+                    color: textSecondary.withOpacity(0.75),
                   ),
                 ),
               ],
@@ -421,27 +428,18 @@ class AboutScreen extends StatelessWidget {
     BuildContext context, {
     required Widget child,
     Color? color,
+    bool showBorder = true,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: color ?? (isDark ? const Color(0xFF1C1C1E) : Colors.white),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.06)
-              : Colors.black.withOpacity(0.04),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: color ?? (isDark ? AppColors.surfaceDark : AppColors.surface),
+        borderRadius: BorderRadius.circular(20),
+        border:
+            showBorder ? Border.all(color: borderColor, width: 0.8) : null,
       ),
       child: child,
     );
@@ -449,9 +447,16 @@ class AboutScreen extends StatelessWidget {
 
   Widget _buildChangelogItem(
     BuildContext context, {
+    required Color dotColor,
     required String title,
     required String desc,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -459,8 +464,8 @@ class AboutScreen extends StatelessWidget {
           margin: const EdgeInsets.only(top: 6),
           width: 6,
           height: 6,
-          decoration: const BoxDecoration(
-            color: pastelBlue,
+          decoration: BoxDecoration(
+            color: dotColor,
             shape: BoxShape.circle,
           ),
         ),
@@ -472,18 +477,18 @@ class AboutScreen extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color,
+                  color: textPrimary,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 desc,
                 style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).hintColor,
-                  height: 1.3,
+                  fontSize: 12.5,
+                  color: textSecondary,
+                  height: 1.35,
                 ),
               ),
             ],

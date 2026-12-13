@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../utils/app_theme.dart';
 
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
-
-  static const Color pastelBlue = Color(0xFF60A5FA);
 
   Future<void> _sendSupportEmail(BuildContext context) async {
     final Uri emailUri = Uri(
@@ -17,7 +16,8 @@ class HelpScreen extends StatelessWidget {
     );
 
     try {
-      final launched = await launchUrl(emailUri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(emailUri, mode: LaunchMode.externalApplication);
       if (!launched) {
         await launchUrl(emailUri);
       }
@@ -36,59 +36,101 @@ class HelpScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    final guides = [
+      (
+        title: 'Cara Menambahkan Transaksi',
+        desc:
+            'Ketuk tombol Tambah atau scan struk. Pilih jenis transaksi (Pengeluaran, Pemasukan, atau Transfer), masukkan nominal dan kategori, lalu simpan.',
+        icon: CupertinoIcons.plus_circle_fill,
+        color: isDark ? AppColors.pastelLime : const Color(0xFF4F46E5),
+      ),
+      (
+        title: 'Scan Struk Otomatis (AI)',
+        desc:
+            'Gunakan tombol Scan untuk memfoto struk belanja. Teknologi OCR AI otomatis mendeteksi nominal total dan kategori transaksi.',
+        icon: CupertinoIcons.viewfinder,
+        color: isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8),
+      ),
+      (
+        title: 'Dompet Bersama & Kolaborasi',
+        desc:
+            'Buat atau gabung dompet kolaborasi untuk mencatat transaksi secara transparan bersama pasangan, keluarga, atau tim.',
+        icon: CupertinoIcons.person_2_fill,
+        color: isDark ? AppColors.pastelSky : const Color(0xFF0284C7),
+      ),
+      (
+        title: 'Kode Undangan 6-Digit',
+        desc:
+            'Buka kartu dompet bersama di tab Collab, salin kode unik 6-digit, lalu bagikan kepada anggota yang ingin diundang.',
+        icon: CupertinoIcons.ticket_fill,
+        color: isDark ? AppColors.pastelAmber : const Color(0xFFD97706),
+      ),
+      (
+        title: 'Kunci Sidik Jari / Wajah',
+        desc:
+            'Aktifkan opsi Biometrik di menu Profil untuk mengamankan akses aplikasi MyDuitGweh.',
+        icon: CupertinoIcons.lock_shield_fill,
+        color: isDark ? AppColors.pastelMint : const Color(0xFF059669),
+      ),
+    ];
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         centerTitle: true,
         title: Text(
           'Bantuan & Dukungan',
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            fontSize: 18,
-            color: Theme.of(context).textTheme.titleLarge?.color,
+            fontSize: 17,
+            letterSpacing: -0.4,
+            color: textPrimary,
           ),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: pastelBlue),
+          icon: Icon(CupertinoIcons.back, color: textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // HEADER HERO CARD
+            // Hero Banner (Rich Soft Lavender matching Home & Report AI)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: pastelBlue.withOpacity(isDark ? 0.15 : 0.1),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: pastelBlue.withOpacity(0.25),
-                  width: 1.5,
-                ),
+                color: const Color(0xFF5E54C8),
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: pastelBlue.withOpacity(0.2),
+                    width: 46,
+                    height: 46,
+                    decoration: const BoxDecoration(
+                      color: AppColors.pastelLime,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       CupertinoIcons.question_circle_fill,
-                      color: pastelBlue,
-                      size: 32,
+                      color: AppColors.textOnPastel,
+                      size: 22,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,17 +138,18 @@ class HelpScreen extends StatelessWidget {
                         const Text(
                           'Pusat Bantuan',
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
+                            color: Colors.white,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
-                          'Panduan lengkap penggunaan fitur aplikasi MyDuitGweh.',
+                          'Panduan ringkas penggunaan fitur MyDuitGweh.',
                           style: TextStyle(
-                            fontSize: 13,
-                            color: Theme.of(context).hintColor,
+                            fontSize: 12.5,
+                            color: Colors.white.withOpacity(0.88),
                             height: 1.3,
                           ),
                         ),
@@ -116,127 +159,158 @@ class HelpScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
 
-            // SECTION TITLE
-            Text(
-              'Panduan Fitur',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
-                color: Theme.of(context).textTheme.titleLarge?.color,
+            // Section Title
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 10),
+              child: Text(
+                'PANDUAN FITUR',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.9,
+                  color: textSecondary,
+                ),
               ),
             ),
-            const SizedBox(height: 14),
 
-            // INSTRUCTION CARDS
-            _buildHelpCard(
-              context,
-              title: 'Cara Menambahkan Transaksi',
-              desc: 'Ketuk ikon "+" pada bilah navigasi bawah. Pilih jenis transaksi (Pengeluaran, Pemasukan, atau Transfer), masukkan nominal dan deskripsi, lalu simpan.',
-              icon: CupertinoIcons.plus_circle_fill,
-              isDark: isDark,
-            ),
-            _buildHelpCard(
-              context,
-              title: 'Scan Struk Otomatis (AI)',
-              desc: 'Gunakan tombol Scan untuk memfoto struk belanja Anda. Teknologi OCR AI kami akan otomatis mendeteksi total dan item belanjaan.',
-              icon: CupertinoIcons.viewfinder,
-              isDark: isDark,
-            ),
-            _buildHelpCard(
-              context,
-              title: 'Dompet Bersama & Kolaborasi',
-              desc: 'Buat atau gabung dompet kolaborasi untuk mencatat transaksi secara transparan bersama pasangan, keluarga, atau rekan tim.',
-              icon: CupertinoIcons.group_solid,
-              isDark: isDark,
-            ),
-            _buildHelpCard(
-              context,
-              title: 'Kode Undangan 6-Digit',
-              desc: 'Buka pengaturan dompet bersama Anda, salin kode unik 6-digit, lalu bagikan kepada anggota yang ingin Anda undang.',
-              icon: CupertinoIcons.ticket_fill,
-              isDark: isDark,
-            ),
-            _buildHelpCard(
-              context,
-              title: 'Kunci Sidik Jari / Wajah',
-              desc: 'Aktifkan opsi Biometrik pada menu Profil untuk mengamankan akses aplikasi MyDuitGweh dari orang lain.',
-              icon: CupertinoIcons.lock_shield_fill,
-              isDark: isDark,
+            // Grouped Guide List (plain icons, no icon boxes)
+            Container(
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: Column(
+                children: List.generate(guides.length, (i) {
+                  final item = guides[i];
+                  return Column(
+                    children: [
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 0.8,
+                          indent: 48,
+                          endIndent: 16,
+                          color: borderColor,
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(
+                                item.icon,
+                                color: item.color,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.title,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14.5,
+                                      letterSpacing: -0.2,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item.desc,
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 12.5,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
 
-            // SUPPORT CONTACT CARD
+            // Support Contact Card
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withOpacity(0.06)
-                      : Colors.black.withOpacity(0.05),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                color: surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderColor, width: 0.8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(CupertinoIcons.mail_solid, color: pastelBlue, size: 22),
-                      SizedBox(width: 10),
+                      Icon(
+                        CupertinoIcons.mail_solid,
+                        color: isDark
+                            ? AppColors.pastelSky
+                            : const Color(0xFF0284C7),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
                       Text(
                         'Butuh Bantuan Lebih Lanjut?',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.3,
+                          color: textPrimary,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Tim dukungan kami siap membantu kendala teknis atau pertanyaan Anda terkait akun.',
+                    'Tim dukungan kami siap membantu kendala teknis atau pertanyaan terkait akunmu.',
                     style: TextStyle(
                       fontSize: 13,
-                      color: Theme.of(context).hintColor,
-                      height: 1.4,
+                      color: textSecondary,
+                      height: 1.45,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton.icon(
+                    height: 48,
+                    child: ElevatedButton(
                       onPressed: () => _sendSupportEmail(context),
-                      icon: const Icon(CupertinoIcons.paperplane_fill, size: 18),
-                      label: const Text(
-                        'Kirim Email ke Support',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isDark
+                            ? AppColors.pastelLime
+                            : AppColors.textPrimary,
+                        foregroundColor:
+                            isDark ? AppColors.textOnPastel : Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: pastelBlue,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                      child: const Text(
+                        'Kirim Email ke Support',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -247,74 +321,6 @@ class HelpScreen extends StatelessWidget {
             const SizedBox(height: 32),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildHelpCard(
-    BuildContext context, {
-    required String title,
-    required String desc,
-    required IconData icon,
-    required bool isDark,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.05)
-              : Colors.black.withOpacity(0.04),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.15 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: pastelBlue.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: pastelBlue, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    color: Theme.of(context).textTheme.titleLarge?.color,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    color: Theme.of(context).hintColor,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

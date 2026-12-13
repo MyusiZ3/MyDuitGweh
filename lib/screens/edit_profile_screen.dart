@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
+import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
 import '../services/firestore_service.dart';
 import '../utils/tone_dictionary.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
-
-  static const Color pastelBlue = Color(0xFF60A5FA);
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -78,12 +77,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
       builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         return Theme(
-          data: ThemeData(
-            brightness: Theme.of(context).brightness,
+          data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-                  primary: EditProfileScreen.pastelBlue,
-                  onPrimary: Colors.white,
+                  primary: isDark ? AppColors.pastelLime : AppColors.textPrimary,
+                  onPrimary: isDark ? AppColors.textOnPastel : Colors.white,
                 ),
           ),
           child: child!,
@@ -145,7 +144,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     required IconData icon,
     required String title,
     required Widget child,
-    Color iconColor = EditProfileScreen.pastelBlue,
+    required Color iconColor,
     bool showBorder = true,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -155,34 +154,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         border: showBorder
             ? Border(
                 bottom: BorderSide(
-                  color: isDark
-                      ? Colors.white.withOpacity(0.06)
-                      : Colors.black.withOpacity(0.05),
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
                   width: 0.8,
                 ),
               )
             : null,
       ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: iconColor, size: 20),
-          ),
+          Icon(icon, color: iconColor, size: 19),
           const SizedBox(width: 14),
           SizedBox(
-            width: 105, // Fixed width for clean label alignment
+            width: 105,
             child: Text(
               title,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w600,
-                color: Theme.of(context).textTheme.bodyLarge?.color,
+                color:
+                    isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
               ),
             ),
           ),
@@ -200,24 +191,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Widget _buildFormField(TextEditingController controller, String hint) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final focusColor =
+        isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
     return TextFormField(
       controller: controller,
       readOnly: !_isEditing,
       textAlign: TextAlign.right,
       style: TextStyle(
-        fontSize: 15,
+        fontSize: 14.5,
         fontWeight: FontWeight.w500,
         color: _isEditing
-            ? (isDark ? Colors.white : Colors.black87)
-            : Theme.of(context).hintColor,
+            ? (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary)
+            : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondary),
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Theme.of(context).hintColor.withOpacity(0.5)),
+        hintStyle: TextStyle(
+          color: (isDark
+                  ? AppColors.textSecondaryDark
+                  : AppColors.textSecondary)
+              .withOpacity(0.6),
+        ),
         filled: _isEditing,
         fillColor: _isEditing
-            ? (isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05))
+            ? (isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5))
             : Colors.transparent,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -229,7 +227,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: EditProfileScreen.pastelBlue, width: 1.5),
+          borderSide: BorderSide(color: focusColor, width: 1.4),
         ),
         isDense: true,
         contentPadding: EdgeInsets.symmetric(
@@ -243,26 +241,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final actionColor = isDark ? AppColors.pastelLime : AppColors.textPrimary;
+    final photoUrl = FirebaseAuth.instance.currentUser?.photoURL;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF000000)
-          : const Color(0xFFF2F2F7),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           ToneManager.t('profile_title'),
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            fontSize: 18,
-            letterSpacing: -0.5,
-            color: Theme.of(context).textTheme.titleLarge?.color,
+            fontSize: 17,
+            letterSpacing: -0.4,
+            color: textPrimary,
           ),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: EditProfileScreen.pastelBlue),
+          icon: Icon(CupertinoIcons.back, color: textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -272,9 +276,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               onPressed: () => setState(() => _isEditing = true),
               child: Text(
                 ToneManager.t('profile_edit_btn'),
-                style: const TextStyle(
-                  color: EditProfileScreen.pastelBlue,
+                style: TextStyle(
+                  color: actionColor,
                   fontWeight: FontWeight.w700,
+                  fontSize: 15,
                 ),
               ),
             ),
@@ -283,21 +288,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: const EdgeInsets.only(right: 16),
               onPressed: () {
                 setState(() => _isEditing = false);
-                _loadUserProfile(); // Revert
+                _loadUserProfile();
               },
               child: Text(
                 ToneManager.t('profile_cancel_btn'),
-                style: const TextStyle(
-                  color: Color(0xFFFF746C),
+                style: TextStyle(
+                  color: isDark ? AppColors.expense : const Color(0xFFDC2626),
                   fontWeight: FontWeight.w600,
+                  fontSize: 15,
                 ),
               ),
             ),
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: EditProfileScreen.pastelBlue))
+          ? Center(
+              child: CircularProgressIndicator(color: actionColor))
           : SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               child: Padding(
@@ -310,56 +316,57 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         children: [
                           Container(
-                            width: 92,
-                            height: 92,
+                            width: 88,
+                            height: 88,
                             decoration: BoxDecoration(
-                              color: EditProfileScreen.pastelBlue.withOpacity(0.12),
+                              color: isDark
+                                  ? AppColors.surfaceVariantDark
+                                  : const Color(0xFFE4E4E7),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: EditProfileScreen.pastelBlue.withOpacity(0.4),
-                                width: 2,
+                                color: borderColor,
+                                width: 1.2,
                               ),
-                              image:
-                                  FirebaseAuth.instance.currentUser?.photoURL !=
-                                          null
-                                      ? DecorationImage(
-                                          image: ResizeImage(
-                                            NetworkImage(FirebaseAuth.instance
-                                                .currentUser!.photoURL!),
-                                            width: 240,
-                                          ),
-                                          fit: BoxFit.cover,
-                                        )
-                                      : null,
                             ),
-                            child:
-                                FirebaseAuth.instance.currentUser?.photoURL ==
-                                        null
-                                    ? const Icon(CupertinoIcons.person_fill,
-                                        size: 44, color: EditProfileScreen.pastelBlue)
-                                    : null,
+                            child: photoUrl != null && photoUrl.isNotEmpty
+                                ? ClipOval(
+                                    child: Image(
+                                      image: ResizeImage(
+                                        NetworkImage(photoUrl),
+                                        width: 240,
+                                      ),
+                                      width: 88,
+                                      height: 88,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  )
+                                : Icon(
+                                    CupertinoIcons.person_fill,
+                                    size: 40,
+                                    color: textSecondary,
+                                  ),
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 16),
                           Text(
                             _nameController.text.isNotEmpty
                                 ? _nameController.text
                                 : ToneManager.t('nav_profile'),
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 21,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.5,
-                              color: Theme.of(context).textTheme.titleLarge?.color,
+                              color: textPrimary,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             FirebaseAuth.instance.currentUser?.email ?? '',
                             style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(context).hintColor,
+                              fontSize: 13.5,
+                              color: textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 24),
                         ],
                       ),
                     ),
@@ -367,58 +374,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     // Information Card
                     Container(
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.06)
-                              : Colors.black.withOpacity(0.04),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                        color: surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: borderColor, width: 0.8),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 4),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _buildCupertinoTile(
                             icon: CupertinoIcons.person_fill,
                             title: ToneManager.t('profile_label_name'),
-                            iconColor: EditProfileScreen.pastelBlue,
+                            iconColor: isDark
+                                ? AppColors.pastelSky
+                                : const Color(0xFF0284C7),
                             child: _buildFormField(_nameController,
                                 ToneManager.t('profile_hint_name')),
                           ),
                           _buildCupertinoTile(
                             icon: CupertinoIcons.person_2_fill,
                             title: ToneManager.t('profile_label_gender'),
-                            iconColor: const Color(0xFFA78BFA),
+                            iconColor: isDark
+                                ? AppColors.pastelLavender
+                                : const Color(0xFF5E54C8),
                             child: _isEditing
                                 ? DropdownButtonHideUnderline(
                                     child: DropdownButton<String>(
                                       value: _gender,
                                       isExpanded: false,
                                       alignment: Alignment.centerRight,
-                                      icon: const Icon(
+                                      icon: Icon(
                                         CupertinoIcons.chevron_down,
                                         size: 14,
-                                        color: EditProfileScreen.pastelBlue,
+                                        color: textSecondary,
                                       ),
                                       style: TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 14.5,
                                         fontWeight: FontWeight.w500,
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .bodyLarge
-                                            ?.color,
+                                        color: textPrimary,
                                       ),
                                       dropdownColor: isDark
-                                          ? const Color(0xFF2C2C2E)
+                                          ? AppColors.surfaceVariantDark
                                           : Colors.white,
                                       borderRadius: BorderRadius.circular(14),
                                       items: const [
@@ -443,15 +440,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     ),
                                   )
                                 : Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 8),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 6),
                                     child: Text(
-                                      _gender == 'Prefer not to say' ? 'Tidak ditentukan' : _gender,
+                                      _gender == 'Prefer not to say'
+                                          ? 'Tidak ditentukan'
+                                          : _gender,
                                       textAlign: TextAlign.right,
                                       style: TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 14.5,
                                         fontWeight: FontWeight.w500,
-                                        color: Theme.of(context).hintColor,
+                                        color: textSecondary,
                                       ),
                                     ),
                                   ),
@@ -459,14 +458,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           _buildCupertinoTile(
                             icon: CupertinoIcons.calendar,
                             title: ToneManager.t('profile_label_dob'),
-                            iconColor: const Color(0xFFFBBF24),
+                            iconColor: isDark
+                                ? AppColors.pastelAmber
+                                : const Color(0xFFD97706),
                             child: InkWell(
                               onTap: _pickDateOfBirth,
                               borderRadius: BorderRadius.circular(8),
                               child: Padding(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: _isEditing ? 12 : 0,
-                                  vertical: _isEditing ? 8 : 8,
+                                  horizontal: _isEditing ? 10 : 0,
+                                  vertical: 6,
                                 ),
                                 child: Text(
                                   _dateOfBirth != null
@@ -475,13 +476,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       : ToneManager.t('profile_hint_dob'),
                                   textAlign: TextAlign.right,
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 14.5,
                                     fontWeight: FontWeight.w500,
                                     color: _dateOfBirth == null
-                                        ? Theme.of(context).hintColor.withOpacity(0.5)
+                                        ? textSecondary.withOpacity(0.6)
                                         : (_isEditing
-                                            ? EditProfileScreen.pastelBlue
-                                            : Theme.of(context).hintColor),
+                                            ? actionColor
+                                            : textSecondary),
                                   ),
                                 ),
                               ),
@@ -490,7 +491,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           _buildCupertinoTile(
                             icon: CupertinoIcons.briefcase_fill,
                             title: ToneManager.t('profile_label_job'),
-                            iconColor: const Color(0xFF34D399),
+                            iconColor: isDark
+                                ? AppColors.pastelMint
+                                : const Color(0xFF059669),
                             showBorder: false,
                             child: _buildFormField(_occupationController,
                                 ToneManager.t('profile_hint_job')),
@@ -499,29 +502,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 24),
 
                     if (_isEditing)
                       SizedBox(
                         width: double.infinity,
-                        height: 54,
+                        height: 50,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: EditProfileScreen.pastelBlue,
-                            foregroundColor: Colors.white,
+                            backgroundColor: isDark
+                                ? AppColors.pastelLime
+                                : AppColors.textPrimary,
+                            foregroundColor:
+                                isDark ? AppColors.textOnPastel : Colors.white,
                             elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                           onPressed: _isLoading ? null : _saveProfile,
                           child: _isLoading
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white)
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: isDark
+                                        ? AppColors.textOnPastel
+                                        : Colors.white,
+                                  ),
+                                )
                               : Text(
                                   ToneManager.t('profile_save_btn'),
                                   style: const TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.2,
                                   ),
