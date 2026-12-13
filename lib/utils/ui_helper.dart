@@ -745,12 +745,16 @@ class UIHelper {
                     ],
                   ),
                   child: Column(
-                    children: AppTone.values.asMap().entries.map((entry) {
+                    children: ToneManager.supportedLanguages
+                        .asMap()
+                        .entries
+                        .map((entry) {
                       final index = entry.key;
                       final t = entry.value;
                       final isSelected = currentTone == t;
                       final activeColor = _getToneColor(t);
-                      final isLast = index == AppTone.values.length - 1;
+                      final isLast =
+                          index == ToneManager.supportedLanguages.length - 1;
 
                       return Column(
                         children: [
@@ -856,46 +860,40 @@ class UIHelper {
 
   static String _getToneTitle(AppTone tone) {
     switch (tone) {
+      case AppTone.english:
+        return 'English';
       case AppTone.normal:
-        return 'Normal (Standar)';
       case AppTone.genZ:
-        return 'Gen-Z (Slang / Casual)';
       case AppTone.milenial:
-        return 'Milenial (Semi-Formal)';
       case AppTone.boomer:
-        return 'Boomer (Klasik & Santun)';
       case AppTone.pasangan:
-        return 'Pasangan (Hangat & Romantis)';
+        return 'Bahasa Indonesia';
     }
   }
 
   static IconData _getToneIcon(AppTone tone) {
     switch (tone) {
+      case AppTone.english:
+        return CupertinoIcons.globe;
       case AppTone.normal:
-        return CupertinoIcons.doc_text_fill;
       case AppTone.genZ:
-        return CupertinoIcons.sparkles;
       case AppTone.milenial:
-        return CupertinoIcons.briefcase_fill;
       case AppTone.boomer:
-        return CupertinoIcons.book_fill;
       case AppTone.pasangan:
-        return CupertinoIcons.heart_fill;
+        return CupertinoIcons.globe;
     }
   }
 
   static Color _getToneColor(AppTone tone) {
     switch (tone) {
+      case AppTone.english:
+        return const Color(0xFF9EF5CF);
       case AppTone.normal:
-        return const Color(0xFF60A5FA);
       case AppTone.genZ:
-        return const Color(0xFFA78BFA);
       case AppTone.milenial:
-        return const Color(0xFF38BDF8);
       case AppTone.boomer:
-        return const Color(0xFFFBBF24);
       case AppTone.pasangan:
-        return const Color(0xFFFF746C);
+        return const Color(0xFF60A5FA);
     }
   }
 
@@ -952,16 +950,14 @@ class UIHelper {
 
   static String _getToneDescription(AppTone tone) {
     switch (tone) {
-      case AppTone.genZ:
-        return ToneManager.t('tone_desc_genz');
-      case AppTone.milenial:
-        return ToneManager.t('tone_desc_milenial');
-      case AppTone.boomer:
-        return ToneManager.t('tone_desc_boomer');
-      case AppTone.pasangan:
-        return ToneManager.t('tone_desc_pasangan');
+      case AppTone.english:
+        return 'Use English across the app';
       case AppTone.normal:
-        return ToneManager.t('tone_desc_normal');
+      case AppTone.genZ:
+      case AppTone.milenial:
+      case AppTone.boomer:
+      case AppTone.pasangan:
+        return 'Gunakan Bahasa Indonesia di seluruh aplikasi';
     }
   }
 }

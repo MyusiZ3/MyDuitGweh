@@ -884,6 +884,10 @@ class AIService {
 
         """;
         break;
+      case AppTone.english:
+        toneInstruction =
+            "Respond in clear, friendly, and concise English with practical financial advice.";
+        break;
       default:
         toneInstruction =
             "Pake bahasa Indonesia yang formal tapi ramah dan profesional.";
@@ -1267,6 +1271,10 @@ Contoh penggunaan:
 - "aihh bisa aja ihh kamu ayangg, jadi sayaang deehh (*/ω＼*)"
 
 """;
+          break;
+        case AppTone.english:
+          toneInstruction =
+              "Respond in clear, friendly, and concise English focused on actionable personal finance insights.";
           break;
         case AppTone.normal:
           toneInstruction =

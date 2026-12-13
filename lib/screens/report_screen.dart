@@ -5987,22 +5987,16 @@ class _AIAdvisorSheetState extends State<_AIAdvisorSheet> {
                     margin: const EdgeInsets.only(right: 8),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: tone == AppTone.pasangan
-                          ? Color(0xFFFF2D55).withOpacity(0.15)
-                          : Theme.of(context).primaryColor.withOpacity(0.1),
+                      color: Theme.of(context).primaryColor.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Text(
-                      tone == AppTone.genZ
-                          ? '🤘'
-                          : tone == AppTone.boomer
-                              ? '👴'
-                              : tone == AppTone.milenial
-                                  ? '☕'
-                                  : tone == AppTone.pasangan
-                                      ? '❤️'
-                                      : '🤵',
-                      style: TextStyle(fontSize: 18),
+                      tone == AppTone.english ? 'EN' : 'ID',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).primaryColor,
+                      ),
                     ),
                   ),
                 ),

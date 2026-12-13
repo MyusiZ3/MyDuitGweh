@@ -1,23 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppTone { normal, genZ, milenial, boomer, pasangan }
+enum AppTone { normal, genZ, milenial, boomer, pasangan, english }
 
 class ToneManager {
   static final ValueNotifier<AppTone> notifier = ValueNotifier(AppTone.normal);
 
+  /// Only Bahasa Indonesia (normal) and English are exposed in the language switcher.
+  static const List<AppTone> supportedLanguages = [
+    AppTone.normal,
+    AppTone.english,
+  ];
+
+  static bool get isEnglish => notifier.value == AppTone.english;
+
   static Future<void> loadTone() async {
     final prefs = await SharedPreferences.getInstance();
     final index = prefs.getInt('app_tone_index') ?? 0;
-    if (index >= 0 && index < AppTone.values.length) {
-      notifier.value = AppTone.values[index];
+    if (index == AppTone.english.index) {
+      notifier.value = AppTone.english;
+    } else {
+      notifier.value = AppTone.normal;
     }
   }
 
   static Future<void> setTone(AppTone tone) async {
+    final normalized =
+        tone == AppTone.english ? AppTone.english : AppTone.normal;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('app_tone_index', tone.index);
-    notifier.value = tone;
+    await prefs.setInt('app_tone_index', normalized.index);
+    notifier.value = normalized;
   }
 
   static AppTone get currentTone => notifier.value;
@@ -1198,8 +1210,168 @@ class ToneManager {
     },
   };
 
+  static const Map<String, String> _enDict = {
+    'home_balance': 'Total Balance',
+    'home_income': 'Income',
+    'home_expense': 'Expense',
+    'home_recent': 'Recent Transactions',
+    'home_empty_title': 'No transactions yet',
+    'home_empty_msg': 'Start recording your income and expenses here.',
+    'greeting_pagi': 'Good Morning',
+    'greeting_siang': 'Good Afternoon',
+    'greeting_sore': 'Good Afternoon',
+    'greeting_malam': 'Good Evening',
+    'home_net_worth': 'Net Worth',
+    'nav_home': 'Home',
+    'nav_wallet': 'Wallets',
+    'add_card': 'Add Card',
+    'add_wallet': 'Add Wallet',
+    'nav_colab': 'Collab',
+    'nav_report': 'Report',
+    'wallet_list_title': 'Wallets',
+    'wallet_search_hint': 'Search wallets...',
+    'tab_pribadi': 'Personal',
+    'tab_bersama': 'Shared',
+    'tab_hutang': 'Debts',
+    'tab_tagihan': 'Bills',
+    'report_title': 'Financial Report',
+    'arch_ai_button': 'Arch AI Advisor',
+    'nav_scan': 'Scan Receipt',
+    'nav_manual': 'Manual Entry',
+    'quick_expense': 'Expense',
+    'quick_income': 'Income',
+    'quick_transfer': 'Transfer',
+    'quick_wallet': 'Wallet',
+    'nav_profile': 'Profile',
+    'badge_admin': 'Admin',
+    'badge_owner': 'Owner',
+    'profile_title': 'Profile',
+    'profile_edit_btn': 'Edit Profile',
+    'profile_cancel_btn': 'Cancel',
+    'profile_save_btn': 'Save',
+    'profile_label_name': 'Full Name',
+    'profile_label_gender': 'Gender',
+    'profile_label_dob': 'Date of Birth',
+    'profile_label_job': 'Occupation',
+    'profile_hint_name': 'Enter your full name',
+    'profile_hint_job': 'Enter your occupation',
+    'profile_hint_dob': 'Select date of birth',
+    'profile_tone': 'Language',
+    'profile_logout': 'Log Out',
+    'dialog_yes': 'Yes',
+    'dialog_no': 'Cancel',
+    'dialog_logout_title': 'Log Out?',
+    'dialog_logout_msg': 'Are you sure you want to log out of your account?',
+    'dialog_del_wallet_title': 'Delete Wallet?',
+    'dialog_del_wallet_msg': 'This wallet and all its transactions will be permanently deleted.',
+    'dialog_leave_wallet_title': 'Leave Wallet?',
+    'dialog_leave_wallet_msg': 'You will no longer have access to this shared wallet.',
+    'dialog_del_tx_title': 'Delete Transaction?',
+    'dialog_del_tx_msg': 'This transaction will be removed and wallet balance updated.',
+    'dialog_del_chat_title': 'Delete Message?',
+    'dialog_del_chat_msg': 'Are you sure you want to delete this message?',
+    'dialog_del_all_chat_title': 'Clear All Chats?',
+    'dialog_del_all_chat_msg': 'All conversation history will be permanently deleted.',
+    'dialog_api_title': 'AI API Keys',
+    'dialog_api_add': 'Add API Key',
+    'dialog_api_active': 'Active',
+    'dialog_api_limited': 'Rate Limited',
+    'dialog_api_check': 'Check Status',
+    'dialog_api_checking': 'Checking...',
+    'snack_api_saved': 'API key saved successfully.',
+    'snack_api_deleted': 'API key removed.',
+    'snack_api_limit_detected': 'API rate limit reached. Try another key.',
+    'snack_tx_success': 'Transaction saved successfully.',
+    'snack_login_err': 'Sign in failed. Please try again.',
+    'dialog_kick_member_title': 'Remove Member?',
+    'dialog_kick_member_msg': 'This member will be removed from the shared wallet.',
+    'wallet_empty_title': 'No Wallets Yet',
+    'wallet_empty_msg': 'Create your first wallet to start tracking your balance.',
+    'colab_empty_title': 'No Shared Wallets',
+    'colab_empty_msg': 'Create or join a shared wallet to manage finances together.',
+    'sub_empty_title': 'No Recurring Bills',
+    'sub_empty_msg': 'Add monthly bills or subscriptions to stay on schedule.',
+    'btn_add_sub': 'Add Bill',
+    'debt_empty_title': 'No Debt Records',
+    'debt_empty_msg': 'Track money you owe or lent to others here.',
+    'error_not_creator_delete': 'Only the transaction creator can delete this entry.',
+    'offline_mode_title': 'Offline Mode',
+    'offline_mode_msg': 'You are currently offline. Changes will sync when reconnected.',
+    'online_mode_msg': 'Back online.',
+    'loading_msg': 'Loading...',
+    'info_button': 'OK',
+    'ai_maint_title': 'AI Under Maintenance',
+    'ai_maint_msg': 'Arch AI Advisor is temporarily unavailable. Please check back later.',
+    'ai_maint_button': 'Understood',
+    'tone_selector_title': 'Select Language',
+    'tone_selector_subtitle': 'Choose your preferred app language',
+    'tone_desc_normal': 'Bahasa Indonesia sebagai bahasa utama aplikasi',
+    'budget_title': 'Monthly Budget Target',
+    'budget_subtitle': 'Set your monthly spending limit to stay on track.',
+    'understood_button': 'Got it',
+    'scan_loading_title': 'Scanning Receipt',
+    'scan_loading_msg': 'Extracting transaction details from your receipt...',
+    'survey_title': 'Feedback Survey',
+    'survey_subtitle': 'Help us improve MyDuitGweh.',
+    'survey_impress_title': 'How is your experience?',
+    'survey_detail_title': 'Additional notes',
+    'survey_hint': 'Share your suggestions or feedback...',
+    'survey_button': 'Submit Feedback',
+    'survey_rating_none': 'Select a rating',
+    'survey_rating_1': 'Needs Improvement',
+    'survey_rating_2': 'Fair',
+    'survey_rating_3': 'Good',
+    'survey_rating_4': 'Great',
+    'survey_rating_5': 'Excellent',
+    'success_update_profile': 'Profile updated successfully.',
+    'category_not_found': 'Category not found',
+    'wallet_not_found': 'Wallet not found',
+    'debt_increase_title': 'Add Amount',
+    'debt_increase_msg_utang': 'Add to your existing debt amount.',
+    'debt_increase_msg_piutang': 'Add to your existing receivable amount.',
+    'debt_increase_label': 'Additional Amount',
+    'debt_select_wallet': 'Select Wallet',
+    'debt_error_incomplete': 'Please complete all required fields.',
+    'debt_success_increase': 'Amount updated successfully.',
+    'debt_edit_title': 'Edit Record',
+    'debt_label_title': 'Title',
+    'debt_history_table_title': 'Payment History',
+    'debt_label_total': 'Total Amount',
+    'debt_select_due_date': 'Select Due Date',
+    'debt_due_date_set': 'Due Date',
+    'debt_success_update': 'Record updated successfully.',
+    'debt_delete_confirm_title': 'Delete Record?',
+    'debt_delete_confirm_msg': 'This debt record and its payment history will be deleted.',
+    'debt_success_delete': 'Record deleted.',
+    'btn_add_nominal': 'Add Amount',
+    'debt_payment_title': 'Record Payment',
+    'debt_remaining_label': 'Remaining',
+    'debt_payment_wallet_hint': 'Select payment wallet',
+    'debt_payment_note_hint': 'Optional note...',
+    'debt_payment_error_incomplete': 'Enter amount and select a wallet.',
+    'debt_payment_error_exceed': 'Amount exceeds remaining balance.',
+    'debt_payment_success': 'Payment recorded successfully.',
+    'debt_tx_edit_title': 'Edit Payment',
+    'debt_tx_edit_msg': 'Update this payment amount.',
+    'debt_tx_success_update': 'Payment updated.',
+    'debt_tx_delete_title': 'Delete Payment?',
+    'debt_tx_delete_msg': 'Wallet balance will be reversed automatically.',
+    'debt_tx_success_delete': 'Payment deleted.',
+    'debt_history_edit_title': 'Edit Payment History',
+    'debt_history_table_amount': 'Amount',
+    'date_today': 'Today',
+    'btn_confirm': 'Confirm',
+    'date_yesterday': 'Yesterday',
+    'tips_1': 'Set aside savings as soon as you receive income.',
+    'tips_2': 'Track small daily expenses to avoid budget leaks.',
+    'tips_3': 'Compare prices before making large purchases.',
+  };
+
   // Helper function untuk menarik terjemahan seketika!
   static String t(String key) {
+    if (notifier.value == AppTone.english && _enDict.containsKey(key)) {
+      return _enDict[key]!;
+    }
     if (_dict.containsKey(key)) {
       return _dict[key]?[notifier.value] ?? _dict[key]![AppTone.normal]!;
     }
