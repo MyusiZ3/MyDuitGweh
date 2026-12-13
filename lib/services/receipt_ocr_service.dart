@@ -4,7 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/foundation.dart';
 import 'ai_service.dart';
 export 'ai_service.dart'
-    show ReceiptData; // Export model so callers don't need extra import
+    show ReceiptData, ReceiptItem; // Export models so callers don't need extra import
 
 class ReceiptOCRService {
   final TextRecognizer _textRecognizer =
@@ -76,51 +76,156 @@ class ReceiptOCRService {
           await _textRecognizer.processImage(inputImage);
       debugPrint('OCR: Recognition finished.');
 
-      ReceiptData? result = _parseReceipt(recognizedText);
+      final spatialRows = _buildSpatialRows(recognizedText);
+      final spatialText =
+          spatialRows.isNotEmpty ? spatialRows.join('\n') : recognizedText.text;
 
-      // --- HYBRID LOGIC: Check if we need AI Refinement ---
-      if (useAi && _isDataSuspicious(result)) {
-        debugPrint('OCR: Local parsing unreliable. Calling AI Refinement...');
+      ReceiptData? localResult = _parseReceipt(recognizedText, spatialRows);
+
+      // When AI mode is enabled, always run Vision + Spatial AI for accurate itemized split
+      if (useAi) {
+        debugPrint('OCR: Running Vision + Spatial AI itemized extraction...');
+        Uint8List? imageBytes;
+        try {
+          imageBytes = await image.readAsBytes();
+        } catch (_) {}
+
         final aiResult = await AIService.extractReceiptData(
-          recognizedText.text,
+          spatialText,
+          imageBytes: imageBytes,
           customApiKey: customApiKey,
           apiPlatform: apiPlatform,
         );
+
         if (aiResult != null) {
-          if (aiResult.merchant == "BUKAN_STRUK") {
+          if (aiResult.merchant == 'BUKAN_STRUK') {
             debugPrint('OCR: AI Determined this is NOT a receipt.');
-            result = null;
-          } else {
-            debugPrint('OCR: AI Refinement Success!');
-            result = aiResult;
+            return null;
           }
-        } else {
-          debugPrint('OCR: AI Refinement failed or returned null.');
+          debugPrint(
+              'OCR: AI Extraction Success (${aiResult.items.length} items)!');
+          return aiResult;
         }
-      } else {
-        debugPrint('OCR: Local parsing seems reliable.');
+        debugPrint('OCR: AI Extraction failed, falling back to local spatial OCR.');
       }
 
-      return result;
+      return localResult;
     } catch (e) {
       debugPrint('OCR: Error during file process: $e');
       rethrow;
     }
   }
 
-  bool _isDataSuspicious(ReceiptData? data) {
-    if (data == null) return true;
-    // If amount is missing or suspiciously low/high, it's suspicious
-    if (data.amount == null || data.amount! <= 0) return true;
-    // If merchant is not detected
-    if (data.merchant == null || data.merchant!.isEmpty) return true;
-    // If date is missing
-    if (data.date == null) return true;
+  /// Group ML Kit lines by horizontal Y-center so left item names align with right prices.
+  List<String> _buildSpatialRows(RecognizedText recognizedText) {
+    final List<TextLine> allLines = [];
+    for (final block in recognizedText.blocks) {
+      allLines.addAll(block.lines);
+    }
+    if (allLines.isEmpty) return const [];
 
-    return false;
+    allLines.sort((a, b) => a.boundingBox.center.dy.compareTo(b.boundingBox.center.dy));
+
+    final List<List<TextLine>> rows = [];
+    for (final line in allLines) {
+      final lineY = line.boundingBox.center.dy;
+      final tolerance = (line.boundingBox.height * 0.65).clamp(12.0, 28.0);
+      if (rows.isNotEmpty &&
+          (rows.last.first.boundingBox.center.dy - lineY).abs() <= tolerance) {
+        rows.last.add(line);
+      } else {
+        rows.add([line]);
+      }
+    }
+
+    return rows.map((row) {
+      row.sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
+      return row.map((l) => l.text.trim()).where((s) => s.isNotEmpty).join('  |  ');
+    }).where((r) => r.isNotEmpty).toList();
   }
 
-  ReceiptData _parseReceipt(RecognizedText recognizedText) {
+  List<ReceiptItem> _extractLocalItems(
+    List<String> spatialRows,
+    String defaultCategory,
+    String? merchant,
+  ) {
+    const ignoreKeywords = [
+      'TOTAL',
+      'SUBTOTAL',
+      'SUB TOTAL',
+      'TUNAI',
+      'CASH',
+      'KEMBALI',
+      'CHANGE',
+      'DISKON',
+      'DISCOUNT',
+      'DISC',
+      'HEMAT',
+      'PAJAK',
+      'TAX',
+      'PPN',
+      'DPP',
+      'QRIS',
+      'DEBIT',
+      'KREDIT',
+      'CARD',
+      'POIN',
+      'POINT',
+      'TERIMA KASIH',
+      'THANK YOU',
+      'NPWP',
+      'TELP',
+      'JL.',
+    ];
+
+    final List<ReceiptItem> items = [];
+    final priceRegex = RegExp(r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,7})\s*$');
+
+    for (final row in spatialRows) {
+      final upper = row.toUpperCase();
+      if (ignoreKeywords.any((k) => upper.contains(k))) continue;
+
+      final match = priceRegex.firstMatch(row);
+      if (match == null) continue;
+
+      final rawPrice = match.group(1)!;
+      double? parsedPrice;
+      if (RegExp(r'[.,]\d{2}$').hasMatch(rawPrice)) {
+        final mainPart = rawPrice
+            .substring(0, rawPrice.length - 3)
+            .replaceAll(RegExp(r'[^0-9]'), '');
+        parsedPrice = double.tryParse(mainPart);
+      } else {
+        parsedPrice = double.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9]'), ''));
+      }
+
+      if (parsedPrice == null || parsedPrice < 500 || parsedPrice >= 10000000) {
+        continue;
+      }
+      if (parsedPrice == 2024 || parsedPrice == 2025 || parsedPrice == 2026) {
+        continue;
+      }
+
+      final namePart = row
+          .substring(0, match.start)
+          .replaceAll('|', ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+
+      if (namePart.length >= 2 && RegExp(r'[a-zA-Z]').hasMatch(namePart)) {
+        items.add(ReceiptItem(
+          name: namePart,
+          price: parsedPrice,
+          category: defaultCategory,
+          merchant: merchant,
+        ));
+      }
+    }
+    return items;
+  }
+
+  ReceiptData _parseReceipt(
+      RecognizedText recognizedText, List<String> spatialRows) {
     String text = recognizedText.text;
     final Map<String, String> categoryMap = {
       'ALFAMART': 'Belanja',
@@ -349,11 +454,15 @@ class ReceiptOCRService {
       } catch (_) {}
     }
 
+    final defaultCategory = category ?? 'Belanja';
+    final localItems = _extractLocalItems(spatialRows, defaultCategory, merchant);
+
     return ReceiptData(
       amount: amount,
       merchant: merchant,
       date: date,
-      category: category,
+      category: defaultCategory,
+      items: localItems,
     );
   }
 

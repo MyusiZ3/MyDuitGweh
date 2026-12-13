@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import '../models/feedback_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -12,27 +13,117 @@ import '../models/debt_model.dart';
 import '../utils/tone_dictionary.dart';
 import 'package:intl/intl.dart';
 
+class ReceiptItem {
+  final String name;
+  final int qty;
+  final double price;
+  final double discount;
+  final String category;
+  final String? merchant;
+
+  ReceiptItem({
+    required this.name,
+    this.qty = 1,
+    required this.price,
+    this.discount = 0,
+    this.category = 'Belanja',
+    this.merchant,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'qty': qty,
+        'price': price,
+        'discount': discount,
+        'category': category,
+        if (merchant != null) 'merchant': merchant,
+      };
+
+  factory ReceiptItem.fromJson(Map<String, dynamic> json,
+      {String fallbackCategory = 'Belanja', String? merchant}) {
+    final rawPrice = json['net_price'] ?? json['price'] ?? json['amount'] ?? 0;
+    final rawDiscount = json['discount'] ?? 0;
+    final rawQty = json['qty'] ?? 1;
+    return ReceiptItem(
+      name: (json['name'] ?? '').toString().trim(),
+      qty: rawQty is num ? rawQty.toInt().clamp(1, 999) : 1,
+      price: rawPrice is num
+          ? rawPrice.toDouble()
+          : (double.tryParse(rawPrice.toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0),
+      discount: rawDiscount is num
+          ? rawDiscount.toDouble()
+          : (double.tryParse(rawDiscount.toString().replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0),
+      category: (json['category'] ?? fallbackCategory).toString().trim().isEmpty
+          ? fallbackCategory
+          : (json['category'] ?? fallbackCategory).toString().trim(),
+      merchant: merchant,
+    );
+  }
+}
+
 class ReceiptData {
   final double? amount;
   final String? merchant;
   final DateTime? date;
   final String? category;
+  final List<ReceiptItem> items;
+  final double totalDiscount;
+  final double taxOrService;
 
-  ReceiptData({this.amount, this.merchant, this.date, this.category});
+  ReceiptData({
+    this.amount,
+    this.merchant,
+    this.date,
+    this.category,
+    this.items = const [],
+    this.totalDiscount = 0,
+    this.taxOrService = 0,
+  });
 
   Map<String, dynamic> toJson() => {
         'amount': amount,
         'merchant': merchant,
         'date': date?.toIso8601String(),
         'category': category,
+        'items': items.map((e) => e.toJson()).toList(),
+        'total_discount': totalDiscount,
+        'tax_or_service': taxOrService,
       };
 
   factory ReceiptData.fromJson(Map<String, dynamic> json) {
+    final merchantStr = json['merchant']?.toString();
+    final fallbackCat = (json['category'] ?? 'Belanja').toString();
+    final rawItems = json['items'];
+    final List<ReceiptItem> parsedItems = [];
+    if (rawItems is List) {
+      for (final item in rawItems) {
+        if (item is Map<String, dynamic>) {
+          final parsed = ReceiptItem.fromJson(
+            item,
+            fallbackCategory: fallbackCat,
+            merchant: merchantStr,
+          );
+          if (parsed.name.isNotEmpty && parsed.price > 0) {
+            parsedItems.add(parsed);
+          }
+        }
+      }
+    }
+
+    double? parseNum(dynamic v) {
+      if (v == null) return null;
+      if (v is num) return v.toDouble();
+      return double.tryParse(v.toString().replaceAll(RegExp(r'[^0-9.]'), ''));
+    }
+
     return ReceiptData(
-      amount: json['amount']?.toDouble(),
-      merchant: json['merchant'],
-      date: json['date'] != null ? DateTime.tryParse(json['date']) : null,
-      category: json['category'],
+      amount: parseNum(json['amount'] ?? json['grand_total']),
+      merchant: merchantStr,
+      date: json['date'] != null ? DateTime.tryParse(json['date'].toString()) : null,
+      category: fallbackCat,
+      items: parsedItems,
+      totalDiscount: parseNum(json['total_discount']) ?? 0,
+      taxOrService: parseNum(json['tax_or_service']) ?? 0,
     );
   }
 }
@@ -1667,26 +1758,60 @@ Pastikan:
     }
   }
 
-  /// Specialized method for Receipt OCR Refinement
-  static Future<ReceiptData?> extractReceiptData(String rawText,
-      {String? customApiKey, String? apiPlatform}) async {
+  /// Specialized method for Receipt OCR + Vision Itemized Extraction
+  static Future<ReceiptData?> extractReceiptData(
+    String rawText, {
+    Uint8List? imageBytes,
+    String? customApiKey,
+    String? apiPlatform,
+  }) async {
     final String systemPrompt = '''
-Ekstrak data dari teks struk belanja mentah di bawah ini.
-Return HANYA dalam format JSON murni tanpa markdown code blocks:
+Ekstrak data struk belanja ini menjadi JSON murni tanpa markdown code blocks:
 {
-  "merchant": "Nama Toko (Uppercase)",
-  "amount": angka_total_bayar (hanya angka, tanpa titik/koma ribuan),
+  "merchant": "Nama Toko",
+  "amount": 33000,
   "date": "YYYY-MM-DD",
-  "category": "Kategori (Belanja, Makanan, Transportasi, Kesehatan, Hiburan, Lainnya)"
+  "category": "Belanja",
+  "total_discount": 2000,
+  "tax_or_service": 0,
+  "items": [
+    {"name": "Indomie Goreng", "qty": 3, "net_price": 10000, "discount": 500, "category": "Makanan"},
+    {"name": "Sabun Lifebuoy", "qty": 1, "net_price": 25000, "discount": 0, "category": "Belanja"}
+  ]
 }
 
-INSTRUKSI KHUSUS:
-- PENTING: Evaluasi apakah teks ini MUNGKIN berasal dari sebuah struk belanja/nota/invoice. Jika teks ini adalah artikel, obrolan, layar komputer, menu makanan biasa, wajah, atau teks acak yang BUKAN transaksi nota, JANGAN diekstrak. Segera kembalikan persis isi JSON berikut: {"merchant": "BUKAN_STRUK", "amount": 0, "date": "1970-01-01", "category": "Lainnya"}
-- Jika "merchant" tidak jelas, tebak dari kata kunci yang ada.
-- "amount" haruslah TOTAL BAYAR akhir (Grand Total). Abaikan diskon, pajak, kembalian (change), atau poin.
-- "date" gunakan format ISO-8601 (YYYY-MM-DD). Jika tidak ada tahun, gunakan tahun terdekat.
-- Jika ada nominal ribuan yang dipisah titik/koma (contoh: 15.000), jadikan angka murni 15000.
+ATURAN WAJIB:
+- Jika input BUKAN struk/nota/invoice transaksi, kembalikan persis: {"merchant": "BUKAN_STRUK", "amount": 0, "date": "1970-01-01", "category": "Lainnya", "items": []}
+- "amount" adalah GRAND TOTAL yang benar-benar dibayar. ABAIKAN Tunai/Cash, Kembali/Change, QRIS/Card payment, Poin, DPP.
+- "items" WAJIB memecah setiap barang/menu yang dibeli.
+- Jika ada baris diskon/potongan langsung di bawah suatu barang (misal "-2.000", "DISC", "HEMAT"), kurangkan ke "net_price" barang tersebut dan tulis nominal diskonnya di "discount".
+- Jika ada diskon global struk, tulis di "total_discount". Jika ada PPN/Tax/Service Charge terpisah, tulis di "tax_or_service".
+- Kategori WAJIB pilih dari daftar persis ini: Makanan, Belanja, Transportasi, Kesehatan, Hiburan, Tagihan, Pendidikan, Hobi, Lainnya.
+- Semua angka harus angka murni tanpa titik/koma pemisah ribuan (contoh: 15.000 -> 15000).
 ''';
+
+    List<Content> buildGeminiPayload() {
+      if (imageBytes != null && imageBytes.isNotEmpty) {
+        return [
+          Content.multi([
+            DataPart('image/jpeg', imageBytes),
+            TextPart('Teks OCR terstruktur (baris sejajar):\n$rawText'),
+          ])
+        ];
+      }
+      return [Content.text(rawText)];
+    }
+
+    ReceiptData? parseJsonText(String raw) {
+      String cleaned =
+          raw.replaceAll('```json', '').replaceAll('```', '').trim();
+      final start = cleaned.indexOf('{');
+      final end = cleaned.lastIndexOf('}');
+      if (start != -1 && end > start) {
+        cleaned = cleaned.substring(start, end + 1);
+      }
+      return ReceiptData.fromJson(jsonDecode(cleaned));
+    }
 
     // 1. Try Custom User API Key First
     if (customApiKey != null && customApiKey.isNotEmpty) {
@@ -1699,13 +1824,11 @@ INSTRUKSI KHUSUS:
             userQuery: rawText,
           );
           if (response != null && response.isNotEmpty) {
-            String cleaned =
-                response.replaceAll('```json', '').replaceAll('```', '').trim();
-            return ReceiptData.fromJson(jsonDecode(cleaned));
+            return parseJsonText(response);
           }
         } else {
           final model = GenerativeModel(
-            model: 'gemini-1.5-flash',
+            model: 'gemini-2.0-flash',
             apiKey: customApiKey,
             systemInstruction: Content.system(systemPrompt),
             generationConfig: GenerationConfig(
@@ -1713,9 +1836,9 @@ INSTRUKSI KHUSUS:
               responseMimeType: 'application/json',
             ),
           );
-          final res = await model.generateContent([Content.text(rawText)]);
+          final res = await model.generateContent(buildGeminiPayload());
           if (res.text != null && res.text!.isNotEmpty) {
-            return ReceiptData.fromJson(jsonDecode(res.text!));
+            return parseJsonText(res.text!);
           }
         }
       } catch (e) {
@@ -1723,12 +1846,12 @@ INSTRUKSI KHUSUS:
       }
     }
 
-    // 2. Fallback to Integrated Gemini Keys
+    // 2. Fallback to Integrated Gemini Keys (Vision + Spatial OCR)
     final integrated = await getIntegratedApiKeysAsync();
     for (String key in integrated) {
       try {
         final model = GenerativeModel(
-          model: 'gemini-1.5-flash',
+          model: 'gemini-2.0-flash',
           apiKey: key,
           systemInstruction: Content.system(systemPrompt),
           generationConfig: GenerationConfig(
@@ -1736,16 +1859,16 @@ INSTRUKSI KHUSUS:
             responseMimeType: 'application/json',
           ),
         );
-        final response = await model.generateContent([Content.text(rawText)]);
+        final response = await model.generateContent(buildGeminiPayload());
         if (response.text != null && response.text!.isNotEmpty) {
-          return ReceiptData.fromJson(jsonDecode(response.text!));
+          return parseJsonText(response.text!);
         }
       } catch (e) {
         continue;
       }
     }
 
-    // 3. Fallback to Integrated Groq Keys
+    // 3. Fallback to Integrated Groq Keys (Spatial OCR text)
     final groqKeys = await getGroqApiKeysAsync();
     for (String key in groqKeys) {
       try {
@@ -1756,9 +1879,7 @@ INSTRUKSI KHUSUS:
           userQuery: rawText,
         );
         if (response != null && response.isNotEmpty) {
-          String cleaned =
-              response.replaceAll('```json', '').replaceAll('```', '').trim();
-          return ReceiptData.fromJson(jsonDecode(cleaned));
+          return parseJsonText(response);
         }
       } catch (e) {
         continue;

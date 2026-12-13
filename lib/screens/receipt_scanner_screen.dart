@@ -1,11 +1,15 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_strings.dart';
+import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
 import '../services/performance_service.dart';
 
@@ -17,22 +21,24 @@ class ReceiptScannerScreen extends StatefulWidget {
 }
 
 class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
-    with WidgetsBindingObserver, TickerProviderStateMixin {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
   bool _isInitializing = true;
   bool _isFlashOn = false;
   bool _isProcessing = false;
 
-  bool _useAiAnalysis = false;
+  bool _useAiAnalysis = true;
   bool _hasApiKey = false;
+  bool _isBatchMode = false;
+  final List<XFile> _batchImages = [];
 
   late AnimationController _animationController;
   late Animation<double> _scanLineAnimation;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
-
-  static const Color _pastelPrimary = Color(0xFF60A5FA);
 
   Widget _maybeBlur({
     required Widget child,
@@ -64,23 +70,14 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
     _scanLineAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.04).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
   }
 
   Future<void> _initializeCamera() async {
     try {
-      await Future.delayed(const Duration(milliseconds: 400));
+      await Future.delayed(const Duration(milliseconds: 300));
 
       _cameras = await availableCameras();
-      if (_cameras.isEmpty) throw 'Kamera tidak ditemukan';
+      if (_cameras.isEmpty) throw 'scan_no_camera'.tr;
 
       _controller = CameraController(
         _cameras.first,
@@ -103,7 +100,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
       if (mounted) {
         String msg = e.toString();
         if (msg.contains('channel-error')) {
-          msg = "Koneksi kamera terputus. Coba restart aplikasi ya!";
+          msg = 'scan_cam_disconnected'.tr;
         }
         UIHelper.showErrorSnackBar(context, msg);
         Navigator.pop(context);
@@ -116,7 +113,6 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
     WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
     _animationController.dispose();
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -137,16 +133,29 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   Future<void> _loadApiConfig() async {
     final prefs = await SharedPreferences.getInstance();
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    final key = (uid != null
+
+    String? secureKey;
+    try {
+      if (uid != null) {
+        secureKey = await _secureStorage.read(key: 'user_ai_api_key_$uid');
+      }
+      secureKey ??= await _secureStorage.read(key: 'user_ai_api_key');
+    } catch (_) {}
+
+    final fallbackKey = (uid != null
             ? (prefs.getString('user_ai_api_key_$uid') ??
                 prefs.getString('${uid}_user_ai_api_key'))
             : null) ??
         prefs.getString('user_ai_api_key');
+
+    final activeKey = (secureKey != null && secureKey.isNotEmpty)
+        ? secureKey
+        : fallbackKey;
+
     if (mounted) {
       setState(() {
-        _hasApiKey = key != null && key.isNotEmpty;
-        final savedState = prefs.getBool('receipt_scanner_use_ai_mode') ?? true;
-        _useAiAnalysis = savedState;
+        _hasApiKey = activeKey != null && activeKey.isNotEmpty;
+        _useAiAnalysis = prefs.getBool('receipt_scanner_use_ai_mode') ?? true;
       });
     }
   }
@@ -164,13 +173,26 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
       HapticFeedback.mediumImpact();
 
       final image = await _controller!.takePicture();
-      if (mounted) {
-        Navigator.pop(context, {'image': image, 'useAi': _useAiAnalysis});
+      if (!mounted) return;
+
+      if (_isBatchMode) {
+        setState(() {
+          _batchImages.add(image);
+          _isProcessing = false;
+        });
+      } else {
+        Navigator.pop(context, {
+          'images': [image],
+          'useAi': _useAiAnalysis,
+        });
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        UIHelper.showErrorSnackBar(context, 'Gagal mengambil foto: $e');
+        UIHelper.showErrorSnackBar(
+          context,
+          'scan_capture_err'.trParams({'error': '$e'}),
+        );
       }
     }
   }
@@ -178,6 +200,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   void _toggleFlash() async {
     if (_controller == null) return;
     try {
+      HapticFeedback.selectionClick();
       _isFlashOn = !_isFlashOn;
       await _controller!
           .setFlashMode(_isFlashOn ? FlashMode.torch : FlashMode.off);
@@ -190,22 +213,41 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   Future<void> _pickFromGallery() async {
     if (_isProcessing) return;
     try {
+      HapticFeedback.selectionClick();
       final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1200,
-        maxHeight: 1200,
+      final List<XFile> images = await picker.pickMultiImage(
+        maxWidth: 1400,
+        maxHeight: 1400,
         imageQuality: 85,
       );
 
-      if (image != null && mounted) {
-        Navigator.pop(context, {'image': image, 'useAi': _useAiAnalysis});
+      if (images.isNotEmpty && mounted) {
+        if (_isBatchMode) {
+          setState(() => _batchImages.addAll(images));
+        } else {
+          Navigator.pop(context, {
+            'images': images,
+            'useAi': _useAiAnalysis,
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
-        UIHelper.showErrorSnackBar(context, 'Gagal mengambil gambar: $e');
+        UIHelper.showErrorSnackBar(
+          context,
+          'scan_gallery_err'.trParams({'error': '$e'}),
+        );
       }
     }
+  }
+
+  void _finishBatch() {
+    if (_batchImages.isEmpty) return;
+    HapticFeedback.mediumImpact();
+    Navigator.pop(context, {
+      'images': List<XFile>.from(_batchImages),
+      'useAi': _useAiAnalysis,
+    });
   }
 
   @override
@@ -214,7 +256,10 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
       return const Scaffold(
         backgroundColor: Colors.black,
         body: Center(
-          child: CircularProgressIndicator(color: _pastelPrimary),
+          child: CupertinoActivityIndicator(
+            radius: 13,
+            color: Colors.white,
+          ),
         ),
       );
     }
@@ -243,47 +288,50 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
             child: _buildCameraPreview(),
           ),
 
-          // 2. Clean Scanner Overlay (Pastel Lens & Mask)
+          // 2. Minimalist Scanner Overlay
           _buildScannerOverlay(context),
 
-          // 3. Top Header Bar (Flash, Title, Close)
+          // 3. Top Header Bar
           _buildTopBar(context),
 
-          // 4. Bottom Controls Bar (Gallery, Shutter, AI Mode Switch)
+          // 4. Bottom Controls Bar
           _buildControls(context),
 
-          // 5. Processing Glass Loading Overlay
+          // 5. Processing Overlay
           if (_isProcessing)
             Container(
-              color: Colors.black.withOpacity(0.6),
+              color: Colors.black.withOpacity(0.65),
               child: Center(
                 child: _maybeBlur(
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 28, vertical: 24),
+                        horizontal: 26, vertical: 22),
                     decoration: BoxDecoration(
                       color: PerformanceService.isBlurEnabled
-                          ? Colors.white.withOpacity(0.12)
-                          : const Color(0xFF1C1C22),
+                          ? const Color(0xCC141416)
+                          : const Color(0xFF141416),
                       borderRadius: BorderRadius.circular(20),
-                      border:
-                          Border.all(color: Colors.white.withOpacity(0.2)),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.14),
+                        width: 0.9,
+                      ),
                     ),
-                    child: const Column(
+                    child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(
-                          color: _pastelPrimary,
-                          strokeWidth: 3,
+                        const CupertinoActivityIndicator(
+                          radius: 13,
+                          color: AppColors.pastelLime,
                         ),
-                        SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         Text(
-                          "Memproses Struk...",
-                          style: TextStyle(
+                          'scan_processing'.tr,
+                          style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ],
@@ -324,63 +372,81 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
     final topPadding = MediaQuery.of(context).padding.top;
 
     return Positioned(
-      top: topPadding + 16,
+      top: topPadding + 14,
       left: 20,
       right: 20,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Flash Action
           _buildCircleAction(
             icon: _isFlashOn
                 ? CupertinoIcons.bolt_fill
-                : CupertinoIcons.bolt_slash_fill,
+                : CupertinoIcons.bolt_slash,
             onTap: _toggleFlash,
-            color: _isFlashOn ? _pastelPrimary : Colors.black.withOpacity(0.4),
-            iconColor: Colors.white,
-            tooltip: "Flash",
+            color: _isFlashOn
+                ? AppColors.pastelLime
+                : Colors.black.withOpacity(0.45),
+            iconColor: _isFlashOn ? AppColors.textOnPastel : Colors.white,
+            tooltip: 'scan_flash'.tr,
           ),
-
-          // Title Badge
           _maybeBlur(
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: PerformanceService.isBlurEnabled
-                    ? Colors.black.withOpacity(0.35)
-                    : Colors.black.withOpacity(0.7),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.12)),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(CupertinoIcons.doc_text_viewfinder,
-                      color: _pastelPrimary, size: 16),
-                  SizedBox(width: 8),
-                  Text(
-                    'Scan Struk',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
+            borderRadius: BorderRadius.circular(100),
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _isBatchMode = !_isBatchMode);
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _isBatchMode
+                      ? AppColors.pastelLime
+                      : (PerformanceService.isBlurEnabled
+                          ? Colors.black.withOpacity(0.38)
+                          : Colors.black.withOpacity(0.72)),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: _isBatchMode
+                        ? Colors.transparent
+                        : Colors.white.withOpacity(0.12),
+                    width: 0.8,
                   ),
-                ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isBatchMode
+                          ? CupertinoIcons.square_stack_3d_up_fill
+                          : CupertinoIcons.doc_text_viewfinder,
+                      size: 14,
+                      color:
+                          _isBatchMode ? AppColors.textOnPastel : Colors.white,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _isBatchMode ? 'scan_batch_mode'.tr : 'scan_title'.tr,
+                      style: TextStyle(
+                        color: _isBatchMode
+                            ? AppColors.textOnPastel
+                            : Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-
-          // Close Action
           _buildCircleAction(
             icon: CupertinoIcons.xmark,
             onTap: () => Navigator.pop(context),
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withOpacity(0.45),
             iconColor: Colors.white,
-            tooltip: "Tutup",
+            tooltip: 'common_close'.tr,
           ),
         ],
       ),
@@ -389,126 +455,69 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
 
   Widget _buildScannerOverlay(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final rectWidth = size.width * 0.76;
-    final rectHeight = size.height * 0.44;
+    final rectWidth = size.width * 0.78;
+    final rectHeight = size.height * 0.45;
+    final accentColor = _useAiAnalysis ? AppColors.pastelLime : Colors.white;
 
     return Stack(
       children: [
-        // Subtle Lens Pulse Glow
-        Center(
-          child: Transform.translate(
-            offset: const Offset(0, -45),
-            child: ScaleTransition(
-              scale: _pulseAnimation,
-              child: Container(
-                width: rectWidth,
-                height: rectHeight,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _pastelPrimary.withOpacity(0.12),
-                      blurRadius: 24,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-
-        // Dark Mask Painter
+        // Dark Mask + Clean Corner Brackets
         CustomPaint(
-          painter: ScannerMaskPainter(),
+          painter: ScannerMaskPainter(bracketColor: accentColor),
           size: Size.infinite,
         ),
 
-        // Scanning Sweeping Line Animation
+        // Subtle Sweeping Scan Line
         AnimatedBuilder(
           animation: _scanLineAnimation,
           builder: (context, child) {
             final rectLeft = (size.width - rectWidth) / 2;
-            final rectTop = (size.height - rectHeight) / 2 - 45;
+            final rectTop = (size.height - rectHeight) / 2 - 42;
 
             return Positioned(
-              top: rectTop + (rectHeight * _scanLineAnimation.value),
-              left: rectLeft + 8,
-              right: rectLeft + 8,
-              child: Column(
-                children: [
-                  Container(
-                    height: 2.5,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _pastelPrimary.withOpacity(0.8),
-                          blurRadius: 12,
-                          spreadRadius: 1.5,
-                        ),
-                      ],
-                      gradient: LinearGradient(
-                        colors: [
-                          _pastelPrimary.withOpacity(0),
-                          _pastelPrimary,
-                          _pastelPrimary.withOpacity(0),
-                        ],
-                      ),
-                    ),
+              top: rectTop + 10 + ((rectHeight - 20) * _scanLineAnimation.value),
+              left: rectLeft + 14,
+              right: rectLeft + 14,
+              child: Container(
+                height: 1.6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  gradient: LinearGradient(
+                    colors: [
+                      accentColor.withOpacity(0),
+                      accentColor.withOpacity(0.85),
+                      accentColor.withOpacity(0),
+                    ],
                   ),
-                  Container(
-                    height: 30,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          _pastelPrimary.withOpacity(0.12),
-                          _pastelPrimary.withOpacity(0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             );
           },
         ),
 
-        // Clean Hint Text Pill
+        // Quiet Minimal Hint Text
         Positioned(
-          top: (size.height / 2) + (rectHeight / 2) - 15,
-          left: 0,
-          right: 0,
+          top: (size.height / 2) + (rectHeight / 2) - 22,
+          left: 24,
+          right: 24,
           child: Center(
-            child: _maybeBlur(
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                decoration: BoxDecoration(
-                  color: PerformanceService.isBlurEnabled
-                      ? Colors.black.withOpacity(0.4)
-                      : Colors.black.withOpacity(0.75),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withOpacity(0.12)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.55),
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(
+                  color: Colors.white.withOpacity(0.10),
+                  width: 0.7,
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(CupertinoIcons.viewfinder,
-                        color: _pastelPrimary, size: 16),
-                    SizedBox(width: 8),
-                    Text(
-                      "Posisikan struk di dalam kotak",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+              ),
+              child: Text(
+                'scan_hint'.tr,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.88),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.1,
                 ),
               ),
             ),
@@ -519,139 +528,217 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   }
 
   Widget _buildControls(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
     return Positioned(
       bottom: 0,
       left: 0,
       right: 0,
       child: Container(
-        padding: const EdgeInsets.only(bottom: 50, top: 32),
+        padding: EdgeInsets.only(
+          top: 28,
+          bottom: bottomInset > 0 ? bottomInset + 22 : 34,
+          left: 24,
+          right: 24,
+        ),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Colors.black.withOpacity(0.7)],
+            colors: [
+              Colors.transparent,
+              Colors.black.withOpacity(0.78),
+            ],
           ),
         ),
-        child: Stack(
-          alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Shutter Button (Center)
-            _BouncingScaleButton(
-              onTap: _takePicture,
-              child: Container(
-                width: 78,
-                height: 78,
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: Colors.white.withOpacity(0.85), width: 3.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _pastelPrimary.withOpacity(0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
+            if (_batchImages.isNotEmpty) ...[
+              SizedBox(
+                height: 54,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _batchImages.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (ctx, i) {
+                          return Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.file(
+                                  File(_batchImages[i].path),
+                                  width: 46,
+                                  height: 54,
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 100,
+                                ),
+                              ),
+                              Positioned(
+                                top: -4,
+                                right: -4,
+                                child: GestureDetector(
+                                  onTap: () =>
+                                      setState(() => _batchImages.removeAt(i)),
+                                  child: Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black87,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      CupertinoIcons.xmark,
+                                      size: 11,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    GestureDetector(
+                      onTap: _finishBatch,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.pastelLime,
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: Text(
+                          'scan_batch_done'
+                              .trParams({'count': '${_batchImages.length}'}),
+                          style: const TextStyle(
+                            color: AppColors.textOnPastel,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: _pastelPrimary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    CupertinoIcons.camera_fill,
-                    color: Colors.white,
-                    size: 34,
-                  ),
-                ),
               ),
-            ),
-
-            // Gallery Action Button (Bottom Right)
-            Positioned(
-              right: 36,
-              child: _buildCircleAction(
-                icon: CupertinoIcons.photo_fill,
-                onTap: _pickFromGallery,
-                color: Colors.black.withOpacity(0.4),
-                iconColor: Colors.white,
-                tooltip: "Galeri",
-              ),
-            ),
-
-            // AI Mode Toggle Pill (Bottom Left)
-            Positioned(
-              left: 20,
-              child: GestureDetector(
-                onTap: () {
-                  if (_hasApiKey) {
-                    _showAiSourcePicker();
-                  } else {
-                    _toggleAiMode(!_useAiAnalysis);
-                  }
-                },
-                child: _maybeBlur(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: PerformanceService.isBlurEnabled
-                          ? Colors.black.withOpacity(0.35)
-                          : Colors.black.withOpacity(0.7),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: _useAiAnalysis
-                            ? _pastelPrimary.withOpacity(0.4)
-                            : Colors.white.withOpacity(0.12),
-                      ),
-                    ),
-                    child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "AI",
-                                style: TextStyle(
-                                  color: _useAiAnalysis
-                                      ? Colors.white
-                                      : Colors.white60,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              if (_useAiAnalysis)
-                                Text(
-                                  _hasApiKey ? 'Custom Key' : 'System AI',
-                                  style: const TextStyle(
-                                    color: _pastelPrimary,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(width: 2),
-                          Transform.scale(
-                            scale: 0.75,
-                            child: Switch(
-                              value: _useAiAnalysis,
-                              onChanged: (val) => _toggleAiMode(val),
-                              activeColor: _pastelPrimary,
-                              inactiveThumbColor: Colors.white70,
-                              inactiveTrackColor: Colors.white24,
+              const SizedBox(height: 18),
+            ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Left: Minimalist AI Mode Pill
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _BouncingScaleButton(
+                      onTap: _showAiSourcePicker,
+                      child: _maybeBlur(
+                        borderRadius: BorderRadius.circular(100),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: PerformanceService.isBlurEnabled
+                                ? Colors.black.withOpacity(0.42)
+                                : const Color(0xFF18181B),
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                              color: _useAiAnalysis
+                                  ? AppColors.pastelLime.withOpacity(0.45)
+                                  : Colors.white.withOpacity(0.14),
+                              width: 0.9,
                             ),
                           ),
-                        ],
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: _useAiAnalysis
+                                        ? AppColors.pastelLime
+                                        : Colors.white38,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  _useAiAnalysis
+                                      ? 'scan_ai_on'.tr
+                                      : 'scan_ai_off'.tr,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: _useAiAnalysis
+                                        ? Colors.white
+                                        : Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+
+                const SizedBox(width: 12),
+
+                // Center: Minimalist Pro Camera Shutter
+                _BouncingScaleButton(
+                  onTap: _takePicture,
+                  child: Container(
+                    width: 74,
+                    height: 74,
+                    padding: const EdgeInsets.all(4.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.92),
+                        width: 3,
+                      ),
+                    ),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                // Right: Gallery Button
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _buildCircleAction(
+                      icon: CupertinoIcons.photo,
+                      onTap: _pickFromGallery,
+                      color: Colors.black.withOpacity(0.45),
+                      iconColor: Colors.white,
+                      tooltip: 'scan_gallery'.tr,
+                      size: 46,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -659,6 +746,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   }
 
   void _toggleAiMode(bool enable) async {
+    HapticFeedback.selectionClick();
     setState(() {
       _useAiAnalysis = enable;
     });
@@ -667,219 +755,213 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
   }
 
   void _showAiSourcePicker() {
+    HapticFeedback.selectionClick();
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        final cardBg = Theme.of(context).cardColor;
-        final textColor = isDark ? Colors.white : const Color(0xFF18181B);
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final sheetBg = isDark ? const Color(0xFF141416) : Colors.white;
+        final cardBg =
+            isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF4F4F5);
+        final borderColor =
+            isDark ? AppColors.borderDark : AppColors.borderLight;
+        final textPrimary =
+            isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        final textSecondary =
+            isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
+        Widget buildOption({
+          required IconData icon,
+          required String title,
+          required String subtitle,
+          required bool isSelected,
+          required VoidCallback onTap,
+        }) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: isSelected
+                  ? (isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7))
+                  : cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: isSelected
+                      ? (isDark ? Colors.white : AppColors.textPrimary)
+                      : borderColor,
+                  width: isSelected ? 1.3 : 0.8,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  child: Row(
+                    children: [
+                      Icon(
+                        icon,
+                        size: 19,
+                        color: isSelected ? textPrimary : textSecondary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isSelected
+                              ? (isDark ? Colors.white : AppColors.textPrimary)
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: isSelected
+                                ? Colors.transparent
+                                : textSecondary,
+                            width: 1.4,
+                          ),
+                        ),
+                        child: isSelected
+                            ? Icon(
+                                CupertinoIcons.checkmark_alt,
+                                size: 13,
+                                color: isDark
+                                    ? AppColors.textOnPastel
+                                    : Colors.white,
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
 
         return Container(
-          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: borderColor)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.black12,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Opsi AI Scanner',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Pilih opsi sumber AI yang ingin digunakan untuk menganalisis struk belanja:',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: isDark ? Colors.white60 : Colors.black54,
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Option 1: Custom API Key
-              InkWell(
-                onTap: () {
-                  Navigator.pop(context);
-                  _toggleAiMode(true);
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: _hasApiKey
-                        ? _pastelPrimary.withOpacity(0.12)
-                        : (isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : Colors.grey[100]),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: _hasApiKey ? _pastelPrimary : Colors.transparent,
-                      width: 1.5,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _pastelPrimary.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(CupertinoIcons.lock_fill,
-                            color: _pastelPrimary, size: 20),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  'API Key Pribadi (Custom)',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: textColor,
-                                  ),
-                                ),
-                                if (_hasApiKey) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: _pastelPrimary.withOpacity(0.2),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: const Text(
-                                      'Aktif',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: _pastelPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Menggunakan Gemini/Groq API Key milikmu yang disetel di Chat AI.',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: isDark ? Colors.white60 : Colors.black54,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 14),
+                  Text(
+                    'scan_ai_sheet_title'.tr,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      color: textPrimary,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  buildOption(
+                    icon: _hasApiKey
+                        ? CupertinoIcons.lock_fill
+                        : CupertinoIcons.sparkles,
+                    title: _hasApiKey
+                        ? 'scan_ai_custom'.tr
+                        : 'scan_ai_system'.tr,
+                    subtitle: _hasApiKey
+                        ? 'scan_ai_custom_sub'.tr
+                        : 'scan_ai_system_sub'.tr,
+                    isSelected: _useAiAnalysis,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _toggleAiMode(true);
+                    },
+                  ),
+                  buildOption(
+                    icon: CupertinoIcons.doc_text_viewfinder,
+                    title: 'scan_ai_basic'.tr,
+                    subtitle: 'scan_ai_basic_sub'.tr,
+                    isSelected: !_useAiAnalysis,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _toggleAiMode(false);
+                    },
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              // Option 2: System AI
-              InkWell(
-                onTap: () {
-                  Navigator.pop(context);
-                  _toggleAiMode(true);
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withOpacity(0.05)
-                        : Colors.grey[100],
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFC4B5FD).withOpacity(0.25),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(CupertinoIcons.sparkles,
-                            color: Color(0xFF8B5CF6), size: 20),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'System AI (Bawaan Aplikasi)',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Menggunakan kuota server AI terintegrasi MyDuitGweh.',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: isDark ? Colors.white60 : Colors.black54,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildCircleAction(
-      {required IconData icon,
-      required VoidCallback onTap,
-      required Color color,
-      Color iconColor = Colors.white,
-      String? tooltip}) {
+  Widget _buildCircleAction({
+    required IconData icon,
+    required VoidCallback onTap,
+    required Color color,
+    Color iconColor = Colors.white,
+    String? tooltip,
+    double size = 44,
+  }) {
     return _BouncingScaleButton(
       onTap: onTap,
       child: Tooltip(
-        message: tooltip ?? "",
+        message: tooltip ?? '',
         child: _maybeBlur(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(size),
           child: Container(
-            width: 52,
-            height: 52,
+            width: size,
+            height: size,
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withOpacity(0.12)),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.14),
+                width: 0.8,
+              ),
             ),
-            child: Icon(icon, color: iconColor, size: 24),
+            child: Icon(icon, color: iconColor, size: 20),
           ),
         ),
       ),
@@ -911,8 +993,8 @@ class _BouncingScaleButtonState extends State<_BouncingScaleButton> {
       onTapCancel: () => setState(() => _isPressed = false),
       onTap: widget.onTap,
       child: AnimatedScale(
-        scale: _isPressed ? 0.94 : 1.0,
-        duration: const Duration(milliseconds: 120),
+        scale: _isPressed ? 0.93 : 1.0,
+        duration: const Duration(milliseconds: 110),
         curve: Curves.easeOutCubic,
         child: widget.child,
       ),
@@ -921,26 +1003,24 @@ class _BouncingScaleButtonState extends State<_BouncingScaleButton> {
 }
 
 class ScannerMaskPainter extends CustomPainter {
-  final double offsetY;
+  final Color bracketColor;
 
-  ScannerMaskPainter({this.offsetY = 0});
+  ScannerMaskPainter({required this.bracketColor});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black.withOpacity(0.65);
+    final paint = Paint()..color = Colors.black.withOpacity(0.62);
 
-    // Calculate scanning rectangle
-    final rectWidth = size.width * 0.76;
-    final rectHeight = size.height * 0.44;
+    final rectWidth = size.width * 0.78;
+    final rectHeight = size.height * 0.45;
     final rectLeft = (size.width - rectWidth) / 2;
-    final rectTop = (size.height - rectHeight) / 2 - 45;
+    final rectTop = (size.height - rectHeight) / 2 - 42;
 
     final scanRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(rectLeft, rectTop, rectWidth, rectHeight),
-      const Radius.circular(24),
+      const Radius.circular(22),
     );
 
-    // Draw dark background mask with smooth cutout
     canvas.drawPath(
       Path.combine(
         PathOperation.difference,
@@ -950,38 +1030,37 @@ class ScannerMaskPainter extends CustomPainter {
       paint,
     );
 
-    // Draw smooth pastel corner lens brackets
     final borderPaint = Paint()
-      ..color = const Color(0xFF60A5FA)
+      ..color = bracketColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
+      ..strokeWidth = 2.8
       ..strokeCap = StrokeCap.round;
 
-    final cornerLength = 36.0;
-    final radius = 24.0;
+    const cornerLength = 30.0;
+    const radius = 22.0;
     final path = Path();
 
-    // Top Left Corner
+    // Top Left
     path.moveTo(rectLeft, rectTop + cornerLength);
     path.lineTo(rectLeft, rectTop + radius);
     path.quadraticBezierTo(rectLeft, rectTop, rectLeft + radius, rectTop);
     path.lineTo(rectLeft + cornerLength, rectTop);
 
-    // Top Right Corner
+    // Top Right
     path.moveTo(rectLeft + rectWidth - cornerLength, rectTop);
     path.lineTo(rectLeft + rectWidth - radius, rectTop);
     path.quadraticBezierTo(
         rectLeft + rectWidth, rectTop, rectLeft + rectWidth, rectTop + radius);
     path.lineTo(rectLeft + rectWidth, rectTop + cornerLength);
 
-    // Bottom Right Corner
+    // Bottom Right
     path.moveTo(rectLeft + rectWidth, rectTop + rectHeight - cornerLength);
     path.lineTo(rectLeft + rectWidth, rectTop + rectHeight - radius);
     path.quadraticBezierTo(rectLeft + rectWidth, rectTop + rectHeight,
         rectLeft + rectWidth - radius, rectTop + rectHeight);
     path.lineTo(rectLeft + rectWidth - cornerLength, rectTop + rectHeight);
 
-    // Bottom Left Corner
+    // Bottom Left
     path.moveTo(rectLeft + cornerLength, rectTop + rectHeight);
     path.lineTo(rectLeft + radius, rectTop + rectHeight);
     path.quadraticBezierTo(rectLeft, rectTop + rectHeight, rectLeft,
@@ -992,5 +1071,6 @@ class ScannerMaskPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant ScannerMaskPainter oldDelegate) =>
+      oldDelegate.bracketColor != bracketColor;
 }
