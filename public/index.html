@@ -174,12 +174,19 @@
             ? tagName.substring(1)
             : tagName;
 
-          // Find exact APK asset download URL if present, or fallback
-          let apkUrl = `https://github.com/MyusiZ3/MyDuitGweh/releases/download/${encodeURIComponent(tagName)}/app-release.apk`;
+          // Find named APK asset download URL first, fallback to app-release.apk
+          const namedApk = `MyDuitGweh-v${cleanVersion}-release.apk`;
+          let apkUrl = `https://github.com/MyusiZ3/MyDuitGweh/releases/download/${encodeURIComponent(tagName)}/${encodeURIComponent(namedApk)}`;
           if (Array.isArray(data.assets)) {
-            const apkAsset = data.assets.find(
-              (a) => a.name === "app-release.apk",
-            );
+            const apkAsset =
+              data.assets.find((a) => a.name === namedApk) ||
+              data.assets.find(
+                (a) =>
+                  typeof a.name === "string" &&
+                  a.name.startsWith("MyDuitGweh-") &&
+                  a.name.endsWith(".apk"),
+              ) ||
+              data.assets.find((a) => a.name === "app-release.apk");
             if (apkAsset && apkAsset.browser_download_url) {
               apkUrl = apkAsset.browser_download_url;
             }
