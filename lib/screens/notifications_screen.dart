@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/firestore_service.dart';
+import '../utils/app_theme.dart';
+import '../l10n/app_strings.dart';
 import '../utils/ui_helper.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/loading_widget.dart';
@@ -17,6 +20,7 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  static final DateFormat _dateFormat = DateFormat('dd MMM, HH:mm');
   final uid = FirebaseAuth.instance.currentUser?.uid;
   final FirestoreService _firestoreService = FirestoreService();
   final Set<String> _dismissedBroadcasts = {};
@@ -62,19 +66,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        title: Text('Notifikasi',
-            style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: Theme.of(context).textTheme.titleLarge?.color)),
+        title: Text(
+          'notif_title'.tr,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            letterSpacing: -0.4,
+            color: textPrimary,
+          ),
+        ),
         leading: IconButton(
-          icon: Icon(CupertinoIcons.chevron_back,
-              color: Theme.of(context).iconTheme.color, size: 20),
+          icon: Icon(CupertinoIcons.back, color: textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -84,36 +96,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           return StreamBuilder<QuerySnapshot>(
             stream: _userNotifsStream,
             builder: (context, notifSnap) {
-              if (notifSnap.connectionState == ConnectionState.waiting) {
+              if (notifSnap.connectionState == ConnectionState.waiting &&
+                  !notifSnap.hasData) {
                 return const Center(child: LoadingWidget());
               }
 
-              // Combine and sort
-              List<Map<String, dynamic>> allNotifications = [];
+              final List<Map<String, dynamic>> allNotifications = [];
 
-              // 1. App Notifications
+              // 1. Personal App Notifications
               if (notifSnap.hasData) {
-                for (var doc in notifSnap.data!.docs) {
-                  final data = doc.data() as Map<String, dynamic>;
+                for (final doc in notifSnap.data!.docs) {
+                  final raw = doc.data() as Map<String, dynamic>;
+                  final data = Map<String, dynamic>.from(raw);
                   data['id'] = doc.id;
                   data['isGlobal'] = false;
                   allNotifications.add(data);
                 }
               }
 
-              // 2. Global Broadcasts (limit to 10 latest)
+              // 2. Global Broadcasts
               if (broadcastSnap.hasData) {
-                for (var b in broadcastSnap.data!) {
+                for (final b in broadcastSnap.data!) {
                   final bId = b['id'] as String;
                   if (_dismissedBroadcasts.contains(bId)) continue;
 
-                  b['isGlobal'] = true;
-                  b['isRead'] = true;
-                  allNotifications.add(b);
+                  final copy = Map<String, dynamic>.from(b);
+                  copy['isGlobal'] = true;
+                  copy['isRead'] = true;
+                  allNotifications.add(copy);
                 }
               }
 
-              // Sort by timestamp
+              // Sort newest first
               allNotifications.sort((a, b) {
                 final t1 =
                     (a['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
@@ -127,32 +141,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               }
 
               return ListView.builder(
-                padding: const EdgeInsets.all(24),
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
                 itemCount: allNotifications.length,
                 itemBuilder: (context, index) {
                   final data = allNotifications[index];
-                  final id = data['id'];
-                  final isGlobal = data['isGlobal'] ?? false;
+                  final id = data['id'] as String;
+                  final isGlobal = data['isGlobal'] == true;
 
                   final child = isGlobal
                       ? _buildGlobalNotificationCard(context, id, data)
                       : _buildNotificationCard(context, id, data);
 
-                  return _buildSwipeable(
-                    id: isGlobal ? 'global_$id' : id,
-                    child: child,
-                    onDismissed: () {
-                      if (isGlobal) {
-                        _saveDismissed(id);
-                      } else {
-                        FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(uid)
-                            .collection('notifications')
-                            .doc(id)
-                            .delete();
-                      }
-                    },
+                  return RepaintBoundary(
+                    child: _buildSwipeable(
+                      id: isGlobal ? 'global_$id' : id,
+                      child: child,
+                      onDismissed: () {
+                        HapticFeedback.lightImpact();
+                        if (isGlobal) {
+                          _saveDismissed(id);
+                        } else {
+                          FirebaseFirestore.instance
+                              .collection('users')
+                              .doc(uid)
+                              .collection('notifications')
+                              .doc(id)
+                              .delete();
+                        }
+                      },
+                    ),
                   );
                 },
               );
@@ -168,6 +186,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     required Widget child,
     required VoidCallback onDismissed,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final deleteColor =
+        isDark ? AppColors.expense : const Color(0xFFDC2626);
+
     return Dismissible(
       key: Key(id),
       direction: DismissDirection.endToStart,
@@ -177,22 +199,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       background: const SizedBox.shrink(),
       secondaryBackground: Container(
         alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: const Color(0xFFF87171).withOpacity(0.12),
-          borderRadius: BorderRadius.circular(20),
+          color: deleteColor.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(18),
         ),
-        child: const Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(CupertinoIcons.delete, color: Color(0xFFF87171), size: 22),
-            SizedBox(height: 2),
-            Text('Hapus',
-                style: TextStyle(
-                    color: Color(0xFFF87171),
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800)),
+            Icon(CupertinoIcons.delete, color: deleteColor, size: 20),
+            const SizedBox(height: 2),
+            Text(
+              'common_delete'.tr,
+              style: TextStyle(
+                color: deleteColor,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
       ),
@@ -201,188 +226,227 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildGlobalNotificationCard(
-      BuildContext context, String id, Map<String, dynamic> data) {
+    BuildContext context,
+    String id,
+    Map<String, dynamic> data,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final type = data['type'] ?? 'info';
     final timestamp =
         (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
-    Color accentColor = const Color(0xFF6366F1); // Brand Periwinkle
-    if (type == 'urgent') accentColor = const Color(0xFFF87171); // Pastel Coral
-    if (type == 'news') accentColor = const Color(0xFF818CF8); // Pastel Indigo
+    Color accentColor =
+        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+    String badgeLabel = 'notif_badge_info'.tr;
+    IconData iconData = CupertinoIcons.speaker_2_fill;
+
+    if (type == 'urgent') {
+      accentColor = isDark ? AppColors.expense : const Color(0xFFDC2626);
+      badgeLabel = 'notif_badge_urgent'.tr;
+      iconData = CupertinoIcons.exclamationmark_triangle_fill;
+    } else if (type == 'news') {
+      accentColor = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
+      badgeLabel = 'notif_badge_news'.tr;
+      iconData = CupertinoIcons.sparkles;
+    }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: accentColor.withOpacity(isDark ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accentColor.withOpacity(0.2)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: accentColor.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(CupertinoIcons.speaker_2_fill,
-                  color: accentColor, size: 20),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          data['title'] ?? 'System Alert',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                            color: accentColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: accentColor.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'GLOBAL',
-                          style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold,
-                              color: accentColor),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    data['message'] ?? '',
-                    style: TextStyle(
-                        color: Theme.of(context).textTheme.bodyMedium?.color,
-                        fontSize: 13,
-                        height: 1.4),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    DateFormat('dd MMM, HH:mm').format(timestamp),
-                    style: TextStyle(
-                        color: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.color
-                            ?.withOpacity(0.5),
-                        fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        color: surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: type == 'urgent'
+              ? accentColor.withOpacity(0.35)
+              : borderColor,
+          width: 0.8,
         ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(iconData, color: accentColor, size: 20),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        data['title'] ?? 'Pengumuman',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          letterSpacing: -0.2,
+                          color: textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(isDark ? 0.14 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                      child: Text(
+                        badgeLabel,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  data['message'] ?? '',
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _dateFormat.format(timestamp),
+                  style: TextStyle(
+                    color: textSecondary.withOpacity(0.75),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildNotificationCard(
-      BuildContext context, String docId, Map<String, dynamic> data) {
+    BuildContext context,
+    String docId,
+    Map<String, dynamic> data,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final type = data['type'] ?? 'info';
     final isRead = data['isRead'] ?? false;
     final timestamp =
         (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
 
-    final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final unreadDotColor =
+        isDark ? AppColors.pastelLime : const Color(0xFF5E54C8);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: isRead ? cardBg.withOpacity(0.6) : cardBg,
-        borderRadius: BorderRadius.circular(20),
+        color: isRead ? surface.withOpacity(isDark ? 0.65 : 0.85) : surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.06)
-              : Colors.black.withOpacity(0.04),
+          color: !isRead
+              ? unreadDotColor.withOpacity(isDark ? 0.35 : 0.25)
+              : borderColor,
+          width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          )
-        ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => _handleNotificationTap(context, docId, data),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildIcon(type),
-                const SizedBox(width: 16),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: _buildIcon(type, isDark),
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        data['title'] ?? 'Notifikasi',
-                        style: TextStyle(
-                          fontWeight:
-                              isRead ? FontWeight.bold : FontWeight.w900,
-                          fontSize: 15,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              data['title'] ?? 'Notifikasi',
+                              style: TextStyle(
+                                fontWeight:
+                                    isRead ? FontWeight.w600 : FontWeight.w700,
+                                fontSize: 14.5,
+                                letterSpacing: -0.2,
+                                color: textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (!isRead) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: unreadDotColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
                         data['message'] ?? '',
                         style: TextStyle(
-                            color:
-                                Theme.of(context).textTheme.bodyMedium?.color,
-                            fontSize: 13,
-                            height: 1.4),
+                          color: textSecondary,
+                          fontSize: 13,
+                          height: 1.45,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        DateFormat('dd MMM, HH:mm').format(timestamp),
+                        _dateFormat.format(timestamp),
                         style: TextStyle(
-                            color: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.color
-                                ?.withOpacity(0.5),
-                            fontSize: 11),
+                          color: textSecondary.withOpacity(0.75),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       if (type == 'invite' && data['status'] == 'pending') ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         _buildActionButtons(context, docId, data),
-                      ]
+                      ],
                     ],
                   ),
                 ),
-                if (!isRead)
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                        color: Color(0xFF6366F1), shape: BoxShape.circle),
-                  )
               ],
             ),
           ),
@@ -391,71 +455,83 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _buildIcon(String type) {
+  Widget _buildIcon(String type, bool isDark) {
     IconData icon;
     Color color;
 
     switch (type) {
       case 'invite':
         icon = CupertinoIcons.person_add_solid;
-        color = const Color(0xFF6366F1); // Pastel Periwinkle
+        color = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
         break;
       case 'transaction':
         icon = CupertinoIcons.doc_text_fill;
-        color = const Color(0xFF34D399); // Pastel Mint
+        color = isDark ? AppColors.income : const Color(0xFF059669);
         break;
       default:
         icon = CupertinoIcons.bell_fill;
-        color = const Color(0xFF6366F1);
+        color = isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
     }
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, color: color, size: 20),
-    );
+    return Icon(icon, color: color, size: 20);
   }
 
   Widget _buildActionButtons(
-      BuildContext context, String docId, Map<String, dynamic> data) {
+    BuildContext context,
+    String docId,
+    Map<String, dynamic> data,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+
     return Row(
       children: [
         Expanded(
-          child: ElevatedButton(
-            onPressed: () => _respondToInvite(context, docId, data, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(vertical: 10),
+          child: SizedBox(
+            height: 40,
+            child: ElevatedButton(
+              onPressed: () => _respondToInvite(context, docId, data, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    isDark ? AppColors.pastelLime : AppColors.textPrimary,
+                foregroundColor:
+                    isDark ? AppColors.textOnPastel : Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                'notif_accept'.tr,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
             ),
-            child: const Text('Terima',
-                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
-          child: OutlinedButton(
-            onPressed: () => _respondToInvite(context, docId, data, false),
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(
-                  color: isDark
-                      ? Colors.white.withOpacity(0.12)
-                      : Colors.black.withOpacity(0.12)),
-              foregroundColor:
-                  isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(vertical: 10),
+          child: SizedBox(
+            height: 40,
+            child: OutlinedButton(
+              onPressed: () => _respondToInvite(context, docId, data, false),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: borderColor, width: 1),
+                foregroundColor: textSecondary,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                'notif_reject'.tr,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
             ),
-            child: const Text('Tolak',
-                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ),
       ],
@@ -463,17 +539,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildEmptyState() {
-    return const EmptyStateWidget(
-      title: 'Belum Ada Notifikasi',
-      subtitle:
-          'Semua notifikasi transaksi & aktivitas kamu akan muncul di sini.',
+    return EmptyStateWidget(
+      title: 'notif_empty_title'.tr,
+      subtitle: 'notif_empty_sub'.tr,
       icon: CupertinoIcons.bell_fill,
       paddingVertical: 60,
     );
   }
 
   void _handleNotificationTap(
-      BuildContext context, String docId, Map<String, dynamic> data) {
+    BuildContext context,
+    String docId,
+    Map<String, dynamic> data,
+  ) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     FirebaseFirestore.instance
         .collection('users')
@@ -483,8 +561,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         .update({'isRead': true});
   }
 
-  Future<void> _respondToInvite(BuildContext context, String docId,
-      Map<String, dynamic> data, bool accept) async {
+  Future<void> _respondToInvite(
+    BuildContext context,
+    String docId,
+    Map<String, dynamic> data,
+    bool accept,
+  ) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final walletId = data['walletId'];
 
@@ -500,9 +582,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         });
         if (!context.mounted) return;
         UIHelper.showSuccessSnackBar(
-            context, 'Berhasil bergabung dengan dompet!');
+            context, 'Berhasil bergabung dengan dompet');
       } else {
-        UIHelper.showSuccessSnackBar(context, 'Undangan ditolak.');
+        UIHelper.showSuccessSnackBar(context, 'Undangan ditolak');
       }
 
       // Update status notifikasi
@@ -513,8 +595,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .doc(docId)
           .update({'status': accept ? 'accepted' : 'rejected', 'isRead': true});
     } catch (e) {
-      if (mounted) {
-        UIHelper.showErrorSnackBar(context, 'Gagal menanggapi undangan.');
+      if (context.mounted) {
+        UIHelper.showErrorSnackBar(context, 'Gagal menanggapi undangan');
       }
     }
   }
@@ -531,7 +613,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (unread.docs.isEmpty) return;
 
     final batch = FirebaseFirestore.instance.batch();
-    for (var doc in unread.docs) {
+    for (final doc in unread.docs) {
       batch.update(doc.reference, {'isRead': true});
     }
     await batch.commit();
