@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:camera/camera.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/app_theme.dart';
+import '../services/performance_service.dart';
 import '../services/receipt_ocr_service.dart';
 import 'home_screen.dart';
 import 'wallet_screen.dart';
@@ -25,8 +29,27 @@ class MainNav extends StatefulWidget {
   State<MainNav> createState() => MainNavState();
 }
 
-class MainNavState extends State<MainNav> {
+class MainNavState extends State<MainNav> with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  int _prevIndex = 0;
+  late final AnimationController _pillMorphController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pillMorphController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 560),
+      value: 1.0,
+      animationBehavior: AnimationBehavior.preserve,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pillMorphController.dispose();
+    super.dispose();
+  }
 
   // Keys to communicate with Screens
   final GlobalKey<WalletScreenState> _walletKey =
@@ -38,14 +61,36 @@ class MainNavState extends State<MainNav> {
   }
 
   void setTab(int index) {
-    if (index == 2) {
-      _showAddTransaction();
-      return;
-    }
+    if (index < 0 || index >= _screenBuilders.length) return;
+    final isFirstActivation = !_activatedIndices.contains(index);
+    _triggerNavTransition(index, isFirstActivation: isFirstActivation);
     setState(() {
       _activatedIndices.add(index);
       _currentIndex = index;
     });
+  }
+
+  void _triggerNavTransition(int newIndex, {bool isFirstActivation = false}) {
+    if (newIndex == _currentIndex) return;
+    _prevIndex = _currentIndex;
+    final useFluid = PerformanceService.isBlurEnabled;
+    if (kDebugMode) {
+      debugPrint(
+        '[NavMorph] $_prevIndex -> $newIndex | mode=${PerformanceService.currentMode.name} | fluid=$useFluid',
+      );
+    }
+    if (useFluid) {
+      _pillMorphController.forward(from: 0.0);
+      if (isFirstActivation) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _currentIndex == newIndex) {
+            _pillMorphController.forward(from: 0.0);
+          }
+        });
+      }
+    } else {
+      _pillMorphController.value = 1.0;
+    }
   }
 
   final Set<int> _activatedIndices = {0};
@@ -53,8 +98,8 @@ class MainNavState extends State<MainNav> {
   late final List<WidgetBuilder> _screenBuilders = [
     (ctx) => const HomeScreen(),
     (ctx) => WalletScreen(key: _walletKey),
-    (ctx) => const ReportScreen(),
     (ctx) => ColabScreen(key: _colabKey),
+    (ctx) => const ReportScreen(),
   ];
 
   void _onTabTapped(int index) {
@@ -64,17 +109,19 @@ class MainNavState extends State<MainNav> {
     if (_currentIndex == 1 && index != 1) {
       _walletKey.currentState?.resetSearch();
     }
-    if (_currentIndex == 3 && index != 3) {
+    if (_currentIndex == 2 && index != 2) {
       _colabKey.currentState?.resetSearch();
     }
 
+    final isFirstActivation = !_activatedIndices.contains(index);
+    _triggerNavTransition(index, isFirstActivation: isFirstActivation);
     setState(() {
       _activatedIndices.add(index);
       _currentIndex = index;
     });
   }
 
-  void _showAddTransaction() {
+  void showAddTransaction() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -95,14 +142,14 @@ class MainNavState extends State<MainNav> {
       inactiveIcon: Icons.wallet_outlined,
     ),
     _NavItemData(
-      label: 'Report',
-      activeIcon: Icons.bar_chart_rounded,
-      inactiveIcon: Icons.bar_chart_rounded,
-    ),
-    _NavItemData(
       label: 'Collab',
       activeIcon: CupertinoIcons.person_2_fill,
       inactiveIcon: CupertinoIcons.person_2_fill,
+    ),
+    _NavItemData(
+      label: 'Report',
+      activeIcon: Icons.bar_chart_rounded,
+      inactiveIcon: Icons.bar_chart_rounded,
     ),
   ];
 
@@ -184,16 +231,11 @@ class MainNavState extends State<MainNav> {
                         ),
                       ],
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        _navItems.length,
-                        (index) => Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: _buildNavItem(index),
-                        ),
-                      ),
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: PerformanceService.isBlurEnabledNotifier,
+                      builder: (context, isQualityEnabled, _) {
+                        return _buildNavBarContent(context, isQualityEnabled);
+                      },
                     ),
                   ),
                 ),
@@ -207,10 +249,132 @@ class MainNavState extends State<MainNav> {
     );
   }
 
-  Widget _buildNavItem(int index) {
+  Widget _buildNavBarContent(BuildContext context, bool isQualityEnabled) {
+    final useFluidMorph = isQualityEnabled;
+
+    if (!useFluidMorph) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(
+          _navItems.length,
+          (index) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: _buildNavItem(index, drawOwnActivePill: true),
+          ),
+        ),
+      );
+    }
+
+    // Total inner width is constant: 1 active (106+4) + 3 inactive (3*(40+4)) = 242px
+    const double totalInnerWidth = 242.0;
+    const double pillWidth = 106.0;
+    const double pillHeight = 40.0;
+    const double stepWidth = 44.0;
+
+    return SizedBox(
+      width: totalInnerWidth,
+      height: 46,
+      child: Stack(
+        alignment: Alignment.centerLeft,
+        children: [
+          // 1. Subtle dark circular wells for inactive items
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(
+              _navItems.length,
+              (index) {
+                final isActive = _currentIndex == index;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeInOutCubic,
+                    width: isActive ? pillWidth : 40,
+                    height: pillHeight,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? Colors.transparent
+                          : const Color(0xFF27272A),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // 2. True Fluid Liquid / Metaball Morph White Pill
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _pillMorphController,
+                builder: (context, _) {
+                  return CustomPaint(
+                    painter: _FluidLiquidPillPainter(
+                      progress: _pillMorphController.value,
+                      fromIndex: _prevIndex,
+                      toIndex: _currentIndex,
+                      pillWidth: pillWidth,
+                      pillHeight: pillHeight,
+                      stepWidth: stepWidth,
+                      totalWidth: totalInnerWidth,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          // 3. Interactive Icon + Label Layer synced with liquid arrival
+          AnimatedBuilder(
+            animation: _pillMorphController,
+            builder: (context, _) {
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(
+                  _navItems.length,
+                  (index) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: _buildNavItem(
+                      index,
+                      drawOwnActivePill: false,
+                      morphProgress: _pillMorphController.value,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavItem(
+    int index, {
+    required bool drawOwnActivePill,
+    double morphProgress = 1.0,
+  }) {
     final item = _navItems[index];
     final isActive = _currentIndex == index;
-    final iconColor = isActive ? const Color(0xFF09090B) : const Color(0xFFA1A1AA);
+
+    // Smoothly blend icon color & label opacity as the liquid pill arrives
+    final double activeReveal = drawOwnActivePill
+        ? (isActive ? 1.0 : 0.0)
+        : isActive
+            ? Curves.easeOutCubic.transform(
+                ((morphProgress - 0.18) / 0.65).clamp(0.0, 1.0),
+              )
+            : (index == _prevIndex
+                ? (1.0 - (morphProgress / 0.35).clamp(0.0, 1.0))
+                : 0.0);
+
+    final iconColor = Color.lerp(
+      const Color(0xFFA1A1AA),
+      const Color(0xFF09090B),
+      activeReveal,
+    )!;
 
     Widget iconWidget;
     if (index == 0) {
@@ -230,14 +394,16 @@ class MainNavState extends State<MainNav> {
       onTap: () => _onTabTapped(index),
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
+        duration: Duration(milliseconds: drawOwnActivePill ? 240 : 420),
+        curve: Curves.easeInOutCubic,
         width: isActive ? 106 : 40,
         height: 40,
-        decoration: BoxDecoration(
-          color: isActive ? Colors.white : const Color(0xFF27272A),
-          borderRadius: BorderRadius.circular(30),
-        ),
+        decoration: drawOwnActivePill
+            ? BoxDecoration(
+                color: isActive ? Colors.white : const Color(0xFF27272A),
+                borderRadius: BorderRadius.circular(30),
+              )
+            : null,
         child: Center(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -247,15 +413,18 @@ class MainNavState extends State<MainNav> {
               if (isActive) ...[
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF09090B),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
+                  child: Opacity(
+                    opacity: activeReveal.clamp(0.0, 1.0),
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF09090B),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
                     ),
                   ),
                 ),
@@ -505,6 +674,159 @@ class _HomeIconPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HomeIconPainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+/// Draws a fluid liquid-morphing white pill using asymmetric leading/trailing
+/// curves and a smooth cubic-bezier metaball waist pinch mid-flight.
+class _FluidLiquidPillPainter extends CustomPainter {
+  final double progress;
+  final int fromIndex;
+  final int toIndex;
+  final double pillWidth;
+  final double pillHeight;
+  final double stepWidth;
+  final double totalWidth;
+
+  const _FluidLiquidPillPainter({
+    required this.progress,
+    required this.fromIndex,
+    required this.toIndex,
+    required this.pillWidth,
+    required this.pillHeight,
+    required this.stepWidth,
+    required this.totalWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = progress.clamp(0.0, 1.0);
+    final fromLeft = fromIndex * stepWidth + 2.0;
+    final fromRight = fromLeft + pillWidth;
+    final toLeft = toIndex * stepWidth + 2.0;
+    final toRight = toLeft + pillWidth;
+
+    double currentLeft;
+    double currentRight;
+
+    if (fromIndex == toIndex || t >= 1.0) {
+      currentLeft = toLeft;
+      currentRight = toRight;
+    } else {
+      // Leading edge shoots ahead smoothly; trailing edge holds back like
+      // liquid surface tension before flowing & snapping into destination.
+      final leadRaw = (t / 0.62).clamp(0.0, 1.0);
+      final leadT = Curves.easeOutCubic.transform(leadRaw);
+      final trailRaw = ((t - 0.22) / 0.78).clamp(0.0, 1.0);
+      final trailT = Curves.easeInOutCubicEmphasized.transform(trailRaw);
+
+      if (toIndex > fromIndex) {
+        currentRight = ui.lerpDouble(fromRight, toRight, leadT)!;
+        currentLeft = ui.lerpDouble(fromLeft, toLeft, trailT)!;
+      } else {
+        currentLeft = ui.lerpDouble(fromLeft, toLeft, leadT)!;
+        currentRight = ui.lerpDouble(fromRight, toRight, trailT)!;
+      }
+
+      currentLeft = currentLeft.clamp(2.0, totalWidth - pillWidth - 2.0);
+      currentRight = currentRight.clamp(currentLeft + pillHeight, totalWidth - 2.0);
+    }
+
+    final width = currentRight - currentLeft;
+    final stretchExtra = (width - pillWidth).clamp(0.0, totalWidth);
+    final morphWave = math.sin(t * math.pi);
+
+    // Organic metaball waist pinch proportional to liquid stretch
+    final pinchFactor = ((stretchExtra / 52.0) + morphWave * 0.30).clamp(0.0, 1.0);
+    final pinch = (fromIndex == toIndex || t >= 1.0) ? 0.0 : pinchFactor * 11.0;
+
+    final top = (size.height - pillHeight) / 2.0;
+    final bottom = top + pillHeight;
+    final centerY = size.height / 2.0;
+    final r = pillHeight / 2.0;
+
+    final lx = currentLeft + r;
+    final rx = currentRight - r;
+    final mx = (lx + rx) / 2.0;
+    final halfSpan = math.max(0.0, (rx - lx) / 2.0);
+
+    final path = Path()..moveTo(lx, top);
+
+    // Top edge: G1-smooth cubic S-curves forming a liquid waist pinch
+    path.cubicTo(
+      lx + halfSpan * 0.45,
+      top,
+      mx - halfSpan * 0.45,
+      top + pinch,
+      mx,
+      top + pinch,
+    );
+    path.cubicTo(
+      mx + halfSpan * 0.45,
+      top + pinch,
+      rx - halfSpan * 0.45,
+      top,
+      rx,
+      top,
+    );
+
+    // Right semicircular cap
+    path.arcTo(
+      Rect.fromCircle(center: Offset(rx, centerY), radius: r),
+      -math.pi / 2,
+      math.pi,
+      false,
+    );
+
+    // Bottom edge: mirrored liquid waist pinch
+    path.cubicTo(
+      rx - halfSpan * 0.45,
+      bottom,
+      mx + halfSpan * 0.45,
+      bottom - pinch,
+      mx,
+      bottom - pinch,
+    );
+    path.cubicTo(
+      mx - halfSpan * 0.45,
+      bottom - pinch,
+      lx + halfSpan * 0.45,
+      bottom,
+      lx,
+      bottom,
+    );
+
+    // Left semicircular cap
+    path.arcTo(
+      Rect.fromCircle(center: Offset(lx, centerY), radius: r),
+      math.pi / 2,
+      math.pi,
+      false,
+    );
+    path.close();
+
+    // Soft white ambient glow that intensifies while morphing
+    final glowPaint = Paint()
+      ..color = Colors.white.withOpacity(0.16 + morphWave * 0.24)
+      ..maskFilter = MaskFilter.blur(
+        BlurStyle.normal,
+        6.0 + morphWave * 6.0,
+      );
+    canvas.drawPath(path, glowPaint);
+
+    // Crisp liquid white fill
+    final fillPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawPath(path, fillPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FluidLiquidPillPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.fromIndex != fromIndex ||
+        oldDelegate.toIndex != toIndex;
+  }
 }
 
 

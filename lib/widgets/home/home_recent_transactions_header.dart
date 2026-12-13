@@ -30,7 +30,7 @@ class HomeRecentTransactionsHeader extends StatelessWidget {
                 ),
               ),
               InkWell(
-                onTap: () => MainNav.of(context)?.setTab(2),
+                onTap: () => MainNav.of(context)?.setTab(3),
                 borderRadius: BorderRadius.circular(10),
                 child: Padding(
                   padding:
