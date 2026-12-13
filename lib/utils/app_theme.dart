@@ -14,31 +14,42 @@ class AppColors {
       Color(0xFF1C1C1E); // Swapped to iOS dark gray/black
   static const Color deepBlueDark = Color(0xFF000000);
 
-  // Background
-  static const Color background = Color(0xFFF2F2F7); // iOS SystemGray6 Light
+  // AppliQ Neo-Pastel Accent Tokens
+  static const Color pastelLime = Color(0xFFECFF8E);
+  static const Color pastelLavender = Color(0xFFBFAEF8);
+  static const Color pastelSky = Color(0xFF8EEFFE);
+  static const Color pastelMint = Color(0xFF9EF5CF);
+  static const Color pastelCoral = Color(0xFFFFB2BA);
+  static const Color pastelAmber = Color(0xFFFED888);
+  static const Color textOnPastel = Color(0xFF0D0C0F);
+
+  // Light Mode Palette (Neutral Zinc)
+  static const Color background = Color(0xFFF4F4F5);
   static const Color surface = Colors.white;
-  static const Color surfaceVariant = Color(0xFFF1F3F5);
+  static const Color surfaceVariant = Color(0xFFF0F1F5);
+  static const Color borderLight = Color(0xFFE4E4E7);
 
-  // Text
-  static const Color textPrimary = Color(0xFF1A1A2E);
-  static const Color textSecondary = Color(0xFF6C757D);
-  static const Color textHint = Color(0xFFADB5BD);
+  // Text (Light Mode - WCAG AA Verified)
+  static const Color textPrimary = Color(0xFF09090B);
+  static const Color textSecondary = Color(0xFF52525B);
+  static const Color textHint = Color(0xFF71717A);
 
-  // Semantic Pastel Palette
-  static const Color income = Color(0xFF34D399); // Soft Mint Emerald Pastel
-  static const Color expense = Color(0xFFF87171); // Soft Coral Salmon Pastel
-  static const Color pastelBlue = Color(0xFF007AFF); // Vivid Blue (Transfer / Pindah Dana)
-  static const Color warning = Color(0xFFFBBF24); // Soft Honey Gold Pastel
+  // Semantic Palette
+  static const Color income = Color(0xFF34D399);
+  static const Color expense = Color(0xFFF87171);
+  static const Color pastelBlue = Color(0xFF007AFF);
+  static const Color warning = Color(0xFFFBBF24);
 
   static const Color shadow = Color(0x0A000000);
 
-  // Dark Mode Palette
-  static const Color backgroundDark = Color(0xFF000000); // True Black for OLED
-  static const Color surfaceDark = Color(0xFF1C1C1E); // Apple SystemGray6 Dark
-  static const Color surfaceVariantDark = Color(0xFF2C2C2E); // Apple SystemGray5 Dark
-  static const Color textPrimaryDark = Color(0xFFFFFFFF);
-  static const Color textSecondaryDark = Color(0xFF8E8E93); // Apple SystemGray
-  static const Color textHintDark = Color(0xFF8E8E93); // Apple SystemGray
+  // Dark Mode Palette (Neutral Zinc on OLED Black)
+  static const Color backgroundDark = Color(0xFF000000);
+  static const Color surfaceDark = Color(0xFF18181B);
+  static const Color surfaceVariantDark = Color(0xFF27272A);
+  static const Color borderDark = Color(0xFF2E2E33);
+  static const Color textPrimaryDark = Color(0xFFFAFAFA);
+  static const Color textSecondaryDark = Color(0xFFA1A1AA);
+  static const Color textHintDark = Color(0xFF71717A);
 }
 
 class AppTheme {
@@ -196,8 +207,8 @@ class AppTheme {
       ),
       hintColor: textHint,
       dividerTheme: DividerThemeData(
-        color: isDark ? const Color(0xFF38383A) : const Color(0xFFE9ECEF),
-        thickness: 1,
+        color: isDark ? AppColors.borderDark : AppColors.borderLight,
+        thickness: 0.8,
         space: 0,
       ),
       appBarTheme: AppBarTheme(

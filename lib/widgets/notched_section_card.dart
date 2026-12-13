@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../utils/app_theme.dart';
 
 /// A premium section card with a shallow top-center notch cutout and floating tapered smile-shaped capsule accent.
 class NotchedSectionCard extends StatelessWidget {
@@ -38,11 +39,9 @@ class NotchedSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg =
-        backgroundColor ?? (isDark ? const Color(0xFF1C1C22) : Colors.white);
+        backgroundColor ?? (isDark ? AppColors.surfaceDark : AppColors.surface);
     final border = borderColor ??
-        (isDark
-            ? Colors.white.withOpacity(0.06)
-            : Colors.black.withOpacity(0.04));
+        (isDark ? AppColors.borderDark : AppColors.borderLight);
     final shadow =
         shadowColor ?? Colors.black.withOpacity(isDark ? 0.25 : 0.04);
 
