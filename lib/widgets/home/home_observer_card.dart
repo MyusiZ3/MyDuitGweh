@@ -1,72 +1,108 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
-import '../../utils/financial_logic.dart';
+import '../../utils/tone_dictionary.dart';
 
 import '../notched_section_card.dart';
 
 class HomeObserverCard extends StatelessWidget {
   final double netWorth;
   final double monthlyIncome;
+  final double monthlyExpense;
   final bool isEmbedded;
 
   const HomeObserverCard({
     super.key,
     required this.netWorth,
     required this.monthlyIncome,
+    this.monthlyExpense = 0.0,
     this.isEmbedded = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final zakatAmount = FinancialLogic.calculateZakat(netWorth);
-    final taxAmount = FinancialLogic.calculateTax(monthlyIncome);
-    final reachesNisab = FinancialLogic.reachesNisab(netWorth);
+    final isEn = ToneManager.isEnglish;
 
-    final zakatStatusColor = reachesNisab
-        ? (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
-        : (isDark ? Colors.white38 : const Color(0xFF9CA3AF));
+    final incomeColor =
+        isDark ? AppColors.pastelMint : const Color(0xFF047857);
+    final expenseColor =
+        isDark ? AppColors.pastelCoral : const Color(0xFFDC2626);
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final dividerColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    final netCashflow = monthlyIncome - monthlyExpense;
+    final isSurplus = netCashflow > 0;
+    final isDeficit = netCashflow < 0;
+    final netColor = isSurplus
+        ? incomeColor
+        : (isDeficit ? expenseColor : textSecondary);
+    final netLabel = isSurplus
+        ? '+${CurrencyFormatter.formatCompact(netCashflow)}'
+        : (isDeficit
+            ? '-${CurrencyFormatter.formatCompact(netCashflow.abs())}'
+            : (isEn ? 'Balanced' : 'Seimbang'));
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Kewajiban Finansial',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
-            color: isDark ? Colors.white : const Color(0xFF18181B),
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Text(
+                isEn ? 'Monthly Cashflow' : 'Arus Kas Bulan Ini',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              netLabel,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: netColor,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
-              child: _buildMetricItem(
-                context,
-                title: 'Zakat',
-                amount: zakatAmount,
-                statusText: reachesNisab ? 'Wajib Zakat' : 'Belum Nisab',
-                statusColor: zakatStatusColor,
+              child: _buildCashflowMetric(
+                icon: CupertinoIcons.arrow_down_left,
+                iconColor: incomeColor,
+                title: ToneManager.t('home_income'),
+                amount: monthlyIncome,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
               ),
             ),
             Container(
-              width: 1,
-              height: 42,
+              width: 0.8,
+              height: 40,
               margin: const EdgeInsets.symmetric(horizontal: 16),
-              color: isDark
-                  ? Colors.white.withOpacity(0.08)
-                  : Colors.black.withOpacity(0.06),
+              color: dividerColor,
             ),
             Expanded(
-              child: _buildMetricItem(
-                context,
-                title: 'Pajak',
-                amount: taxAmount,
-                statusText: 'Estimasi PPh',
-                statusColor:
-                    isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+              child: _buildCashflowMetric(
+                icon: CupertinoIcons.arrow_up_right,
+                iconColor: expenseColor,
+                title: ToneManager.t('home_expense'),
+                amount: monthlyExpense,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
               ),
             ),
           ],
@@ -82,39 +118,30 @@ class HomeObserverCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMetricItem(
-    BuildContext context, {
+  Widget _buildCashflowMetric({
+    required IconData icon,
+    required Color iconColor,
     required String title,
     required double amount,
-    required String statusText,
-    required Color statusColor,
+    required Color textPrimary,
+    required Color textSecondary,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white54 : const Color(0xFF6B7280),
-              ),
-            ),
-            const SizedBox(width: 4),
+            Icon(icon, size: 13, color: iconColor),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
-                statusText,
+                title,
                 overflow: TextOverflow.ellipsis,
                 maxLines: 1,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: statusColor,
+                  color: textSecondary,
                 ),
               ),
             ),
@@ -130,7 +157,7 @@ class HomeObserverCard extends StatelessWidget {
               fontSize: 16,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.3,
-              color: isDark ? Colors.white : const Color(0xFF18181B),
+              color: textPrimary,
             ),
           ),
         ),

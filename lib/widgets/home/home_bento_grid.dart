@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/firestore_service.dart';
+import '../../utils/app_theme.dart';
 import 'home_budget_tracker.dart';
 import 'home_observer_card.dart';
 
@@ -49,7 +50,8 @@ class _HomeBentoGridState extends State<HomeBentoGrid> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
+    final cardBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return StreamBuilder<double>(
       stream: _monthlyExpenseStream,
@@ -65,23 +67,15 @@ class _HomeBentoGridState extends State<HomeBentoGrid> {
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isDark
-                        ? Colors.white.withOpacity(0.06)
-                        : Colors.black.withOpacity(0.04),
-                    width: 1,
+                    color: borderColor,
+                    width: 0.8,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,16 +88,15 @@ class _HomeBentoGridState extends State<HomeBentoGrid> {
                       ),
                       const SizedBox(height: 16),
                       Container(
-                        height: 1,
-                        color: isDark
-                            ? Colors.white.withOpacity(0.06)
-                            : Colors.black.withOpacity(0.05),
+                        height: 0.8,
+                        color: borderColor,
                       ),
                       const SizedBox(height: 16),
                     ],
                     HomeObserverCard(
                       netWorth: widget.netWorth,
                       monthlyIncome: totalMonthlyIncome,
+                      monthlyExpense: totalMonthlySpent,
                       isEmbedded: true,
                     ),
                   ],
