@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/subscription_model.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
 
 import '../notched_section_card.dart';
@@ -39,20 +40,30 @@ class SubscriptionCard extends StatelessWidget {
       }
     }
 
-    // Off-black (avoid pure #000000) — Apple-style near-black
-    const offBlack = Color(0xFF1C1C1E);
-    // Icon placeholder
-    final iconBg = isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFF0F0F0);
-    final iconColor = isDark ? Colors.white70 : const Color(0xFF3A3A3C);
-    // Belum Bayar badge — fully opaque, off-black/dark on light mode
-    final unpaidBg = isDark ? const Color(0xFF3A3A3C) : const Color(0xFFEDEDED);
-    const unpaidColor = Colors.white;
-    const unpaidColorLight = offBlack;
-    // Lunas Bulan Ini badge — pastel green fully opaque
-    const paidBg = Color(0xFFDCFCE7);          // pastel green light
-    const paidBgDark = Color(0xFF166534);      // deep pastel green dark
-    const paidColor = Color(0xFF15803D);       // green text light
-    const paidColorDark = Color(0xFF86EFAC);   // soft green text dark
+    Color getCategoryAccent() {
+      switch (subscription.category) {
+        case 'Hiburan':
+          return isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+        case 'Tagihan':
+          return isDark ? AppColors.pastelAmber : const Color(0xFFD97706);
+        default:
+          return isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
+      }
+    }
+
+    final catAccent = getCategoryAccent();
+    final iconBg = catAccent.withOpacity(isDark ? 0.14 : 0.12);
+    final mainTextColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final subTextColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final dividerColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
+    final paidColor = isDark ? AppColors.pastelMint : const Color(0xFF047857);
+    final paidBg = paidColor.withOpacity(isDark ? 0.14 : 0.12);
+    final unpaidColor =
+        isDark ? AppColors.pastelCoral : const Color(0xFFDC2626);
+    final unpaidBg = unpaidColor.withOpacity(isDark ? 0.14 : 0.12);
 
     return NotchedSectionCard(
       padding: EdgeInsets.zero,
@@ -71,16 +82,16 @@ class SubscriptionCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 46,
+                      height: 46,
                       decoration: BoxDecoration(
                         color: iconBg,
-                        borderRadius: BorderRadius.circular(14),
+                        shape: BoxShape.circle,
                       ),
                       child: Icon(
                         getIcon(),
-                        color: iconColor,
-                        size: 24,
+                        color: catAccent,
+                        size: 22,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -93,10 +104,10 @@ class SubscriptionCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.3,
-                              color: isDark ? Colors.white : Colors.black,
+                              color: mainTextColor,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -104,7 +115,7 @@ class SubscriptionCard extends StatelessWidget {
                             'Jatuh tempo: Tanggal ${subscription.dueDay}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? Colors.white54 : Colors.black54,
+                              color: subTextColor,
                             ),
                           ),
                         ],
@@ -120,14 +131,15 @@ class SubscriptionCard extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.2,
-                            color: isDark ? Colors.white : Colors.black,
+                            color: mainTextColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         Text(
                           '/ bulan',
                           style: TextStyle(
                             fontSize: 11,
-                            color: isDark ? Colors.white38 : Colors.black38,
+                            color: subTextColor,
                           ),
                         ),
                       ],
@@ -135,20 +147,18 @@ class SubscriptionCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Divider(height: 1),
+                Divider(height: 1, thickness: 0.8, color: dividerColor),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Status Badge — fully opaque, no border
+                    // Status Badge
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: isPaid
-                            ? (isDark ? paidBgDark : paidBg)
-                            : unpaidBg,
-                        borderRadius: BorderRadius.circular(20),
+                        color: isPaid ? paidBg : unpaidBg,
+                        borderRadius: BorderRadius.circular(100),
                       ),
                       child: Row(
                         children: [
@@ -157,9 +167,7 @@ class SubscriptionCard extends StatelessWidget {
                                 ? CupertinoIcons.checkmark_alt_circle_fill
                                 : CupertinoIcons.exclamationmark_circle_fill,
                             size: 14,
-                            color: isPaid
-                                ? (isDark ? paidColorDark : paidColor)
-                                : (isDark ? unpaidColor : unpaidColorLight),
+                            color: isPaid ? paidColor : unpaidColor,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -167,44 +175,40 @@ class SubscriptionCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: isPaid
-                                  ? (isDark ? paidColorDark : paidColor)
-                                  : (isDark ? unpaidColor : unpaidColorLight),
+                              color: isPaid ? paidColor : unpaidColor,
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    // Quick Action button — monochrome
+                    // Quick Action button
                     if (!isPaid)
                       SizedBox(
-                        height: 30,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
+                        height: 32,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: BorderSide(
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.3)
-                                  : Colors.black.withOpacity(0.2),
-                              width: 1,
-                            ),
+                            backgroundColor: isDark
+                                ? AppColors.pastelLime
+                                : AppColors.textPrimary,
+                            foregroundColor: isDark
+                                ? AppColors.textOnPastel
+                                : Colors.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(100),
                             ),
-                            foregroundColor:
-                                isDark ? Colors.white : Colors.black,
                           ),
                           onPressed: () {
                             HapticFeedback.mediumImpact();
                             onPay();
                           },
-                          child: Text(
+                          child: const Text(
                             'Bayar',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black87,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),

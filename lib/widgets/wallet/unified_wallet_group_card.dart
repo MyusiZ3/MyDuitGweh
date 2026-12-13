@@ -24,11 +24,14 @@ class UnifiedWalletGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dividerColor = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.04);
-    final headerTitleColor = isDark ? Colors.white54 : const Color(0xFF71717A);
-    final mainTextColor = isDark ? Colors.white : const Color(0xFF18181B);
+    final dividerColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final headerTitleColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mainTextColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final badgeBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
+    final badgeAccent = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
 
     return NotchedSectionCard(
       padding: EdgeInsets.zero,
@@ -68,6 +71,7 @@ class UnifiedWalletGroupCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                             color: mainTextColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
@@ -79,9 +83,9 @@ class UnifiedWalletGroupCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF27272A)
-                        : const Color(0xFFF4F4F5),
+                    color: isColab && isDark
+                        ? badgeAccent.withOpacity(0.14)
+                        : badgeBg,
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
@@ -89,7 +93,9 @@ class UnifiedWalletGroupCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white70 : const Color(0xFF71717A),
+                      color: isColab && isDark
+                          ? badgeAccent
+                          : headerTitleColor,
                     ),
                   ),
                 ),
@@ -131,89 +137,52 @@ class WalletRowItem extends StatelessWidget {
   });
 
   Widget _buildIcon(BuildContext context, bool isDark) {
-    final iconBg = isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
-    final iconColor = isDark ? Colors.white : const Color(0xFF18181B);
+    final monoBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
+    final monoColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+
+    Color iconBg = monoBg;
+    Color iconColor = monoColor;
+    IconData iconData;
+    double iconSize = 18;
 
     if (wallet.isDebt) {
-      return Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: iconBg,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          CupertinoIcons.doc_text_fill,
-          color: wallet.debtType == 'payable'
-              ? (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626))
-              : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
-          size: 18,
-        ),
-      );
+      iconData = CupertinoIcons.doc_text_fill;
+      iconColor = wallet.debtType == 'payable'
+          ? (isDark ? AppColors.expense : const Color(0xFFDC2626))
+          : (isDark ? AppColors.income : const Color(0xFF059669));
+    } else if (wallet.isColab) {
+      iconData = CupertinoIcons.person_2_fill;
+      iconColor = isDark ? AppColors.pastelSky : const Color(0xFF0284C7);
+      iconBg = iconColor.withOpacity(isDark ? 0.14 : 0.12);
+    } else {
+      switch (wallet.type) {
+        case 'cash':
+          iconData = CupertinoIcons.money_dollar_circle_fill;
+          break;
+        case 'e-wallet':
+          iconData = CupertinoIcons.device_phone_portrait;
+          break;
+        default:
+          iconData = Icons.wallet_rounded;
+          iconSize = 19;
+      }
     }
 
-    if (wallet.isColab) {
-      return Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: isDark
-              ? const Color(0xFF27272A)
-              : AppColors.primary.withOpacity(0.12),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          CupertinoIcons.person_2_fill,
-          color: isDark ? Colors.white : AppColors.primary,
-          size: 18,
-        ),
-      );
-    }
-
-    switch (wallet.type) {
-      case 'cash':
-        return Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: iconBg,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            CupertinoIcons.money_dollar_circle_fill,
-            color: iconColor,
-            size: 18,
-          ),
-        );
-      case 'e-wallet':
-        return Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: iconBg,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            CupertinoIcons.device_phone_portrait,
-            color: iconColor,
-            size: 18,
-          ),
-        );
-      default:
-        return Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: iconBg,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.wallet_rounded,
-            color: iconColor,
-            size: 19,
-          ),
-        );
-    }
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: iconBg,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        iconData,
+        color: iconColor,
+        size: iconSize,
+      ),
+    );
   }
 
   String? get _subtitle {
@@ -240,8 +209,10 @@ class WalletRowItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mainTextColor = isDark ? Colors.white : const Color(0xFF18181B);
-    final subTextColor = isDark ? Colors.white54 : const Color(0xFF71717A);
+    final mainTextColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final subTextColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     final sub = _subtitle;
 
     return Material(

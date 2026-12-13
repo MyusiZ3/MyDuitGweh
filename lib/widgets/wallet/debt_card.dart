@@ -67,8 +67,17 @@ class DebtCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final remaining = debt.totalAmount - debt.paidAmount;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor =
-        debt.type == 'utang' ? AppColors.expense : AppColors.income;
+    final accentColor = debt.type == 'utang'
+        ? (isDark ? AppColors.pastelCoral : const Color(0xFFDC2626))
+        : (isDark ? AppColors.pastelMint : const Color(0xFF059669));
+    final paidBadgeColor =
+        isDark ? AppColors.pastelMint : const Color(0xFF047857);
+    final unpaidBadgeColor =
+        isDark ? AppColors.pastelAmber : const Color(0xFFB45309);
+    final mainTextColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final subTextColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
     return NotchedSectionCard(
       padding: EdgeInsets.zero,
@@ -87,18 +96,18 @@ class DebtCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 46,
+                      height: 46,
                       decoration: BoxDecoration(
-                        color: accentColor.withOpacity(isDark ? 0.2 : 0.1),
-                        borderRadius: BorderRadius.circular(14),
+                        color: accentColor.withOpacity(isDark ? 0.14 : 0.12),
+                        shape: BoxShape.circle,
                       ),
                       child: Icon(
                         debt.type == 'utang'
                             ? CupertinoIcons.arrow_down_right_square_fill
                             : CupertinoIcons.arrow_up_right_square_fill,
                         color: accentColor,
-                        size: 24,
+                        size: 22,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -111,11 +120,10 @@ class DebtCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.3,
-                              color:
-                                  Theme.of(context).textTheme.titleLarge?.color,
+                              color: mainTextColor,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -124,9 +132,10 @@ class DebtCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
-                              color: accentColor.withOpacity(0.9),
+                              fontSize: 12.5,
+                              color: accentColor,
                               fontWeight: FontWeight.w600,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
@@ -141,38 +150,42 @@ class DebtCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
-                            color:
-                                Theme.of(context).textTheme.titleLarge?.color,
+                            color: mainTextColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         const SizedBox(height: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                              horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
-                            color: remaining <= 0
-                                ? AppColors.income.withOpacity(0.12)
-                                : Colors.orange.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(6),
+                            color: (remaining <= 0
+                                    ? paidBadgeColor
+                                    : unpaidBadgeColor)
+                                .withOpacity(isDark ? 0.14 : 0.12),
+                            borderRadius: BorderRadius.circular(100),
                           ),
                           child: Text(
                             remaining <= 0 ? 'LUNAS' : 'BELUM LUNAS',
                             style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
                               color: remaining <= 0
-                                  ? AppColors.income
-                                  : Colors.orange,
-                              letterSpacing: 0.5,
+                                  ? paidBadgeColor
+                                  : unpaidBadgeColor,
+                              letterSpacing: 0.4,
                             ),
                           ),
                         ),
                         if (debt.dueDate != null)
-                          Text(
-                            DateFormat('dd MMM').format(debt.dueDate!),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Theme.of(context).hintColor,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              DateFormat('dd MMM').format(debt.dueDate!),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: subTextColor,
+                              ),
                             ),
                           ),
                       ],
@@ -187,7 +200,7 @@ class DebtCard extends StatelessWidget {
                         icon: CupertinoIcons.info,
                         label: 'Detail',
                         onTap: onTap,
-                        color: isDark ? Colors.white70 : Colors.black54,
+                        color: subTextColor,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -205,7 +218,7 @@ class DebtCard extends StatelessWidget {
                         icon: CupertinoIcons.ellipsis,
                         label: 'Opsi',
                         onTap: () => _showDebtOptions(context),
-                        color: isDark ? Colors.white30 : Colors.black26,
+                        color: subTextColor,
                       ),
                     ),
                   ],

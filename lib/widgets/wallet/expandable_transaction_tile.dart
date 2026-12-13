@@ -34,14 +34,15 @@ class _ExpandableTransactionTileState
     final t = widget.t;
     final wallet = widget.wallet;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final incomeColor = isDark ? AppColors.income : const Color(0xFF059669);
+    final expenseColor = isDark ? AppColors.expense : const Color(0xFFDC2626);
+    final transferColor =
+        isDark ? const Color(0xFF38BDF8) : AppColors.pastelBlue;
+
     final isTransfer = t.type == 'transfer';
     final amountColor = isTransfer
-        ? (t.walletId == wallet.id
-            ? AppColors.pastelBlue
-            : AppColors.income)
-        : (t.isIncome
-            ? AppColors.income
-            : AppColors.expense);
+        ? (t.walletId == wallet.id ? transferColor : incomeColor)
+        : (t.isIncome ? incomeColor : expenseColor);
     final amountPrefix = isTransfer
         ? (t.walletId == wallet.id ? '-' : '+')
         : (t.isIncome ? '+' : '-');
@@ -50,8 +51,10 @@ class _ExpandableTransactionTileState
     final dateSubtitle =
         wallet.isColab ? '$dateStr • ${t.createdByName}' : dateStr;
     final hasNote = t.note.trim().isNotEmpty;
-    final monochromeText =
-        isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
     return GestureDetector(
       onTap: hasNote
@@ -72,33 +75,23 @@ class _ExpandableTransactionTileState
         decoration: widget.isFlat
             ? null
             : BoxDecoration(
-                color: isDark ? const Color(0xFF27272A) : Colors.white,
+                color: isDark ? AppColors.surfaceDark : AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: _isExpanded
                       ? (isDark ? Colors.white24 : Colors.black26)
-                      : (isDark
-                          ? Colors.white.withOpacity(0.06)
-                          : Colors.black.withOpacity(0.04)),
-                  width: _isExpanded ? 1.5 : 1.0,
+                      : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                  width: _isExpanded ? 1.2 : 0.8,
                 ),
               ),
         child: Column(
           children: [
             Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: amountColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    TransactionCategory.getIconForCategory(t.category),
-                    color: amountColor,
-                    size: 20,
-                  ),
+                Icon(
+                  TransactionCategory.getIconForCategory(t.category),
+                  color: amountColor,
+                  size: 20,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -109,9 +102,10 @@ class _ExpandableTransactionTileState
                       Text(
                         t.category,
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : Colors.black87,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.2,
+                          color: textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -121,7 +115,7 @@ class _ExpandableTransactionTileState
                         dateSubtitle,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? Colors.white38 : Colors.black45,
+                          color: textSecondary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -136,9 +130,11 @@ class _ExpandableTransactionTileState
                     Text(
                       '$amountPrefix${CurrencyFormatter.formatCurrency(t.amount)}',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
                         color: amountColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     if (hasNote) ...[
@@ -151,7 +147,7 @@ class _ExpandableTransactionTileState
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: monochromeText,
+                              color: textSecondary,
                             ),
                           ),
                           const SizedBox(width: 2),
@@ -160,7 +156,7 @@ class _ExpandableTransactionTileState
                                 ? CupertinoIcons.chevron_up
                                 : CupertinoIcons.chevron_down,
                             size: 10,
-                            color: monochromeText,
+                            color: textSecondary,
                           ),
                         ],
                       ),

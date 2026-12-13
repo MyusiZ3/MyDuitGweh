@@ -145,9 +145,7 @@ class WalletScreenState extends State<WalletScreen>
 
   Widget _buildHeader(BuildContext context, bool isDark) {
     return Container(
-      color: isDark
-          ? const Color(0xFF000000)
-          : Theme.of(context).scaffoldBackgroundColor,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +161,9 @@ class WalletScreenState extends State<WalletScreen>
                       fontWeight: FontWeight.w800,
                       fontSize: 24,
                       letterSpacing: -0.8,
-                      color: isDark ? Colors.white : Colors.black,
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -187,32 +187,30 @@ class WalletScreenState extends State<WalletScreen>
     required VoidCallback onPressed,
     required bool isDark,
     bool isActive = false,
+    bool isPrimaryAccent = false,
   }) {
-    final bg = isActive
-        ? (isDark ? Colors.white : const Color(0xFF18181B))
-        : (isDark ? const Color(0xFF1C1C22) : const Color(0xFFF4F4F5));
-    final iconColor = isActive
-        ? (isDark ? const Color(0xFF18181B) : Colors.white)
-        : (isDark ? Colors.white : const Color(0xFF18181B));
+    final bg = isPrimaryAccent
+        ? (isDark ? AppColors.pastelLime : AppColors.textPrimary)
+        : isActive
+            ? (isDark ? Colors.white : AppColors.textPrimary)
+            : (isDark ? AppColors.surfaceDark : AppColors.surface);
+    final iconColor = isPrimaryAccent
+        ? (isDark ? AppColors.textOnPastel : Colors.white)
+        : isActive
+            ? (isDark ? AppColors.textOnPastel : Colors.white)
+            : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimary);
 
     return Container(
       margin: const EdgeInsets.only(left: 8),
       decoration: BoxDecoration(
         color: bg,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.08)
-              : Colors.black.withOpacity(0.05),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: isPrimaryAccent || isActive
+            ? null
+            : Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                width: 0.8,
+              ),
       ),
       child: IconButton(
         icon: Icon(icon, size: 18),
@@ -254,6 +252,7 @@ class WalletScreenState extends State<WalletScreen>
               }
             },
             isDark: isDark,
+            isPrimaryAccent: true,
           ),
         ],
       ),
@@ -261,10 +260,10 @@ class WalletScreenState extends State<WalletScreen>
   }
 
   Widget _buildSearchBar(BuildContext context, bool isDark) {
-    final bg = isDark ? const Color(0xFF1C1C22) : const Color(0xFFF4F4F5);
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.04);
+    final bg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final mutedColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -272,15 +271,15 @@ class WalletScreenState extends State<WalletScreen>
         height: 40,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor, width: 1),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 0.8),
         ),
         child: TextField(
           controller: _searchController,
           scrollPadding: EdgeInsets.zero,
           style: TextStyle(
             fontSize: 13.5,
-            color: isDark ? Colors.white : const Color(0xFF18181B),
+            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
           ),
           onChanged: (val) => _searchDebouncer.run(() {
             if (mounted) setState(() => _searchQuery = val.toLowerCase());
@@ -288,12 +287,12 @@ class WalletScreenState extends State<WalletScreen>
           decoration: InputDecoration(
             hintText: ToneManager.t('wallet_search_hint'),
             hintStyle: TextStyle(
-              color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+              color: mutedColor,
               fontSize: 13.5,
             ),
             prefixIcon: Icon(
               CupertinoIcons.search,
-              color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+              color: mutedColor,
               size: 16,
             ),
             suffixIcon: _searchQuery.isEmpty
@@ -305,7 +304,7 @@ class WalletScreenState extends State<WalletScreen>
                     },
                     child: Icon(
                       CupertinoIcons.xmark_circle_fill,
-                      color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+                      color: mutedColor,
                       size: 16,
                     ),
                   ),
@@ -318,22 +317,18 @@ class WalletScreenState extends State<WalletScreen>
   }
 
   Widget _buildSegmentedControl(BuildContext context, bool isDark) {
-    final bg = isDark ? const Color(0xFF1C1C22) : const Color(0xFFF4F4F5);
-    final indicatorBg = isDark ? Colors.white : const Color(0xFF18181B);
+    final bg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final indicatorBg = isDark ? Colors.white : AppColors.textPrimary;
 
     return Container(
-      height: 38,
+      height: 40,
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.06)
-              : Colors.black.withOpacity(0.04),
-          width: 1,
-        ),
+        border: Border.all(color: borderColor, width: 0.8),
       ),
       child: TabBar(
         controller: _tabController,
@@ -344,31 +339,25 @@ class WalletScreenState extends State<WalletScreen>
         indicator: BoxDecoration(
           color: indicatorBg,
           borderRadius: BorderRadius.circular(100),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.25 : 0.08),
-              blurRadius: 4,
-              offset: const Offset(0, 1.5),
-            ),
-          ],
         ),
-        labelColor: isDark ? const Color(0xFF18181B) : Colors.white,
-        unselectedLabelColor: isDark ? Colors.white54 : const Color(0xFF71717A),
+        labelColor: isDark ? AppColors.textOnPastel : Colors.white,
+        unselectedLabelColor:
+            isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
         labelStyle: const TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 12.5,
           letterSpacing: -0.2,
         ),
         unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           fontSize: 12.5,
           letterSpacing: -0.2,
         ),
         tabs: [
-          Tab(height: 32, text: ToneManager.t('tab_pribadi')),
-          Tab(height: 32, text: ToneManager.t('tab_bersama')),
-          Tab(height: 32, text: ToneManager.t('tab_hutang')),
-          Tab(height: 32, text: ToneManager.t('tab_tagihan')),
+          Tab(height: 34, text: ToneManager.t('tab_pribadi')),
+          Tab(height: 34, text: ToneManager.t('tab_bersama')),
+          Tab(height: 34, text: ToneManager.t('tab_hutang')),
+          Tab(height: 34, text: ToneManager.t('tab_tagihan')),
         ],
       ),
     );
