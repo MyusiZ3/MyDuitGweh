@@ -171,7 +171,6 @@ class DebtService {
     final debtDoc = await debtDocRef.get();
     
     if (!debtDoc.exists) return;
-    final debt = DebtModel.fromJson(debtDoc.data() as Map<String, dynamic>, docId: debtId);
     
     final batch = _firestore.batch();
     

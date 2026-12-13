@@ -759,10 +759,10 @@ class UIHelper {
                             child: InkWell(
                               onTap: () async {
                                 await ToneManager.setTone(t);
+                                await Future.delayed(
+                                    const Duration(milliseconds: 150));
                                 if (context.mounted) {
-                                  Future.delayed(
-                                      const Duration(milliseconds: 150),
-                                      () => Navigator.pop(context));
+                                  Navigator.pop(context);
                                 }
                               },
                               child: Padding(

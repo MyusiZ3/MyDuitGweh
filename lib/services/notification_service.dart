@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'dart:ui';
 import 'package:timezone/timezone.dart' as tz;
@@ -18,17 +19,17 @@ class NotificationService {
     try {
       final String timeZoneName = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(timeZoneName));
-      print('--- NotificationService: Timezone initialized to $timeZoneName');
+      debugPrint('--- NotificationService: Timezone initialized to $timeZoneName');
     } catch (e) {
-      print('--- NotificationService: Timezone init error: $e');
+      debugPrint('--- NotificationService: Timezone init error: $e');
       // Fallback ke Asia/Jakarta jika gagal deteksi otomatis
       try {
         tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
-        print('--- NotificationService: Fallback to Asia/Jakarta');
+        debugPrint('--- NotificationService: Fallback to Asia/Jakarta');
       } catch (_) {
         // Fallback terakhir ke UTC jika semua gagal
         tz.setLocalLocation(tz.getLocation('UTC'));
-        print('--- NotificationService: Final fallback to UTC');
+        debugPrint('--- NotificationService: Final fallback to UTC');
       }
     }
 
@@ -88,7 +89,7 @@ class NotificationService {
       initializationSettings,
       onDidReceiveNotificationResponse: (NotificationResponse details) {
         // Placeholder for notification interaction
-        print('Notification tapped: ${details.payload}');
+        debugPrint('Notification tapped: ${details.payload}');
       },
     );
   }
@@ -173,7 +174,7 @@ class NotificationService {
         );
       }
     } catch (e) {
-      print('Critical Notification Error: $e');
+      debugPrint('Critical Notification Error: $e');
     }
   }
 
@@ -226,7 +227,7 @@ class NotificationService {
         const NotificationDetails(android: androidDetails, iOS: iosDetails),
       );
     } catch (e) {
-      print('Error showing instant notification: $e');
+      debugPrint('Error showing instant notification: $e');
     }
   }
 
@@ -244,8 +245,8 @@ class NotificationService {
       if (tz.local.name == 'UTC' && Platform.isAndroid) {
         // Double check init jika local belum terdeteksi sempurna
         try {
-          final String? timeZoneName = await FlutterTimezone.getLocalTimezone();
-          if (timeZoneName != null) {
+          final String timeZoneName = await FlutterTimezone.getLocalTimezone();
+          if (timeZoneName.isNotEmpty) {
             tz.setLocalLocation(tz.getLocation(timeZoneName));
           }
         } catch (_) {}
@@ -256,7 +257,7 @@ class NotificationService {
 
       // Jangan jadwalkan jika waktu sudah lewat
       if (tzScheduledTime.isBefore(tz.TZDateTime.now(tz.local))) {
-        print('Broadcast skipped: scheduled time is in the past');
+        debugPrint('Broadcast skipped: scheduled time is in the past');
         return;
       }
 
@@ -306,10 +307,10 @@ class NotificationService {
             UILocalNotificationDateInterpretation.absoluteTime,
       );
 
-      print(
+      debugPrint(
           'Broadcast scheduled successfully with ID: $safeId at $tzScheduledTime');
     } catch (e) {
-      print('Error scheduling broadcast: $e');
+      debugPrint('Error scheduling broadcast: $e');
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -36,6 +37,7 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
   int _totalUsers = 0;
   int _totalWallets = 0;
   double _totalLiquidity = 0.0;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _walletsStatsSub;
 
   @override
   void initState() {
@@ -43,6 +45,12 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
     _checkSuperAdmin();
     _loadStats();
     _loadAIConfig();
+  }
+
+  @override
+  void dispose() {
+    _walletsStatsSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAIConfig() async {
@@ -86,7 +94,8 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
       if (mounted) setState(() => _totalUsers = snap.count ?? 0);
     });
 
-    FirebaseFirestore.instance
+    _walletsStatsSub?.cancel();
+    _walletsStatsSub = FirebaseFirestore.instance
         .collectionGroup('wallets')
         .snapshots()
         .listen((snap) {
@@ -299,7 +308,7 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                             'Ini adalah uji coba notifikasi keamanan real-time untuk Admin.',
                                       );
 
-                                      if (mounted) {
+                                      if (context.mounted) {
                                         UIHelper.showSuccessSnackBar(context,
                                             'Security simulation triggered! Processing log...');
                                       }
@@ -903,7 +912,7 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                       'action': 'MAINTENANCE_TOGGLE',
                       'status': val ? 'ON' : 'OFF',
                     });
-                    Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   },
                 ),
               ),
@@ -920,7 +929,7 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                       initialDate: DateTime.now(),
                       firstDate: DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 7)));
-                  if (date != null) {
+                  if (date != null && context.mounted) {
                     final time = await showTimePicker(
                         context: context, initialTime: TimeOfDay.now());
                     if (time != null) {
@@ -977,7 +986,7 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                               .format(selectedStartTime!)
                           : 'CLEARED',
                     });
-                    Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   },
                   child: const Text('SIMPAN PERUBAHAN',
                       style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1313,13 +1322,16 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                   _isAiEnabled = tempAiEnabled;
                                 });
 
-                                if (mounted) Navigator.pop(context);
-
-                                UIHelper.showSuccessSnackBar(
-                                    context, 'Konfigurasi AI diperbarui!');
+                                if (context.mounted) {
+                                  Navigator.pop(context);
+                                  UIHelper.showSuccessSnackBar(
+                                      context, 'Konfigurasi AI diperbarui!');
+                                }
                               } catch (e) {
-                                UIHelper.showErrorSnackBar(
-                                    context, 'Gagal: $e');
+                                if (context.mounted) {
+                                  UIHelper.showErrorSnackBar(
+                                      context, 'Gagal: $e');
+                                }
                               }
                             },
                             style: ElevatedButton.styleFrom(
@@ -1408,8 +1420,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                         .doc('ai_config')
                         .snapshots(),
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData)
+                      if (!snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
+                      }
                       final data =
                           snapshot.data!.data() as Map<String, dynamic>? ?? {};
                       final List<String> geminiKeys =
@@ -2069,8 +2082,9 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
                                                     : 'AI_KEY_ADDED',
                                               });
 
-                                              if (context.mounted)
+                                              if (context.mounted) {
                                                 Navigator.pop(context);
+                                              }
                                               if (context.mounted) {
                                                 UIHelper.showSuccessSnackBar(
                                                     context,

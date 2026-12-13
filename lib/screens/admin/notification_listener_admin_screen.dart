@@ -49,6 +49,7 @@ class _NotificationListenerAdminScreenState
     try {
       await NotifListenerBridge.updateGlobalConfig(val,
           syncInterval: _syncInterval);
+      if (!mounted) return;
       setState(() => _isGlobalEnabled = val);
       UIHelper.showSuccessSnackBar(
           context, 'Fitur Global: ${val ? 'AKTIF' : 'NON-AKTIF'}');

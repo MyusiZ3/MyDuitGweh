@@ -243,7 +243,7 @@ class _BroadcastCenterScreenState extends State<BroadcastCenterScreen> {
     if (confirm != true) return;
 
     setState(() => _isSending = true);
-    print('--- BroadcastCenter: Starting send process...');
+    debugPrint('--- BroadcastCenter: Starting send process...');
 
     try {
       await _firestoreService.sendGlobalBroadcast(
@@ -253,7 +253,7 @@ class _BroadcastCenterScreenState extends State<BroadcastCenterScreen> {
         scheduledTime: _scheduledTime,
       );
 
-      print('--- BroadcastCenter: Firestore document created.');
+      debugPrint('--- BroadcastCenter: Firestore document created.');
 
       if (mounted) {
         _titleController.clear();
@@ -269,7 +269,7 @@ class _BroadcastCenterScreenState extends State<BroadcastCenterScreen> {
         }
       }
     } catch (e) {
-      print('--- BroadcastCenter: Error in _sendBroadcast: $e');
+      debugPrint('--- BroadcastCenter: Error in _sendBroadcast: $e');
       if (mounted) {
         UIHelper.showErrorSnackBar(context, 'Gagal: $e');
         setState(() => _isSending = false);

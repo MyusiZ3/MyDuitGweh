@@ -42,7 +42,7 @@ class AIService {
   static final ValueNotifier<String> statusNotifier = ValueNotifier("ok");
   static List<String> _integratedApiKeys = [];
 
-  /// Membersihkan respons AI dari tag <think> dan karakter informal yang tidak diinginkan.
+  /// Membersihkan respons AI dari tag `<think>` dan karakter informal yang tidak diinginkan.
   static String cleanMessage(String text) {
     var cleaned = text;
     // Hapus blok <think>...</think> (biasanya dari model reasoning/R1)

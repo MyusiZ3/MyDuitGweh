@@ -21,7 +21,6 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
   String _searchQuery = '';
   bool _sortByNewest = true;
   bool _isSuperAdmin = false;
-  bool _isLoadingRole = true;
 
   @override
   void initState() {
@@ -35,12 +34,9 @@ class _SurveyDataScreenState extends State<SurveyDataScreen> {
       if (mounted) {
         setState(() {
           _isSuperAdmin = isSuper;
-          _isLoadingRole = false;
         });
       }
-    } catch (e) {
-      if (mounted) setState(() => _isLoadingRole = false);
-    }
+    } catch (_) {}
   }
 
   Future<void> _deleteFeedback(FeedbackModel feedback) async {

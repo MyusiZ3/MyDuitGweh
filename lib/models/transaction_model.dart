@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'dart:math';
 
@@ -35,11 +34,6 @@ class TransactionModel {
 
   static String generateId({String prefix = 'TX'}) {
     final now = DateTime.now();
-    // Format: PREFIX-YYMMDDXX-RANDOM (XX is hour or millisecond fragment)
-    final year = now.year.toString().substring(2);
-    final month = now.month.toString().padLeft(2, '0');
-    final day = now.day.toString().padLeft(2, '0');
-    
     // To make it look like TX-00035053-NHBX (8 digits middle)
     // We'll use a portion of the timestamp for the middle part
     final middlePart = now.millisecondsSinceEpoch.toString().padLeft(13, '0').substring(5);
@@ -50,7 +44,7 @@ class TransactionModel {
 
   static String _generateRandomString(int length) {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    final random = Random();
+    final random = Random.secure();
     return List.generate(length, (index) => chars[random.nextInt(chars.length)])
         .join();
   }

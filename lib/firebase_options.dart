@@ -13,7 +13,7 @@ import 'package:flutter/foundation.dart'
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
-    // TODO: Replace these placeholder values by running:
+    // Note: Replace these placeholder values by running:
     //   flutterfire configure
     //
     // This will auto-generate the correct configuration for your
