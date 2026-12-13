@@ -111,10 +111,6 @@ class HomeSliverAppBar extends StatelessWidget {
                         maxLines: 1,
                       ),
                     ),
-                    if (isAdmin) ...[
-                      const SizedBox(width: 10),
-                      _buildAdminBadge(),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -134,49 +130,6 @@ class HomeSliverAppBar extends StatelessWidget {
     return rawName;
   }
 
-  Widget _buildAdminBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isSuperAdmin
-              ? [const Color(0xFFFFD700), const Color(0xFFFFA500)]
-              : [const Color(0xFF2196F3), const Color(0xFF1976D2)],
-        ),
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: (isSuperAdmin ? const Color(0xFFFFD700) : Colors.blue)
-                .withOpacity(0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isSuperAdmin ? CupertinoIcons.sparkles : CupertinoIcons.shield_fill,
-            color: Colors.white,
-            size: 10,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            isSuperAdmin
-                ? ToneManager.t('badge_owner')
-                : ToneManager.t('badge_admin'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 8,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
@@ -185,115 +138,122 @@ class HomeSliverAppBar extends StatelessWidget {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E22) : Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              color: isDark ? Colors.white : const Color(0xFF18181B),
-              size: 20,
-            ),
-          ),
-          if (badgeCount > 0)
-            Positioned(
-              top: 2,
-              right: 2,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEF4444),
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  badgeCount > 9 ? '9+' : '$badgeCount',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
+    return Semantics(
+      button: true,
+      label: ToneManager.isEnglish ? 'Notifications' : 'Notifikasi',
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.surfaceDark : Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color:
+                          isDark ? AppColors.borderDark : AppColors.borderLight,
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: isDark
+                        ? AppColors.textPrimaryDark
+                        : AppColors.textPrimary,
+                    size: 19,
                   ),
                 ),
-              ),
+                if (badgeCount > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 2),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        badgeCount > 9 ? '9+' : '$badgeCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildProfileAvatar(BuildContext context) {
-    return GestureDetector(
-      onTap: onProfileTap,
-      child: ConnectionBadge(
-        child: Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.primary.withOpacity(0.15),
-              width: 1.5,
-            ),
-          ),
-          child: Stack(
-            clipBehavior: Clip.none, // Agar icon tidak terpotong saat ditaruh di luar
-            children: [
-              CircleAvatar(
-                radius: 19,
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-                backgroundImage: user?.photoURL != null
-                    ? ResizeImage(NetworkImage(user!.photoURL!), width: 120)
-                    : null,
-                child: user?.photoURL == null
-                    ? const Icon(CupertinoIcons.person_fill,
-                        size: 22, color: AppColors.primary)
-                    : null,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final name = user?.displayName?.trim() ?? '';
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+
+    return Semantics(
+      button: true,
+      label: ToneManager.isEnglish ? 'Open Profile' : 'Buka Profil',
+      child: InkWell(
+        onTap: onProfileTap,
+        customBorder: const CircleBorder(),
+        child: ConnectionBadge(
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color:
+                  isDark ? AppColors.surfaceVariantDark : const Color(0xFFE4E4E7),
+              border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                width: 1,
               ),
-              if (isAdmin)
-                Positioned(
-                  top: -4, // Geser sedikit ke atas luar lingkaran
-                  left: -4, // Geser sedikit ke kiri luar lingkaran
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // White background only for the center checkmark
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: (user?.photoURL != null && user!.photoURL!.isNotEmpty)
+                ? Image(
+                    image: ResizeImage(NetworkImage(user!.photoURL!), width: 120),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? AppColors.textPrimaryDark
+                              : AppColors.textPrimary,
                         ),
                       ),
-                      const Icon(
-                        CupertinoIcons.checkmark_seal_fill,
-                        color: AppColors.primary,
-                        size: 15,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black12,
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
+                    ),
+                  )
+                : Center(
+                    child: Text(
+                      initial,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimary,
                       ),
-                    ],
+                    ),
                   ),
-                ),
-            ],
           ),
         ),
       ),

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import '../../models/wallet_model.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
+import '../../utils/tone_dictionary.dart';
 import '../../screens/main_nav.dart';
 
 class HomeWalletList extends StatelessWidget {
@@ -57,14 +59,20 @@ class HomeWalletList extends StatelessWidget {
   Widget _buildWalletCard(BuildContext context, WalletModel w) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
-    final iconBg = isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
-    final iconColor = isDark ? Colors.white : const Color(0xFF18181B);
-    final badgeBg = isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
-    final badgeTextColor = isDark ? Colors.white70 : const Color(0xFF71717A);
+    final cardBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final iconBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
+    final iconColor = _getWalletIconColor(w, isDark);
+    final badgeBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
+    final badgeTextColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
-    final subTextColor = isDark ? Colors.white54 : const Color(0xFF71717A);
-    final mainTextColor = isDark ? Colors.white : const Color(0xFF18181B);
+    final subTextColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final mainTextColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
 
     final String typeLabel = _getWalletTypeLabel(w);
 
@@ -73,23 +81,14 @@ class HomeWalletList extends StatelessWidget {
       child: Container(
         width: 160,
         margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: cardBg,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isDark
-                ? Colors.white.withOpacity(0.06)
-                : Colors.black.withOpacity(0.04),
-            width: 1,
+            color: borderColor,
+            width: 0.8,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,33 +171,43 @@ class HomeWalletList extends StatelessWidget {
     );
   }
 
+  Color _getWalletIconColor(WalletModel w, bool isDark) {
+    if (!isDark) return AppColors.textSecondary;
+    if (w.isColab) return AppColors.pastelSky;
+    if (w.isDebt) return AppColors.pastelCoral;
+    switch (w.type) {
+      case 'bank':
+        return AppColors.pastelLavender;
+      case 'cash':
+        return AppColors.pastelMint;
+      case 'e-wallet':
+        return AppColors.pastelAmber;
+      default:
+        return AppColors.pastelLime;
+    }
+  }
+
   Widget _buildAddWalletButton(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
-    final iconBg = isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
-    final iconColor = isDark ? Colors.white70 : const Color(0xFF71717A);
+    final cardBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final iconBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
+    final iconColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
 
     return _AnimatedActionCard(
       onTap: () => MainNav.of(context)?.setTab(1),
       child: Container(
-        width: 100,
+        width: 96,
         margin: const EdgeInsets.only(right: 12),
         decoration: BoxDecoration(
           color: cardBg,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isDark
-                ? Colors.white.withOpacity(0.08)
-                : Colors.black.withOpacity(0.06),
-            width: 1.5,
+            color: borderColor,
+            width: 0.8,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
         ),
         child: Center(
           child: Column(
@@ -214,17 +223,18 @@ class HomeWalletList extends StatelessWidget {
                 child: Icon(
                   CupertinoIcons.add,
                   color: iconColor,
-                  size: 20,
+                  size: 19,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                'BARU',
+                ToneManager.isEnglish ? 'New' : 'Baru',
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: iconColor,
-                  letterSpacing: 0.5,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? AppColors.textSecondaryDark
+                      : AppColors.textSecondary,
                 ),
               ),
             ],
@@ -235,17 +245,18 @@ class HomeWalletList extends StatelessWidget {
   }
 
   String _getWalletTypeLabel(WalletModel w) {
-    if (w.isColab) return 'Shared';
-    if (w.isDebt) return 'Hutang';
+    final isEn = ToneManager.isEnglish;
+    if (w.isColab) return isEn ? 'Shared' : 'Bersama';
+    if (w.isDebt) return isEn ? 'Debt' : 'Hutang';
     switch (w.type) {
       case 'bank':
         return 'Bank';
       case 'cash':
-        return 'Tunai';
+        return isEn ? 'Cash' : 'Tunai';
       case 'e-wallet':
         return 'E-Wallet';
       default:
-        return 'Utama';
+        return isEn ? 'Main' : 'Utama';
     }
   }
 

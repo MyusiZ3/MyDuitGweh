@@ -28,6 +28,14 @@ class HomeBalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isEn = ToneManager.isEnglish;
+
+    // Neo-Pastel 2-layer Hero Card: Pastel Amber peek + Rich Soft Lavender front with crisp white ink
+    const backingColor = AppColors.pastelAmber;
+    const frontColor = Color(0xFF5E54C8);
+    const backingInk = AppColors.textOnPastel; // 14.30:1 on #FED888
+    const inkPrimary = Colors.white; // 5.87:1 on #5E54C8
+    const inkSecondary = Color(0xFFEAE6FF); // 4.82:1 on #5E54C8
 
     return SizedBox(
       width: double.infinity,
@@ -35,53 +43,54 @@ class HomeBalanceCard extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // 1. Backing Stacked Card Peek (Warm Soft Pastel Peach/Sand)
+          // 1. Backing Stacked Card Peek (Pastel Amber) displaying real Net Worth
           Positioned(
             top: 0,
             left: 12,
             right: 12,
-            height: 50,
+            height: 52,
             child: Container(
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFFE09F56) : const Color(0xFFFFC069),
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(28)),
+              decoration: const BoxDecoration(
+                color: backingColor,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF18181B),
-                          shape: BoxShape.circle,
-                        ),
+                      const Icon(
+                        CupertinoIcons.chart_bar_alt_fill,
+                        size: 13,
+                        color: backingInk,
                       ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF18181B).withOpacity(0.5),
-                          shape: BoxShape.circle,
+                      const SizedBox(width: 6),
+                      Text(
+                        ToneManager.t('home_net_worth'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: backingInk,
+                          letterSpacing: -0.1,
                         ),
                       ),
                     ],
                   ),
-                  Text(
-                    '•••• •••• 2585',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? const Color(0xFF18181B)
-                          : const Color(0xFF18181B),
-                      letterSpacing: 1.0,
+                  Flexible(
+                    child: Text(
+                      isBalanceVisible
+                          ? CurrencyFormatter.formatCurrency(netWorth)
+                          : 'Rp ••••••••',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: backingInk,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
                 ],
@@ -89,26 +98,20 @@ class HomeBalanceCard extends StatelessWidget {
             ),
           ),
 
-          // 2. Main Front Credit Card (Soft Desaturated Periwinkle Lavender with Notched Corner)
+          // 2. Main Front Neo-Pastel Lavender Card with Signature Bottom-Right Notch
           Positioned(
-            top: 24,
+            top: 28,
             left: 0,
             right: 0,
             bottom: 0,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // Custom Paint for Notched Card Shadow and Solid Fill
                 Positioned.fill(
                   child: CustomPaint(
                     painter: NotchedCardPainter(
-                      color: isDark
-                          ? const Color(0xFF6B64DB)
-                          : AppColors.primary,
-                      shadowColor: (isDark
-                              ? const Color(0xFF6B64DB)
-                              : AppColors.primary)
-                          .withOpacity(isDark ? 0.4 : 0.3),
+                      color: frontColor,
+                      shadowColor: frontColor.withOpacity(isDark ? 0.28 : 0.32),
                       radius: 28,
                       notchWidth: 140,
                       notchHeight: 52,
@@ -122,83 +125,81 @@ class HomeBalanceCard extends StatelessWidget {
                         sCurveRadius: 26,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                        padding: const EdgeInsets.fromLTRB(22, 18, 14, 18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Top Header Row inside Card
+                            // Top Row: Balance Label + Eye Toggle
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(
-                                      Icons.wallet_rounded,
-                                      color: Colors.white,
-                                      size: 20,
+                                      CupertinoIcons.creditcard_fill,
+                                      color: inkPrimary,
+                                      size: 18,
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      'MyDuit Card',
-                                      style: TextStyle(
-                                        color: Colors.white.withOpacity(0.85),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                      ToneManager.t('home_balance'),
+                                      style: const TextStyle(
+                                        color: inkSecondary,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ],
                                 ),
-                                Text(
-                                  '•••• •••• 7845',
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.85),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.0,
+                                Semantics(
+                                  button: true,
+                                  label: isBalanceVisible
+                                      ? (isEn
+                                          ? 'Hide balance'
+                                          : 'Sembunyikan saldo')
+                                      : (isEn
+                                          ? 'Show balance'
+                                          : 'Tampilkan saldo'),
+                                  child: InkWell(
+                                    onTap: onToggleVisibility,
+                                    borderRadius: BorderRadius.circular(22),
+                                    child: SizedBox(
+                                      width: 44,
+                                      height: 36,
+                                      child: Center(
+                                        child: Icon(
+                                          isBalanceVisible
+                                              ? CupertinoIcons.eye_fill
+                                              : CupertinoIcons.eye_slash_fill,
+                                          color: inkPrimary,
+                                          size: 19,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 6),
 
-                            // Balance Label & Toggle
-                            Row(
-                              children: [
-                                Text(
-                                  ToneManager.t('home_balance'),
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.8),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
+                            // Large Balance Display (Focal Point)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  isBalanceVisible
+                                      ? CurrencyFormatter.formatCurrency(
+                                          totalBalance)
+                                      : 'Rp ••••••••',
+                                  style: const TextStyle(
+                                    color: inkPrimary,
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -1.1,
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: onToggleVisibility,
-                                  child: Icon(
-                                    isBalanceVisible
-                                        ? CupertinoIcons.eye_fill
-                                        : CupertinoIcons.eye_slash_fill,
-                                    color: Colors.white.withOpacity(0.8),
-                                    size: 16,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-
-                            // Large Balance Display
-                            FittedBox(
-                              child: Text(
-                                isBalanceVisible
-                                    ? CurrencyFormatter.formatCurrency(
-                                        totalBalance)
-                                    : 'Rp ••••••••',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -1.0,
                                 ),
                               ),
                             ),
@@ -206,18 +207,20 @@ class HomeBalanceCard extends StatelessWidget {
 
                             // Bottom Info: Today's Expense
                             Padding(
-                              padding: const EdgeInsets.only(right: 132),
+                              padding: const EdgeInsets.only(right: 136),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    ToneManager.t('date_today'),
+                                    isEn
+                                        ? 'Spent today'
+                                        : 'Pengeluaran hari ini',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.75),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
+                                    style: const TextStyle(
+                                      color: inkSecondary,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -229,8 +232,8 @@ class HomeBalanceCard extends StatelessWidget {
                                           ? '- ${CurrencyFormatter.formatCurrency(todayExpense)}'
                                           : CurrencyFormatter.formatCurrency(0),
                                       style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15,
+                                        color: inkPrimary,
+                                        fontSize: 15.5,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.3,
                                       ),
@@ -246,62 +249,63 @@ class HomeBalanceCard extends StatelessWidget {
                   ),
                 ),
 
-                // 3. Overlapping Action Pill Button inside Notched Corner (+ Add Wallet)
+                // 3. Action Pill Button inside Notched Corner (+ Add Wallet)
                 Positioned(
                   bottom: 0,
                   right: 0,
-                  child: GestureDetector(
-                    onTap: () {
-                      if (onAddWallet != null) {
-                        onAddWallet!();
-                      } else {
-                        showCreateWalletSheet(context);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 18, 6),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF27272A) : const Color(0xFF18181B),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                          color: isDark ? Colors.white.withOpacity(0.14) : Colors.transparent,
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(isDark ? 0.4 : 0.25),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                  child: Material(
+                    color: AppColors.surfaceDark,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(100),
+                      side: BorderSide(
+                        color: isDark
+                            ? AppColors.borderDark
+                            : Colors.transparent,
+                        width: 0.9,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF4F4F5),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              CupertinoIcons.add,
-                              color: Color(0xFF18181B),
-                              size: 18,
-                            ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        if (onAddWallet != null) {
+                          onAddWallet!();
+                        } else {
+                          showCreateWalletSheet(context);
+                        }
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(7, 6, 16, 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 30,
+                                height: 30,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.pastelLime,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  CupertinoIcons.add,
+                                  color: AppColors.textOnPastel,
+                                  size: 16,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                ToneManager.t('add_wallet'),
+                                style: const TextStyle(
+                                  color: AppColors.textPrimaryDark,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            ToneManager.t('add_wallet'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -318,6 +322,7 @@ class HomeBalanceCard extends StatelessWidget {
 /// Custom Painter for Credit Card with Notched Corner Shadow and Fill
 class NotchedCardPainter extends CustomPainter {
   final Color color;
+  final Color? borderColor;
   final Color shadowColor;
   final double radius;
   final double notchWidth;
@@ -326,11 +331,12 @@ class NotchedCardPainter extends CustomPainter {
 
   NotchedCardPainter({
     required this.color,
+    this.borderColor,
     required this.shadowColor,
-    this.radius = 28,
-    this.notchWidth = 154,
-    this.notchHeight = 52,
-    this.sCurveRadius = 26,
+    this.radius = 26,
+    this.notchWidth = 156,
+    this.notchHeight = 54,
+    this.sCurveRadius = 24,
   });
 
   @override
@@ -343,19 +349,27 @@ class NotchedCardPainter extends CustomPainter {
       sCurveRadius: sCurveRadius,
     );
 
-    // Draw elevation drop shadow following exact notched contour
-    canvas.drawShadow(path, shadowColor, 12, false);
+    canvas.drawShadow(path, shadowColor, 8, false);
 
-    // Fill card body
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, paint);
+
+    if (borderColor != null) {
+      final stroke = Paint()
+        ..color = borderColor!
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9;
+      canvas.drawPath(path, stroke);
+    }
   }
 
   @override
   bool shouldRepaint(covariant NotchedCardPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.shadowColor != shadowColor;
+      oldDelegate.color != color ||
+      oldDelegate.borderColor != borderColor ||
+      oldDelegate.shadowColor != shadowColor;
 }
 
 /// Custom Clipper for Credit Card with Inverted Notch Cutout at Bottom-Right

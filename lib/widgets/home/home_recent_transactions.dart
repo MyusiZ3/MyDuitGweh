@@ -6,6 +6,7 @@ import '../../services/firestore_service.dart';
 import '../../models/transaction_model.dart';
 import '../../widgets/shimmer_loading.dart';
 import '../../widgets/transaction_card.dart';
+import '../../utils/app_theme.dart';
 import '../../utils/tone_dictionary.dart';
 import '../empty_state_widget.dart';
 import '../notched_section_card.dart';
@@ -72,6 +73,8 @@ class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
         }
 
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        final borderColor =
+            isDark ? AppColors.borderDark : AppColors.borderLight;
 
         return SliverList(
           delegate: SliverChildBuilderDelegate(
@@ -83,16 +86,16 @@ class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                       child: Text(
-                        _getDateLabel(group.date).toUpperCase(),
+                        _getDateLabel(group.date),
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.1,
                           color: isDark
-                              ? const Color(0xFF71717A)
-                              : const Color(0xFF9CA3AF),
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ),
@@ -107,11 +110,9 @@ class _HomeRecentTransactionsState extends State<HomeRecentTransactions> {
                             if (i > 0)
                               Divider(
                                 height: 1,
-                                thickness: 1,
-                                indent: 64,
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.06)
-                                    : Colors.black.withOpacity(0.05),
+                                thickness: 0.8,
+                                indent: 50,
+                                color: borderColor,
                               ),
                             TransactionCard(
                               transaction: group.transactions[i],

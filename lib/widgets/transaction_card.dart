@@ -19,59 +19,62 @@ class TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final incomeColor =
+        isDark ? AppColors.pastelMint : const Color(0xFF047857);
+    final expenseColor =
+        isDark ? AppColors.pastelCoral : const Color(0xFFDC2626);
+    final transferColor =
+        isDark ? AppColors.pastelSky : const Color(0xFF0369A1);
+
     bool isTxIncome = transaction.isIncome;
-    Color displayColor = isTxIncome ? AppColors.income : AppColors.expense;
+    Color displayColor = isTxIncome ? incomeColor : expenseColor;
     String sign = isTxIncome ? '+' : '-';
-    
+
     if (transaction.isTransfer) {
       if (transaction.walletId == walletId) {
         isTxIncome = false;
-        displayColor = AppColors.pastelBlue;
+        displayColor = transferColor;
         sign = '-';
       } else if (transaction.targetWalletId == walletId) {
         isTxIncome = true;
-        displayColor = AppColors.income;
+        displayColor = incomeColor;
         sign = '+';
       } else {
         isTxIncome = false;
-        displayColor = AppColors.pastelBlue;
+        displayColor = transferColor;
         sign = '';
       }
     }
 
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final cardBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+
     return Container(
-      constraints: const BoxConstraints(minHeight: 68),
+      constraints: const BoxConstraints(minHeight: 62),
       padding: EdgeInsets.symmetric(
         horizontal: 16,
-        vertical: isFlat ? 12 : 8,
+        vertical: isFlat ? 12 : 10,
       ),
       decoration: isFlat
           ? null
           : BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: cardBg,
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.015),
-                  blurRadius: 10,
-                )
-              ],
+              border: Border.all(color: borderColor, width: 0.8),
             ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: displayColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              TransactionCategory.getIconForCategory(transaction.category),
-              color: displayColor,
-              size: 20,
-            ),
+          Icon(
+            TransactionCategory.getIconForCategory(transaction.category),
+            color: isDark ? displayColor : textSecondary,
+            size: 20,
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -81,11 +84,14 @@ class TransactionCard extends StatelessWidget {
                   transaction.category,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                    letterSpacing: -0.2,
+                    color: textPrimary,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   transaction.note.isEmpty
                       ? _dateFormat.format(transaction.date)
@@ -94,13 +100,13 @@ class TransactionCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).textTheme.bodySmall?.color,
+                    color: textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width * 0.35,
@@ -110,9 +116,10 @@ class TransactionCard extends StatelessWidget {
               child: Text(
                 '$sign${CurrencyFormatter.formatCurrency(transaction.amount)}',
                 style: TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: displayColor,
-                  fontSize: 15,
+                  fontSize: 14.5,
+                  letterSpacing: -0.2,
                 ),
               ),
             ),
