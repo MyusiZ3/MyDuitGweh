@@ -404,7 +404,9 @@ class _ReportScreenState extends State<ReportScreen> {
                   fontWeight: FontWeight.w800,
                   fontSize: 24,
                   letterSpacing: -0.8,
-                  color: isDark ? Colors.white : Colors.black,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimary,
                 ),
               ),
             ),
@@ -424,26 +426,18 @@ class _ReportScreenState extends State<ReportScreen> {
     required VoidCallback onPressed,
     required bool isDark,
   }) {
-    final bg = isDark ? const Color(0xFF1C1C22) : const Color(0xFFF4F4F5);
-    final iconColor = isDark ? Colors.white : const Color(0xFF18181B);
+    final bg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final iconColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
 
     return Container(
       decoration: BoxDecoration(
         color: bg,
         shape: BoxShape.circle,
         border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.08)
-              : Colors.black.withOpacity(0.05),
-          width: 1,
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          width: 0.8,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: IconButton(
         icon: Icon(icon, size: 18),
@@ -548,69 +542,95 @@ class _ReportScreenState extends State<ReportScreen> {
                     Map.fromEntries(sortedCategoryEntries);
 
                 return ListView(
+                  cacheExtent: 500,
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.only(
-                      left: 20, right: 20, top: 20, bottom: 140),
+                      left: 20, right: 20, top: 12, bottom: 140),
                   children: [
                     _StaggeredReveal(index: 0, child: _buildQuickPresets()),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _StaggeredReveal(index: 1, child: _buildDateFilter()),
-                    const SizedBox(height: 20),
-                    _StaggeredReveal(
-                      index: 2,
-                      child: _buildSummaryCard(
-                          totalIncome - totalExpense, totalIncome, totalExpense),
+                    const SizedBox(height: 18),
+                    RepaintBoundary(
+                      child: _StaggeredReveal(
+                        index: 2,
+                        child: _buildSummaryCard(
+                            totalIncome - totalExpense, totalIncome, totalExpense),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    _StaggeredReveal(index: 3, child: _buildAiAdvisorBanner()),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 14),
+                    RepaintBoundary(
+                      child: _StaggeredReveal(
+                          index: 3, child: _buildAiAdvisorBanner()),
+                    ),
+                    const SizedBox(height: 20),
                     if (_monthlyBudget > 0) ...[
-                      _StaggeredReveal(index: 4, child: _buildBudgetRings()),
-                      const SizedBox(height: 24),
+                      RepaintBoundary(
+                        child: _StaggeredReveal(
+                            index: 4, child: _buildBudgetRings()),
+                      ),
+                      const SizedBox(height: 20),
                     ],
-                    _StaggeredReveal(
-                      index: 5,
-                      child: NotchedSectionCard(
-                        radius: 28,
-                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-                        child: Column(
-                          children: [
-                            _buildInsightToggle(),
-                            const SizedBox(height: 20),
-                            if (_isCategoryMode)
-                              if (totalExpense > 0)
-                                _buildInteractivePieChart(
-                                    sortedCategoryTotals, totalExpense)
+                    RepaintBoundary(
+                      child: _StaggeredReveal(
+                        index: 5,
+                        child: NotchedSectionCard(
+                          radius: 28,
+                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+                          child: Column(
+                            children: [
+                              _buildInsightToggle(),
+                              const SizedBox(height: 20),
+                              if (_isCategoryMode)
+                                if (totalExpense > 0)
+                                  _buildInteractivePieChart(
+                                      sortedCategoryTotals, totalExpense)
+                                else
+                                  const EmptyStateWidget(
+                                    title: 'Belum Ada Pengeluaran',
+                                    subtitle:
+                                        'Grafik kategori akan tampil setelah kamu mencatat transaksi pengeluaran.',
+                                    icon: CupertinoIcons.chart_pie_fill,
+                                    paddingVertical: 24,
+                                  )
                               else
-                                const EmptyStateWidget(
-                                  title: 'Belum Ada Pengeluaran',
-                                  subtitle:
-                                      'Grafik kategori akan tampil setelah kamu mencatat transaksi pengeluaran.',
-                                  icon: CupertinoIcons.chart_pie_fill,
-                                  paddingVertical: 24,
-                                )
-                            else
-                              _buildWeeklyTrendChart(data),
-                            if (_isCategoryMode && totalExpense > 0) ...[
-                              const SizedBox(height: 20),
-                              const Divider(height: 1),
-                              const SizedBox(height: 20),
-                              _buildCategoryList(
-                                  sortedCategoryTotals, totalExpense),
+                                _buildWeeklyTrendChart(data),
+                              if (_isCategoryMode && totalExpense > 0) ...[
+                                const SizedBox(height: 20),
+                                Divider(
+                                  height: 1,
+                                  thickness: 0.8,
+                                  color: isDark
+                                      ? AppColors.borderDark
+                                      : AppColors.borderLight,
+                                ),
+                                const SizedBox(height: 20),
+                                _buildCategoryList(
+                                    sortedCategoryTotals, totalExpense),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    RepaintBoundary(
+                      child: _StaggeredReveal(
+                          index: 6, child: _buildActivityHeatmap(data)),
+                    ),
                     const SizedBox(height: 24),
-                    _StaggeredReveal(index: 6, child: _buildActivityHeatmap(data)),
-                    const SizedBox(height: 32),
                     if (totalExpense > 0) ...[
-                      _StaggeredReveal(
-                          index: 7, child: _buildStackedCategoryTimeline(data)),
-                      const SizedBox(height: 32),
+                      RepaintBoundary(
+                        child: _StaggeredReveal(
+                            index: 7,
+                            child: _buildStackedCategoryTimeline(data)),
+                      ),
+                      const SizedBox(height: 24),
                     ],
-                    _StaggeredReveal(index: 8, child: _buildNotifSettingsCard()),
+                    RepaintBoundary(
+                      child: _StaggeredReveal(
+                          index: 8, child: _buildNotifSettingsCard()),
+                    ),
                     const SizedBox(height: 20),
                   ],
                 );
@@ -665,123 +685,108 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   Widget _buildAiAdvisorBanner() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Matches Home Hero Balance Card Rich Soft Lavender (#5E54C8, 5.87:1 AA with white)
+    const bannerBg = Color(0xFF5E54C8);
 
     return _BouncingScaleButton(
       onTap: _openAiAdvisor,
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: const Color(0xFF60A5FA),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF60A5FA).withOpacity(isDark ? 0.3 : 0.25),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          color: bannerBg,
+          borderRadius: BorderRadius.circular(22),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      CupertinoIcons.sparkles,
-                      color: Color(0xFF2563EB),
-                      size: 22,
-                    ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.pastelLime,
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: Icon(
+                    CupertinoIcons.sparkles,
+                    color: AppColors.textOnPastel,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            ToneManager.t('arch_ai_button'),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                              letterSpacing: -0.3,
-                            ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          ToneManager.t('arch_ai_button'),
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.25),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Text(
-                              'AI',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Dapatkan analisa hemat & insight otomatis dari AI',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withOpacity(0.92),
-                          height: 1.25,
                         ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'AI',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Analisa pengeluaran & insight hemat otomatis',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withOpacity(0.88),
+                        height: 1.25,
                       ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (_isCheckingAi)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              else
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 15,
+                    color: Colors.white,
                   ),
                 ),
-                const SizedBox(width: 10),
-                if (_isCheckingAi)
-                  const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.chevron_right,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
@@ -790,26 +795,24 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Widget _buildDateFilter() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final accent =
+        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+
     return InkWell(
       onTap: _selectDateRange,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.1 : 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: Border.all(
-            color:
-                Theme.of(context).dividerColor.withOpacity(isDark ? 0.05 : 0.1),
-            width: 0.5,
-          ),
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: borderColor, width: 0.8),
         ),
         child: Row(
           children: [
@@ -817,16 +820,16 @@ class _ReportScreenState extends State<ReportScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFF60A5FA).withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
+                color: accent.withOpacity(isDark ? 0.14 : 0.12),
+                shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 CupertinoIcons.calendar,
-                color: Color(0xFF60A5FA),
-                size: 20,
+                color: accent,
+                size: 18,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -836,24 +839,23 @@ class _ReportScreenState extends State<ReportScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Theme.of(context).hintColor,
-                      letterSpacing: 0.5,
+                      color: textSecondary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${DateFormat('dd MMM').format(selectedDateRange.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.end)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: 14.5,
                       letterSpacing: -0.3,
+                      color: textPrimary,
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(CupertinoIcons.chevron_right,
-                color: Theme.of(context).hintColor.withOpacity(0.3), size: 16),
+            Icon(CupertinoIcons.chevron_right, color: textSecondary, size: 15),
           ],
         ),
       ),
@@ -1343,16 +1345,18 @@ class _ReportScreenState extends State<ReportScreen> {
         final percent = (_monthlyBudget > 0 ? currentExpense / _monthlyBudget : 0.0).clamp(0.0, 1.0);
         final isOverBudget = currentExpense > _monthlyBudget;
 
-        // Soft pastel color palette matching the Analytics card above
+        // Crisp semantic colors matching Home Budget Tracker
         final Color ringColor = isOverBudget
-            ? const Color(0xFFFF8C94) // Soft Coral Pink from reference image
-            : (percent > 0.8
-                ? const Color(0xFFFFB347) // Soft Warm Orange
-                : const Color(0xFF4ECDC4)); // Soft Mint Teal from reference image
+            ? (isDark ? AppColors.expense : const Color(0xFFDC2626))
+            : (percent > 0.75
+                ? (isDark ? AppColors.warning : const Color(0xFFD97706))
+                : (isDark ? AppColors.income : const Color(0xFF059669)));
 
-        final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
-        final textColor = isDark ? Colors.white : const Color(0xFF18181B);
-        final hintColor = isDark ? Colors.white60 : const Color(0xFF71717A);
+        final cardBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+        final textColor =
+            isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+        final hintColor =
+            isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
         return NotchedSectionCard(
           radius: 24,
@@ -1429,14 +1433,13 @@ class _ReportScreenState extends State<ReportScreen> {
                     const SizedBox(height: 4),
                     Text(
                       isOverBudget
-                          ? 'Wah, kamu sudah melebihi anggaran!'
+                          ? 'Melebihi anggaran bulan ini'
                           : 'Sisa: ${CurrencyFormatter.formatCurrency(_monthlyBudget - currentExpense)}',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: isOverBudget
-                            ? const Color(0xFFFF8C94)
-                            : (isDark ? Colors.white54 : const Color(0xFF71717A)),
+                        color: isOverBudget ? ringColor : hintColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -1844,6 +1847,12 @@ class _ReportScreenState extends State<ReportScreen> {
       'Tahun Ini'
     ];
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeBg = isDark ? Colors.white : AppColors.textPrimary;
+    final activeText = isDark ? AppColors.textOnPastel : Colors.white;
+    final inactiveBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final inactiveText =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1856,6 +1865,7 @@ class _ReportScreenState extends State<ReportScreen> {
             child: ChoiceChip(
               label: Text(preset),
               selected: isSelected,
+              showCheckmark: false,
               onSelected: (bool selected) {
                 if (selected) {
                   HapticFeedback.selectionClick();
@@ -1863,19 +1873,18 @@ class _ReportScreenState extends State<ReportScreen> {
                 }
               },
               labelStyle: TextStyle(
-                color: isSelected
-                    ? Colors.white
-                    : (isDark ? Colors.white70 : Colors.black87),
+                color: isSelected ? activeText : inactiveText,
                 fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
               ),
-              selectedColor: const Color(0xFF60A5FA),
-              backgroundColor: isDark
-                  ? Colors.white.withOpacity(0.05)
-                  : Colors.black.withOpacity(0.05),
+              selectedColor: activeBg,
+              backgroundColor: inactiveBg,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
-              side: BorderSide.none,
+                borderRadius: BorderRadius.circular(100),
+              ),
+              side: isSelected
+                  ? BorderSide.none
+                  : BorderSide(color: borderColor, width: 0.8),
               elevation: 0,
               pressElevation: 0,
             ),
@@ -1887,7 +1896,14 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Widget _buildNotifSettingsCard() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accentColor = Color(0xFF60A5FA);
+    final accentColor =
+        isDark ? AppColors.pastelLavender : const Color(0xFF5E54C8);
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
     return StreamBuilder<bool>(
       stream: _globalNotifBroadcast.stream,
@@ -1898,21 +1914,11 @@ class _ReportScreenState extends State<ReportScreen> {
         if (!globalEnabled) return const SizedBox.shrink();
 
         return Container(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color:
-                isDark ? const Color(0xFF1C1C1E) : Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.3 : 0.04),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-            border: isDark
-                ? Border.all(color: Colors.white.withOpacity(0.05), width: 1)
-                : null,
+            color: surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: borderColor, width: 0.8),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1920,61 +1926,61 @@ class _ReportScreenState extends State<ReportScreen> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: accentColor.withOpacity(0.15),
+                      color: accentColor.withOpacity(isDark ? 0.14 : 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       CupertinoIcons.sparkles,
                       color: accentColor,
-                      size: 24,
+                      size: 20,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Auto-Magic Sync',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
-                            letterSpacing: -0.5,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: accentColor.withOpacity(isDark ? 0.25 : 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                                color:
-                                    accentColor.withOpacity(isDark ? 0.4 : 0.2),
-                                width: 0.8),
-                          ),
-                          child: Text(
-                            'EXPERIMENTAL',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 8,
-                              color: isDark
-                                  ? accentColor.withOpacity(0.9)
-                                  : accentColor,
-                              letterSpacing: 0.8,
+                        Row(
+                          children: [
+                            Text(
+                              'Auto-Magic Sync',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                letterSpacing: -0.4,
+                                color: textPrimary,
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: accentColor
+                                    .withOpacity(isDark ? 0.16 : 0.12),
+                                borderRadius: BorderRadius.circular(100),
+                              ),
+                              child: Text(
+                                'BETA',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 9,
+                                  color: accentColor,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           'Pencatatan otomatis dari notifikasi keuangan',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? Colors.white60 : Colors.black54,
+                            color: textSecondary,
                           ),
                         ),
                       ],
@@ -1982,14 +1988,15 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(18),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? Colors.white.withOpacity(0.05)
-                      : AppColors.background.withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(20),
+                      ? AppColors.surfaceVariantDark
+                      : const Color(0xFFF4F4F5),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
@@ -1999,65 +2006,68 @@ class _ReportScreenState extends State<ReportScreen> {
                           : CupertinoIcons.info_circle_fill,
                       color: _isNotifAccessGranted
                           ? (isDark
-                              ? CupertinoColors.systemGreen
-                              : Colors.green)
+                              ? AppColors.income
+                              : const Color(0xFF059669))
                           : (isDark
-                              ? CupertinoColors.systemOrange
-                              : Colors.orange),
-                      size: 22,
+                              ? AppColors.warning
+                              : const Color(0xFFD97706)),
+                      size: 18,
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         _isNotifAccessGranted
                             ? 'Izin Akses Aktif'
                             : 'Izin Akses Belum Diberikan',
                         style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                           color: _isNotifAccessGranted
                               ? (isDark
-                                  ? Colors.greenAccent
-                                  : Colors.green[800])
+                                  ? AppColors.income
+                                  : const Color(0xFF059669))
                               : (isDark
-                                  ? Colors.orangeAccent
-                                  : Colors.orange[900]),
+                                  ? AppColors.warning
+                                  : const Color(0xFFD97706)),
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        await NotifListenerBridge.openSettings();
-                        // Re-check after returning from settings
-                        Future.delayed(
-                            const Duration(seconds: 2), _checkNotifStatus);
-                      },
-                      icon: const Icon(CupertinoIcons.settings,
-                          color: Colors.white, size: 20),
-                      label: const Text('Buka Pengaturan Perizinan',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accentColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                      ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    await NotifListenerBridge.openSettings();
+                    Future.delayed(
+                        const Duration(seconds: 2), _checkNotifStatus);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark
+                        ? AppColors.pastelLime
+                        : AppColors.textPrimary,
+                    foregroundColor:
+                        isDark ? AppColors.textOnPastel : Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                ],
+                  child: const Text(
+                    'Buka Pengaturan Perizinan',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
               if (_isNotifBannerDismissed && !_isNotifAccessGranted) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 TextButton(
                   onPressed: () async {
                     final prefs = await SharedPreferences.getInstance();
@@ -2074,9 +2084,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         decoration: TextDecoration.underline,
-                        color: isDark
-                            ? Colors.white38
-                            : Theme.of(context).hintColor,
+                        color: textSecondary,
                       ),
                     ),
                   ),
@@ -2091,9 +2099,11 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Widget _buildSummaryCard(double balance, double income, double expense) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1C1C22) : Colors.white;
-    final hintColor = isDark ? Colors.white54 : Colors.black45;
-    final textColor = isDark ? Colors.white : const Color(0xFF18181B);
+    final cardBg = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final hintColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final textColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
 
     final days = selectedDateRange.duration.inDays > 0 ? selectedDateRange.duration.inDays : 1;
     final dailyAvg = expense / days;
@@ -2572,20 +2582,21 @@ class _ReportScreenState extends State<ReportScreen> {
 
   Widget _buildInsightToggle() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final trackBg =
+        isDark ? AppColors.backgroundDark : const Color(0xFFF4F4F5);
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final activeBg = isDark ? Colors.white : AppColors.textPrimary;
+    final activeFg = isDark ? AppColors.textOnPastel : Colors.white;
+    final inactiveFg =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
 
     return Container(
-      height: 44,
-      padding: const EdgeInsets.all(4),
+      height: 40,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.black.withOpacity(0.35)
-            : const Color(0xFFF4F4F5),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.06)
-              : Colors.black.withOpacity(0.04),
-        ),
+        color: trackBg,
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(color: borderColor, width: 0.8),
       ),
       child: Row(
         children: [
@@ -2599,22 +2610,10 @@ class _ReportScreenState extends State<ReportScreen> {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
+                curve: Curves.easeOutCubic,
                 decoration: BoxDecoration(
-                  color: _isCategoryMode
-                      ? (isDark ? const Color(0xFF2C2C34) : Colors.white)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: _isCategoryMode
-                      ? [
-                          BoxShadow(
-                            color: Colors.black
-                                .withOpacity(isDark ? 0.35 : 0.08),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
+                  color: _isCategoryMode ? activeBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(100),
                 ),
                 child: Center(
                   child: Row(
@@ -2622,22 +2621,18 @@ class _ReportScreenState extends State<ReportScreen> {
                     children: [
                       Icon(
                         CupertinoIcons.chart_pie_fill,
-                        size: 15,
-                        color: _isCategoryMode
-                            ? (isDark ? const Color(0xFF60A5FA) : AppColors.primary)
-                            : (isDark ? Colors.white54 : Colors.black54),
+                        size: 14,
+                        color: _isCategoryMode ? activeFg : inactiveFg,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Kategori',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: _isCategoryMode
                               ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: _isCategoryMode
-                              ? (isDark ? Colors.white : Colors.black87)
-                              : (isDark ? Colors.white54 : Colors.black54),
+                              : FontWeight.w600,
+                          color: _isCategoryMode ? activeFg : inactiveFg,
                         ),
                       ),
                     ],
@@ -2656,22 +2651,10 @@ class _ReportScreenState extends State<ReportScreen> {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
+                curve: Curves.easeOutCubic,
                 decoration: BoxDecoration(
-                  color: !_isCategoryMode
-                      ? (isDark ? const Color(0xFF2C2C34) : Colors.white)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: !_isCategoryMode
-                      ? [
-                          BoxShadow(
-                            color: Colors.black
-                                .withOpacity(isDark ? 0.35 : 0.08),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
+                  color: !_isCategoryMode ? activeBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(100),
                 ),
                 child: Center(
                   child: Row(
@@ -2679,22 +2662,18 @@ class _ReportScreenState extends State<ReportScreen> {
                     children: [
                       Icon(
                         CupertinoIcons.chart_bar_square_fill,
-                        size: 15,
-                        color: !_isCategoryMode
-                            ? (isDark ? const Color(0xFF60A5FA) : AppColors.primary)
-                            : (isDark ? Colors.white54 : Colors.black54),
+                        size: 14,
+                        color: !_isCategoryMode ? activeFg : inactiveFg,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Tren Mingguan',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: !_isCategoryMode
                               ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: !_isCategoryMode
-                              ? (isDark ? Colors.white : Colors.black87)
-                              : (isDark ? Colors.white54 : Colors.black54),
+                              : FontWeight.w600,
+                          color: !_isCategoryMode ? activeFg : inactiveFg,
                         ),
                       ),
                     ],
@@ -3242,6 +3221,11 @@ class _ReportScreenState extends State<ReportScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = _getChartColors(isDark);
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return Column(
       children: List.generate(categoryEntries.length, (i) {
@@ -3250,35 +3234,21 @@ class _ReportScreenState extends State<ReportScreen> {
         final color = colors[i % colors.length];
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
             color: isDark
-                ? Colors.white.withOpacity(0.04)
-                : Colors.black.withOpacity(0.02),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withOpacity(0.06)
-                  : Colors.black.withOpacity(0.04),
-            ),
+                ? AppColors.surfaceVariantDark.withOpacity(0.45)
+                : const Color(0xFFF4F4F5),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: 0.8),
           ),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(isDark ? 0.22 : 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Icon(
-                    TransactionCategory.getIconForCategory(e.key),
-                    color: color,
-                    size: 18,
-                  ),
-                ),
+              Icon(
+                TransactionCategory.getIconForCategory(e.key),
+                color: color,
+                size: 20,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -3292,8 +3262,8 @@ class _ReportScreenState extends State<ReportScreen> {
                           e.key,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.w600,
+                            color: textPrimary,
                           ),
                         ),
                         Text(
@@ -3301,21 +3271,22 @@ class _ReportScreenState extends State<ReportScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white54 : Colors.black54,
+                            color: textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(100),
                       child: LinearProgressIndicator(
                         value: percentage,
                         backgroundColor: isDark
-                            ? Colors.white.withOpacity(0.08)
-                            : Colors.black.withOpacity(0.05),
+                            ? AppColors.surfaceDark
+                            : const Color(0xFFE4E4E7),
                         valueColor: AlwaysStoppedAnimation<Color>(color),
-                        minHeight: 6,
+                        minHeight: 5,
                       ),
                     ),
                   ],
@@ -3328,8 +3299,9 @@ class _ReportScreenState extends State<ReportScreen> {
                   CurrencyFormatter.formatCurrency(e.value),
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : Colors.black87,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
