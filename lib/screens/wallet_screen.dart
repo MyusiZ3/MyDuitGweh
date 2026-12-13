@@ -16,6 +16,7 @@ import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../l10n/app_strings.dart';
 import '../utils/debouncer.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
@@ -309,6 +310,9 @@ class WalletScreenState extends State<WalletScreen>
                     ),
                   ),
             border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
             contentPadding: const EdgeInsets.symmetric(vertical: 10),
           ),
         ),
@@ -380,7 +384,7 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'Gagal memuat dompet: ${snapshot.error}',
+                        'wallet_err_load'.trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -428,7 +432,7 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'Gagal memuat dompet bersama: ${snapshot.error}',
+                        'wallet_err_load_shared'.trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -475,7 +479,7 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'Gagal memuat hutang: ${snapshot.error}',
+                        'wallet_err_load_debt'.trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -518,7 +522,7 @@ class WalletScreenState extends State<WalletScreen>
         child: _buildEmptyState(
           titleKey: isColab ? 'colab_empty_title' : 'wallet_empty_title',
           msgKey: isColab ? 'colab_empty_msg' : 'wallet_empty_msg',
-          btnText: 'Buat Dompet',
+          btnText: 'wallet_btn_create'.tr,
           icon: CupertinoIcons.creditcard,
           onPressed: _showCreateWalletDialog,
         ),
@@ -547,7 +551,7 @@ class WalletScreenState extends State<WalletScreen>
   void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
       Function(WalletModel) onPicked) {
     if (wallets.isEmpty) {
-      UIHelper.showInfoSnackBar(context, 'Belum ada dompet tersedia.');
+      UIHelper.showInfoSnackBar(context, 'wallet_no_wallet_available'.tr);
       return;
     }
     _showWalletPickerDialog(
@@ -569,7 +573,8 @@ class WalletScreenState extends State<WalletScreen>
         TextEditingController(text: debt.totalAmount.toStringAsFixed(0));
     DateTime? selectedDate = debt.dueDate;
     bool isSaving = false;
-    final String typeLabel = debt.isUtang ? 'Hutang' : 'Piutang';
+    final String typeLabel =
+        debt.isUtang ? 'debt_label_payable'.tr : 'debt_label_receivable'.tr;
 
     showModalBottomSheet(
       context: context,
@@ -579,15 +584,22 @@ class WalletScreenState extends State<WalletScreen>
         builder: (sbCtx, setModalState) {
           final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
           final backgroundColor =
-              isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
-          final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue = isDark ? Colors.white : AppColors.primary;
+              isDark ? const Color(0xFF141416) : Colors.white;
+          final sectionColor =
+              isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF4F4F5);
+          final borderColor =
+              isDark ? AppColors.borderDark : AppColors.borderLight;
+          final primaryAccent =
+              isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
           return Container(
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(
+                top: BorderSide(color: borderColor),
+              ),
             ),
             padding: EdgeInsets.only(
               bottom: MediaQuery.of(sbCtx).viewInsets.bottom +
@@ -602,10 +614,10 @@ class WalletScreenState extends State<WalletScreen>
                 Center(
                   child: Container(
                     width: 36,
-                    height: 5,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2.5),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
@@ -616,8 +628,8 @@ class WalletScreenState extends State<WalletScreen>
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.black12,
-                        width: 0.5,
+                        color: borderColor,
+                        width: 0.7,
                       ),
                     ),
                   ),
@@ -627,19 +639,19 @@ class WalletScreenState extends State<WalletScreen>
                       TextButton(
                         onPressed: () => Navigator.pop(sbCtx),
                         child: Text(
-                          'Batal',
+                          'common_cancel'.tr,
                           style: TextStyle(
-                            color: primaryBlue,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w400,
+                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                       Text(
-                        'Ubah $typeLabel',
+                        'debt_edit_title'.trParams({'type': typeLabel}),
                         style: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       TextButton(
@@ -651,7 +663,7 @@ class WalletScreenState extends State<WalletScreen>
                                 if (newAmount == null ||
                                     titleController.text.isEmpty) {
                                   UIHelper.showErrorSnackBar(
-                                      sbCtx, 'Lengkapi data terlebih dahulu.');
+                                      sbCtx, 'debt_fill_first'.tr);
                                   return;
                                 }
 
@@ -665,26 +677,29 @@ class WalletScreenState extends State<WalletScreen>
                                     dueDate: selectedDate,
                                   );
                                   if (sbCtx.mounted) {
-                                    UIHelper.showSuccessSnackBar(sbCtx,
-                                        'Berhasil memperbarui $typeLabel');
+                                    UIHelper.showSuccessSnackBar(
+                                      sbCtx,
+                                      'debt_updated'
+                                          .trParams({'type': typeLabel}),
+                                    );
                                     Navigator.pop(sbCtx);
                                   }
                                 } catch (e) {
                                   if (sbCtx.mounted) {
                                     setModalState(() => isSaving = false);
                                     UIHelper.showErrorSnackBar(
-                                        sbCtx, 'Gagal: $e');
+                                        sbCtx, '${'common_failed'.tr}: $e');
                                   }
                                 }
                               },
                         child: isSaving
                             ? const CupertinoActivityIndicator()
                             : Text(
-                                'Simpan',
+                                'common_save'.tr,
                                 style: TextStyle(
-                                  color: primaryBlue,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
+                                  color: primaryAccent,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                       ),
@@ -698,100 +713,124 @@ class WalletScreenState extends State<WalletScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'RINCIAN $typeLabel',
+                          'debt_details_section'
+                              .trParams({'type': typeLabel.toUpperCase()}),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w400,
-                            letterSpacing: 0.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: Column(
                             children: [
                               // Title
                               Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 4),
+                                    horizontal: 14, vertical: 4),
                                 child: TextField(
                                   controller: titleController,
                                   textCapitalization: TextCapitalization.words,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimary,
+                                  ),
                                   decoration: InputDecoration(
-                                    hintText: 'Keterangan / Label',
-                                    prefixIcon: Icon(CupertinoIcons.pencil,
-                                        size: 20,
-                                        color: primaryBlue.withOpacity(0.7)),
+                                    hintText: 'debt_note_hint'.tr,
+                                    hintStyle: TextStyle(
+                                      fontSize: 14.5,
+                                      color: isDark
+                                          ? Colors.white38
+                                          : Colors.black38,
+                                    ),
+                                    prefixIcon: Icon(
+                                      CupertinoIcons.pencil,
+                                      size: 18,
+                                      color: isDark
+                                          ? Colors.white54
+                                          : Colors.black45,
+                                    ),
                                     border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
                                   ),
                                 ),
                               ),
                               Divider(
                                   height: 1,
-                                  indent: 52,
-                                  color:
-                                      isDark ? Colors.white10 : Colors.black12),
+                                  indent: 48,
+                                  color: borderColor),
                               // Amount
                               Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 4),
+                                    horizontal: 14, vertical: 4),
                                 child: TextField(
                                   controller: amountController,
                                   keyboardType: TextInputType.number,
                                   inputFormatters: [
                                     FilteringTextInputFormatter.digitsOnly
                                   ],
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimary,
+                                  ),
                                   decoration: InputDecoration(
                                     hintText: '0',
                                     prefixIcon: Padding(
                                       padding: const EdgeInsets.only(
                                           left: 12, right: 8),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(CupertinoIcons.creditcard,
-                                              size: 20,
-                                              color:
-                                                  primaryBlue.withOpacity(0.7)),
-                                          const SizedBox(width: 8),
-                                          Text('Rp ',
-                                              style: TextStyle(
-                                                  color: primaryBlue,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 16)),
-                                        ],
+                                      child: Text(
+                                        'Rp',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? Colors.white54
+                                              : Colors.black54,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                        ),
                                       ),
                                     ),
                                     prefixIconConstraints: const BoxConstraints(
                                         minWidth: 0, minHeight: 0),
                                     border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         Text(
-                          'TENGGAT WAKTU (OPSIONAL)',
+                          'debt_due_section'.tr,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w400,
-                            letterSpacing: 0.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: ListTile(
                             onTap: () async {
@@ -805,8 +844,8 @@ class WalletScreenState extends State<WalletScreen>
                                     data: isDark
                                         ? ThemeData.dark().copyWith(
                                             colorScheme: ColorScheme.dark(
-                                              primary: primaryBlue,
-                                              onPrimary: Colors.white,
+                                              primary: primaryAccent,
+                                              onPrimary: AppColors.textOnPastel,
                                               surface: backgroundColor,
                                               onSurface: Colors.white,
                                             ),
@@ -815,7 +854,7 @@ class WalletScreenState extends State<WalletScreen>
                                           )
                                         : ThemeData.light().copyWith(
                                             colorScheme: ColorScheme.light(
-                                              primary: primaryBlue,
+                                              primary: primaryAccent,
                                               onPrimary: Colors.white,
                                               surface: Colors.white,
                                               onSurface: Colors.black,
@@ -829,13 +868,16 @@ class WalletScreenState extends State<WalletScreen>
                                 setModalState(() => selectedDate = picked);
                               }
                             },
-                            leading: Icon(CupertinoIcons.calendar,
-                                size: 20, color: primaryBlue.withOpacity(0.7)),
+                            leading: Icon(
+                              CupertinoIcons.calendar,
+                              size: 18,
+                              color: isDark ? Colors.white54 : Colors.black45,
+                            ),
                             title: Text(
                               selectedDate != null
                                   ? DateFormat('dd MMMM yyyy')
                                       .format(selectedDate!)
-                                  : 'Pilih Tanggal',
+                                  : 'debt_pick_date'.tr,
                               style: const TextStyle(fontSize: 15),
                             ),
                             trailing: Icon(CupertinoIcons.chevron_right,
@@ -1208,11 +1250,11 @@ class WalletScreenState extends State<WalletScreen>
                             Text(
                               wallet.isDebt
                                   ? (wallet.debtType == 'payable'
-                                      ? 'Hutang (Saya Ngutang)'
-                                      : 'Piutang (Saya Minjamin)')
+                                      ? 'wallet_subtitle_payable'.tr
+                                      : 'wallet_subtitle_receivable'.tr)
                                   : wallet.isColab
-                                      ? 'Dompet Bersama'
-                                      : 'Dompet Pribadi',
+                                      ? 'wallet_subtitle_shared'.tr
+                                      : 'wallet_subtitle_personal'.tr,
                               style: TextStyle(
                                   color: wallet.isDebt
                                       ? AppColors.warning
@@ -1253,8 +1295,8 @@ class WalletScreenState extends State<WalletScreen>
                                 _firestoreService.deleteWallet(wallet.id);
                                 if (!context.mounted) return;
                                 Navigator.of(context).pop(); // Close sheet
-                                UIHelper.showInfoSnackBar(context,
-                                    'Dompet akan dihapus setelah online');
+                                UIHelper.showInfoSnackBar(
+                                    context, 'wallet_del_offline'.tr);
                                 return;
                               }
 
@@ -1269,12 +1311,12 @@ class WalletScreenState extends State<WalletScreen>
                                 if (!context.mounted) return;
                                 Navigator.of(context).pop(); // Close sheet
                                 UIHelper.showSuccessSnackBar(
-                                    context, 'Dompet berhasil dihapus');
+                                    context, 'wallet_del_success'.tr);
                               } catch (e) {
                                 if (context.mounted) {
                                   Navigator.of(context).pop();
-                                  UIHelper.showInfoSnackBar(context,
-                                      'Proses hapus tertunda koneksi.');
+                                  UIHelper.showInfoSnackBar(
+                                      context, 'wallet_del_slow'.tr);
                                 }
                               }
                             }
@@ -1291,46 +1333,46 @@ class WalletScreenState extends State<WalletScreen>
                               if (!context.mounted) return;
                               Navigator.of(context).pop(); // Close sheet
                               UIHelper.showSuccessSnackBar(
-                                  context, 'Berhasil keluar dari dompet.');
+                                  context, 'wallet_leave_success'.tr);
                             }
                           }
                         },
                         itemBuilder: (context) => [
                           if (wallet.owner == _uid || !wallet.isColab) ...[
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'rename',
                               child: Row(
                                 children: [
-                                  Icon(CupertinoIcons.pencil, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('Ubah Nama'),
+                                  const Icon(CupertinoIcons.pencil, size: 20),
+                                  const SizedBox(width: 12),
+                                  Text('wallet_menu_rename'.tr),
                                 ],
                               ),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
                               child: Row(
                                 children: [
-                                  Icon(CupertinoIcons.trash,
+                                  const Icon(CupertinoIcons.trash,
                                       size: 20, color: AppColors.expense),
-                                  SizedBox(width: 12),
-                                  Text('Hapus Dompet',
-                                      style:
-                                          TextStyle(color: AppColors.expense)),
+                                  const SizedBox(width: 12),
+                                  Text('wallet_menu_delete'.tr,
+                                      style: const TextStyle(
+                                          color: AppColors.expense)),
                                 ],
                               ),
                             ),
                           ] else ...[
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'leave',
                               child: Row(
                                 children: [
-                                  Icon(CupertinoIcons.square_arrow_right,
+                                  const Icon(CupertinoIcons.square_arrow_right,
                                       size: 20, color: AppColors.expense),
-                                  SizedBox(width: 12),
-                                  Text('Keluar dari Dompet',
-                                      style:
-                                          TextStyle(color: AppColors.expense)),
+                                  const SizedBox(width: 12),
+                                  Text('wallet_menu_leave'.tr,
+                                      style: const TextStyle(
+                                          color: AppColors.expense)),
                                 ],
                               ),
                             ),
@@ -1363,7 +1405,7 @@ class WalletScreenState extends State<WalletScreen>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('KODE UNDANGAN',
+                            Text('wallet_invite_code_label'.tr,
                                 style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -1389,7 +1431,7 @@ class WalletScreenState extends State<WalletScreen>
                             Clipboard.setData(
                                 ClipboardData(text: wallet.inviteCode ?? ''));
                             UIHelper.showSuccessSnackBar(
-                                context, 'Kode disalin ke clipboard!');
+                                context, 'wallet_invite_copied'.tr);
                           },
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
@@ -1422,7 +1464,7 @@ class WalletScreenState extends State<WalletScreen>
                                         ? Colors.black
                                         : Colors.white),
                                 const SizedBox(width: 8),
-                                Text('Undang',
+                                Text('wallet_invite_btn'.tr,
                                     style: TextStyle(
                                         color: Theme.of(context).brightness ==
                                                 Brightness.dark
@@ -1443,7 +1485,7 @@ class WalletScreenState extends State<WalletScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('ANGGOTA',
+                        Text('wallet_members_label'.tr,
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -1456,7 +1498,7 @@ class WalletScreenState extends State<WalletScreen>
                                     _firestoreService.getUserInfo(memberUid),
                                 builder: (context, snapshot) {
                                   final name = snapshot.data?['displayName'] ??
-                                      'Memuat...';
+                                      'wallet_member_loading'.tr;
                                   final isOwner = memberUid == wallet.owner;
                                   final isMe = memberUid == _uid;
 
@@ -1488,7 +1530,10 @@ class WalletScreenState extends State<WalletScreen>
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Text(
-                                            isMe ? '$name (Anda)' : name,
+                                            isMe
+                                                ? 'wallet_member_you'
+                                                    .trParams({'name': name})
+                                                : name,
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: isMe
@@ -1536,9 +1581,9 @@ class WalletScreenState extends State<WalletScreen>
                                               final confirm = await UIHelper
                                                   .showConfirmDialog(
                                                 context: context,
-                                                title: 'Keluarkan Member?',
-                                                message:
-                                                    'Apakah Anda yakin ingin mengeluarkan $name dari dompet ini?',
+                                                title: 'wallet_kick_title'.tr,
+                                                message: 'wallet_kick_msg'
+                                                    .trParams({'name': name}),
                                               );
                                               if (confirm == true) {
                                                 await _firestoreService
@@ -1563,7 +1608,8 @@ class WalletScreenState extends State<WalletScreen>
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               child: Text(
-                                'Lihat semua (${wallet.members.length})',
+                                'wallet_members_see_all'.trParams(
+                                    {'count': '${wallet.members.length}'}),
                                 style: const TextStyle(
                                   color: AppColors.primary,
                                   fontWeight: FontWeight.bold,
@@ -1611,8 +1657,8 @@ class WalletScreenState extends State<WalletScreen>
                             const SizedBox(width: 8),
                             Text(
                               wallet.debtType == 'payable'
-                                  ? 'SAYA NGUTANG'
-                                  : 'SAYA MINJAMIN',
+                                  ? 'wallet_debt_badge_payable'.tr
+                                  : 'wallet_debt_badge_receivable'.tr,
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
@@ -1651,7 +1697,7 @@ class WalletScreenState extends State<WalletScreen>
                                   Text(
                                     wallet.debtorName?.isNotEmpty == true
                                         ? wallet.debtorName!
-                                        : 'Tidak disebutkan',
+                                        : 'wallet_not_specified'.tr,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -1687,10 +1733,9 @@ class WalletScreenState extends State<WalletScreen>
                       }
                       final txns = snapshot.data!;
                       if (txns.isEmpty) {
-                        return const EmptyStateWidget(
-                          title: 'Belum Ada Transaksi',
-                          subtitle:
-                              'Transaksi pada dompet ini akan muncul di sini secara otomatis.',
+                        return EmptyStateWidget(
+                          title: 'wallet_tx_empty_title'.tr,
+                          subtitle: 'wallet_tx_empty_sub'.tr,
                           icon: CupertinoIcons.doc_plaintext,
                           paddingVertical: 32,
                         );
@@ -1769,7 +1814,7 @@ class WalletScreenState extends State<WalletScreen>
                                               if (!context.mounted) return;
                                               UIHelper.showSuccessSnackBar(
                                                   context,
-                                                  'Transaksi berhasil dihapus');
+                                                  'wallet_tx_deleted'.tr);
                                             }
                                           },
                                           child: ExpandableTransactionTile(
@@ -1855,7 +1900,7 @@ class WalletScreenState extends State<WalletScreen>
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Semua Anggota',
+                  'wallet_members_all'.tr,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -1874,8 +1919,8 @@ class WalletScreenState extends State<WalletScreen>
                     return FutureBuilder<Map<String, dynamic>?>(
                       future: _firestoreService.getUserInfo(memberUid),
                       builder: (context, snapshot) {
-                        final name =
-                            snapshot.data?['displayName'] ?? 'Memuat...';
+                        final name = snapshot.data?['displayName'] ??
+                            'wallet_member_loading'.tr;
                         final isOwner = memberUid == wallet.owner;
                         final isMe = memberUid == _uid;
 
@@ -1902,7 +1947,10 @@ class WalletScreenState extends State<WalletScreen>
                             const SizedBox(width: 14),
                             Expanded(
                               child: Text(
-                                isMe ? '$name (Anda)' : name,
+                                isMe
+                                    ? 'wallet_member_you'
+                                        .trParams({'name': name})
+                                    : name,
                                 style: const TextStyle(
                                     fontSize: 15, fontWeight: FontWeight.w600),
                               ),
@@ -1954,9 +2002,13 @@ class WalletScreenState extends State<WalletScreen>
         builder: (sbCtx, setModalState) {
           final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
           final backgroundColor =
-              isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
-          final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue = isDark ? Colors.white : AppColors.primary;
+              isDark ? const Color(0xFF141416) : Colors.white;
+          final sectionColor =
+              isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF4F4F5);
+          final borderColor =
+              isDark ? AppColors.borderDark : AppColors.borderLight;
+          final primaryAccent =
+              isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
           return Container(
             padding: EdgeInsets.only(
@@ -1968,34 +2020,35 @@ class WalletScreenState extends State<WalletScreen>
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: borderColor)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // iOS Drag Handle
+                // Drag Handle
                 const SizedBox(height: 10),
                 Center(
                   child: Container(
                     width: 36,
-                    height: 5,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2.5),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
 
-                // iOS Action Bar
+                // Action Bar
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.black12,
-                        width: 0.5,
+                        color: borderColor,
+                        width: 0.7,
                       ),
                     ),
                   ),
@@ -2005,19 +2058,19 @@ class WalletScreenState extends State<WalletScreen>
                       TextButton(
                         onPressed: () => Navigator.pop(sbCtx),
                         child: Text(
-                          'Batal',
+                          'common_cancel'.tr,
                           style: TextStyle(
-                            color: primaryBlue,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w400,
+                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
-                      const Text(
-                        'Ubah Nama',
-                        style: TextStyle(
+                      Text(
+                        'wallet_rename_title'.tr,
+                        style: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       TextButton(
@@ -2032,8 +2085,8 @@ class WalletScreenState extends State<WalletScreen>
                               if (!mounted) return;
                               Navigator.of(context).pop(); // Pop dialog
                               Navigator.of(context).pop(); // Pop details sheet
-                              UIHelper.showInfoSnackBar(context,
-                                  'Nama dompet akan berubah setelah online');
+                              UIHelper.showInfoSnackBar(
+                                  context, 'wallet_rename_offline'.tr);
                               return;
                             }
 
@@ -2048,18 +2101,24 @@ class WalletScreenState extends State<WalletScreen>
                               if (!mounted) return;
                               Navigator.of(context).pop(); // Pop dialog
                               Navigator.of(context).pop(); // Pop details sheet
-                              UIHelper.showSuccessSnackBar(context,
-                                  'Nama dompet berhasil diubah ke "${nameController.text}"!');
+                              UIHelper.showSuccessSnackBar(
+                                context,
+                                'wallet_rename_success'
+                                    .trParams({'name': nameController.text}),
+                              );
                             } catch (e) {
                               if (mounted) {
                                 if (e is TimeoutException) {
                                   Navigator.of(context).pop();
                                   Navigator.of(context).pop();
-                                  UIHelper.showInfoSnackBar(context,
-                                      'Perubahan nama tertunda koneksi.');
+                                  UIHelper.showInfoSnackBar(
+                                      context, 'wallet_rename_slow'.tr);
                                 } else {
                                   UIHelper.showErrorSnackBar(
-                                      context, 'Gagal mengubah nama: $e');
+                                    context,
+                                    'wallet_rename_failed'
+                                        .trParams({'error': '$e'}),
+                                  );
                                 }
                               }
                             }
@@ -2068,11 +2127,11 @@ class WalletScreenState extends State<WalletScreen>
                           }
                         },
                         child: Text(
-                          'Simpan',
+                          'common_save'.tr,
                           style: TextStyle(
-                            color: primaryBlue,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
+                            color: primaryAccent,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -2083,36 +2142,45 @@ class WalletScreenState extends State<WalletScreen>
                 // Content
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: const EdgeInsets.all(20.0),
                     child: Column(
                       children: [
                         Container(
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: TextField(
                             controller: nameController,
                             textCapitalization: TextCapitalization.words,
                             autofocus: true,
                             style: TextStyle(
-                              fontSize: 17,
-                              color: isDark ? Colors.white : Colors.black,
+                              fontSize: 16,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : AppColors.textPrimary,
                             ),
                             decoration: InputDecoration(
-                              hintText: 'Nama Dompet',
+                              hintText: 'wallet_rename_hint'.tr,
+                              hintStyle: TextStyle(
+                                color: isDark ? Colors.white38 : Colors.black38,
+                              ),
                               prefixIcon: Icon(
                                 CupertinoIcons.pencil,
                                 color: isDark ? Colors.white54 : Colors.black45,
-                                size: 20,
+                                size: 18,
                               ),
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
                               contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 12),
+                                  horizontal: 14, vertical: 14),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
                       ],
                     ),
                   ),
@@ -2150,7 +2218,7 @@ class WalletScreenState extends State<WalletScreen>
         child: _buildEmptyState(
           titleKey: 'debt_empty_title',
           msgKey: 'debt_empty_msg',
-          btnText: 'Buat Hutang',
+          btnText: 'wallet_btn_create_debt'.tr,
           icon: CupertinoIcons.creditcard,
           onPressed: _showCreateWalletDialog,
         ),
@@ -2183,8 +2251,12 @@ class WalletScreenState extends State<WalletScreen>
   void _showPayDebtModal(DebtModel debt) {
     final remaining = debt.totalAmount - debt.paidAmount;
     if (remaining <= 0) {
+      final typeLabel =
+          debt.isUtang ? 'debt_label_payable'.tr : 'debt_label_receivable'.tr;
       UIHelper.showInfoSnackBar(
-          context, '${debt.isUtang ? 'Hutang' : 'Piutang'} ini sudah lunas!');
+        context,
+        'debt_already_paid'.trParams({'type': typeLabel}),
+      );
       return;
     }
     UIHelper.showPremiumBottomSheet(
@@ -2240,7 +2312,8 @@ class WalletScreenState extends State<WalletScreen>
                       padding:
                           const EdgeInsets.only(top: 80, left: 24, right: 24),
                       child: Text(
-                        'Gagal memuat tagihan: ${snapshot.error}',
+                        'wallet_err_load_sub'
+                            .trParams({'error': '${snapshot.error}'}),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.red, fontSize: 14),
                       ),
@@ -2302,7 +2375,10 @@ class WalletScreenState extends State<WalletScreen>
   void _showPaySubscriptionDialog(SubscriptionModel sub) {
     final now = DateTime.now();
     final currentMonthStr = DateFormat('yyyy-MM').format(now);
-    final monthNameStr = DateFormat('MMMM yyyy', 'id').format(now);
+    final monthNameStr = DateFormat(
+      'MMMM yyyy',
+      ToneManager.isEnglish ? 'en' : 'id',
+    ).format(now);
 
     final amountController =
         TextEditingController(text: sub.amount.toInt().toString());
@@ -2355,16 +2431,16 @@ class WalletScreenState extends State<WalletScreen>
                         const Icon(CupertinoIcons.creditcard,
                             size: 48, color: Colors.grey),
                         const SizedBox(height: 16),
-                        const Text(
-                          'Kamu belum membuat dompet.\nSilakan buat dompet terlebih dahulu untuk membayar tagihan.',
+                        Text(
+                          'sub_pay_no_wallet'.tr,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey),
+                          style: const TextStyle(color: Colors.grey),
                         ),
                         const SizedBox(height: 16),
                         CupertinoButton(
                           color: primaryBlue,
                           onPressed: () => Navigator.pop(modalCtx),
-                          child: const Text('Tutup'),
+                          child: Text('common_close'.tr),
                         ),
                       ],
                     ),
@@ -2414,7 +2490,7 @@ class WalletScreenState extends State<WalletScreen>
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Bayar Tagihan',
+                        'sub_pay_title'.tr,
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -2423,7 +2499,10 @@ class WalletScreenState extends State<WalletScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Konfirmasi pembayaran untuk ${sub.name} bulan $monthNameStr',
+                        'sub_pay_confirm_sub'.trParams({
+                          'name': sub.name,
+                          'month': monthNameStr,
+                        }),
                         style: TextStyle(
                           fontSize: 14,
                           color: isDark ? Colors.white54 : Colors.black54,
@@ -2434,18 +2513,23 @@ class WalletScreenState extends State<WalletScreen>
                       // Input Nominal
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
+                            horizontal: 16, vertical: 10),
                         decoration: BoxDecoration(
                           color: sectionColor,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight,
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Nominal Bayar (Rp)',
+                              'sub_pay_amount_label'.tr,
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.w500,
                                 color: isDark
                                     ? Colors.white70
@@ -2457,15 +2541,21 @@ class WalletScreenState extends State<WalletScreen>
                               child: TextField(
                                 controller: amountController,
                                 keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
                                 textAlign: TextAlign.end,
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.expense,
                                 ),
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   border: InputBorder.none,
-                                  hintText: 'Nominal',
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  filled: false,
+                                  hintText: 'sub_pay_amount_hint'.tr,
                                   contentPadding: EdgeInsets.zero,
                                 ),
                               ),
@@ -2476,7 +2566,7 @@ class WalletScreenState extends State<WalletScreen>
                       const SizedBox(height: 16),
 
                       Text(
-                        'BAYAR MENGGUNAKAN',
+                        'sub_pay_using'.tr,
                         style: TextStyle(
                           fontSize: 11,
                           color: isDark ? Colors.white54 : Colors.black54,
@@ -2543,7 +2633,11 @@ class WalletScreenState extends State<WalletScreen>
                                             ),
                                           ),
                                           Text(
-                                            'Saldo: ${CurrencyFormatter.formatCurrency(activeWallet.balance)}',
+                                            'sub_pay_balance'.trParams({
+                                              'amount': CurrencyFormatter
+                                                  .formatCurrency(
+                                                      activeWallet.balance),
+                                            }),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -2586,12 +2680,15 @@ class WalletScreenState extends State<WalletScreen>
                                 .replaceAll(RegExp(r'[^0-9]'), ''));
                             if (customAmt == null || customAmt <= 0) {
                               UIHelper.showErrorSnackBar(
-                                  sbCtx, 'Nominal bayar tidak valid!');
+                                  sbCtx, 'sub_pay_invalid'.tr);
                               return;
                             }
                             if (customAmt > activeWallet.balance) {
-                              UIHelper.showErrorSnackBar(sbCtx,
-                                  'Saldo ${activeWallet.walletName} tidak cukup!');
+                              UIHelper.showErrorSnackBar(
+                                sbCtx,
+                                'sub_pay_insufficient'.trParams(
+                                    {'wallet': activeWallet.walletName}),
+                              );
                               return;
                             }
 
@@ -2612,17 +2709,21 @@ class WalletScreenState extends State<WalletScreen>
 
                               if (!sbCtx.mounted) return;
                               Navigator.pop(modalCtx);
-                              UIHelper.showSuccessSnackBar(context,
-                                  'Pembayaran tagihan ${sub.name} berhasil dicatat!');
+                              UIHelper.showSuccessSnackBar(
+                                context,
+                                'sub_pay_success'.trParams({'name': sub.name}),
+                              );
                             } catch (e) {
                               if (!sbCtx.mounted) return;
                               UIHelper.showErrorSnackBar(
-                                  sbCtx, 'Gagal membayar: $e');
+                                sbCtx,
+                                'sub_pay_failed'.trParams({'error': '$e'}),
+                              );
                             }
                           },
-                          child: const Text(
-                            'Bayar Sekarang',
-                            style: TextStyle(
+                          child: Text(
+                            'sub_pay_now'.tr,
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
@@ -2660,9 +2761,13 @@ class WalletScreenState extends State<WalletScreen>
         builder: (sbCtx, setModalState) {
           final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
           final backgroundColor =
-              isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
-          final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue = isDark ? Colors.white : AppColors.primary;
+              isDark ? const Color(0xFF141416) : Colors.white;
+          final sectionColor =
+              isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF4F4F5);
+          final borderColor =
+              isDark ? AppColors.borderDark : AppColors.borderLight;
+          final primaryAccent =
+              isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
           return Container(
             height: MediaQuery.of(sbCtx).size.height * 0.8,
@@ -2677,7 +2782,8 @@ class WalletScreenState extends State<WalletScreen>
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: borderColor)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2685,10 +2791,10 @@ class WalletScreenState extends State<WalletScreen>
                 Center(
                   child: Container(
                     width: 36,
-                    height: 5,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2.5),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
@@ -2699,19 +2805,19 @@ class WalletScreenState extends State<WalletScreen>
                     TextButton(
                       onPressed: () => Navigator.pop(sbCtx),
                       child: Text(
-                        'Batal',
+                        'common_cancel'.tr,
                         style: TextStyle(
-                          color: primaryBlue,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w400,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                    const Text(
-                      'Tagihan Baru',
-                      style: TextStyle(
+                    Text(
+                      'sub_new_title'.tr,
+                      style: const TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     TextButton(
@@ -2719,8 +2825,7 @@ class WalletScreenState extends State<WalletScreen>
                         if (nameController.text.isEmpty ||
                             amountController.text.isEmpty ||
                             selectedWalletId == null) {
-                          UIHelper.showErrorSnackBar(
-                              sbCtx, 'Lengkapi semua data tagihan!');
+                          UIHelper.showErrorSnackBar(sbCtx, 'sub_fill_all'.tr);
                           return;
                         }
 
@@ -2729,7 +2834,7 @@ class WalletScreenState extends State<WalletScreen>
                             0;
                         if (amount <= 0) {
                           UIHelper.showErrorSnackBar(
-                              sbCtx, 'Jumlah nominal tidak valid!');
+                              sbCtx, 'sub_invalid_amount'.tr);
                           return;
                         }
 
@@ -2746,20 +2851,24 @@ class WalletScreenState extends State<WalletScreen>
                           if (!sbCtx.mounted) return;
                           Navigator.pop(sbCtx);
                           if (!mounted) return;
-                          UIHelper.showSuccessSnackBar(context,
-                              'Berhasil menambahkan tagihan "${nameController.text}"!');
+                          UIHelper.showSuccessSnackBar(
+                            context,
+                            'sub_added'
+                                .trParams({'name': nameController.text}),
+                          );
                         } catch (e) {
                           if (sbCtx.mounted) {
-                            UIHelper.showErrorSnackBar(sbCtx, 'Gagal: $e');
+                            UIHelper.showErrorSnackBar(
+                                sbCtx, '${'common_failed'.tr}: $e');
                           }
                         }
                       },
                       child: Text(
-                        'Simpan',
+                        'common_save'.tr,
                         style: TextStyle(
-                          color: primaryBlue,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          color: primaryAccent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -2772,74 +2881,127 @@ class WalletScreenState extends State<WalletScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'NAMA TAGIHAN',
+                          'sub_name_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: TextField(
                             controller: nameController,
                             style: TextStyle(
-                                color: isDark ? Colors.white : Colors.black),
-                            decoration: const InputDecoration(
-                              hintText: 'Misal: Netflix, Listrik, Kosan',
+                              fontSize: 15,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : AppColors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'sub_name_hint'.tr,
+                              hintStyle: TextStyle(
+                                fontSize: 14.5,
+                                color: isDark ? Colors.white38 : Colors.black38,
+                              ),
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 14),
                             ),
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'NOMINAL TAGIHAN (Rp)',
+                          'sub_amount_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
-                          child: TextField(
-                            controller: amountController,
-                            keyboardType: TextInputType.number,
-                            style: TextStyle(
-                                color: isDark ? Colors.white : Colors.black),
-                            decoration: const InputDecoration(
-                              hintText: 'Nominal bulanan',
-                              border: InputBorder.none,
-                            ),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Rp',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black54,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: amountController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimary,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: 'sub_amount_hint'.tr,
+                                    hintStyle: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w400,
+                                      color: isDark
+                                          ? Colors.white38
+                                          : Colors.black38,
+                                    ),
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(vertical: 14),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'KATEGORI TAGIHAN',
+                          'sub_cat_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.05)
-                                : Colors.black.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(10),
+                            color: sectionColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: borderColor, width: 0.8),
                           ),
                           child: Row(
                             children:
@@ -2855,32 +3017,24 @@ class WalletScreenState extends State<WalletScreen>
                                     decoration: BoxDecoration(
                                       color: isSelected
                                           ? (isDark
-                                              ? const Color(0xFF636366)
-                                              : Colors.white)
+                                              ? Colors.white
+                                              : AppColors.textPrimary)
                                           : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(7),
-                                      boxShadow: isSelected
-                                          ? [
-                                              BoxShadow(
-                                                color: Colors.black
-                                                    .withOpacity(0.1),
-                                                blurRadius: 1,
-                                                offset: const Offset(0, 1),
-                                              )
-                                            ]
-                                          : null,
+                                      borderRadius: BorderRadius.circular(9),
                                     ),
                                     child: Text(
-                                      cat,
+                                      cat.trCategory,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
                                         fontSize: 13,
                                         color: isSelected
                                             ? (isDark
-                                                ? Colors.white
-                                                : Colors.black)
-                                            : Colors.grey,
+                                                ? AppColors.textOnPastel
+                                                : Colors.white)
+                                            : (isDark
+                                                ? Colors.white54
+                                                : Colors.black54),
                                       ),
                                     ),
                                   ),
@@ -2891,27 +3045,29 @@ class WalletScreenState extends State<WalletScreen>
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'TANGGAL JATUH TEMPO (1 - 31)',
+                          'sub_due_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
+                              horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: Row(
                             children: [
                               Text(
-                                'Jatuh tempo: Tanggal $dueDay',
+                                'sub_due_label'.trParams({'day': '$dueDay'}),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
+                                    fontWeight: FontWeight.w600, fontSize: 14),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -2920,6 +3076,7 @@ class WalletScreenState extends State<WalletScreen>
                                   min: 1,
                                   max: 31,
                                   divisions: 30,
+                                  activeColor: primaryAccent,
                                   label: dueDay.toString(),
                                   onChanged: (val) {
                                     setModalState(() {
@@ -2933,11 +3090,12 @@ class WalletScreenState extends State<WalletScreen>
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'DOMPET DEFAULT',
+                          'sub_default_wallet'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -2947,8 +3105,8 @@ class WalletScreenState extends State<WalletScreen>
                           builder: (context, snapshot) {
                             final wallets = snapshot.data ?? [];
                             if (wallets.isEmpty) {
-                              return const Center(
-                                  child: Text('Belum ada dompet'));
+                              return Center(
+                                  child: Text('sub_no_wallet'.tr));
                             }
                             selectedWalletId ??= wallets.first.id;
 
@@ -2972,21 +3130,26 @@ class WalletScreenState extends State<WalletScreen>
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 12),
+                                    horizontal: 14, vertical: 14),
                                 decoration: BoxDecoration(
                                   color: sectionColor,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border:
+                                      Border.all(color: borderColor, width: 0.9),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(CupertinoIcons.creditcard,
-                                        color: primaryBlue, size: 20),
+                                        color: isDark
+                                            ? Colors.white70
+                                            : AppColors.textPrimary,
+                                        size: 19),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
                                         activeWallet.walletName,
                                         style: const TextStyle(
-                                            fontWeight: FontWeight.bold),
+                                            fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                     Text(
@@ -2998,7 +3161,7 @@ class WalletScreenState extends State<WalletScreen>
                                     ),
                                     const SizedBox(width: 8),
                                     const Icon(CupertinoIcons.chevron_right,
-                                        size: 16, color: Colors.grey),
+                                        size: 15, color: Colors.grey),
                                   ],
                                 ),
                               ),
@@ -3039,9 +3202,13 @@ class WalletScreenState extends State<WalletScreen>
         builder: (sbCtx, setModalState) {
           final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
           final backgroundColor =
-              isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
-          final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue = isDark ? Colors.white : AppColors.primary;
+              isDark ? const Color(0xFF141416) : Colors.white;
+          final sectionColor =
+              isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF4F4F5);
+          final borderColor =
+              isDark ? AppColors.borderDark : AppColors.borderLight;
+          final primaryAccent =
+              isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
           return Container(
             height: MediaQuery.of(sbCtx).size.height * 0.8,
@@ -3056,7 +3223,8 @@ class WalletScreenState extends State<WalletScreen>
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: borderColor)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3064,10 +3232,10 @@ class WalletScreenState extends State<WalletScreen>
                 Center(
                   child: Container(
                     width: 36,
-                    height: 5,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2.5),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
@@ -3078,19 +3246,19 @@ class WalletScreenState extends State<WalletScreen>
                     TextButton(
                       onPressed: () => Navigator.pop(sbCtx),
                       child: Text(
-                        'Batal',
+                        'common_cancel'.tr,
                         style: TextStyle(
-                          color: primaryBlue,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w400,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                    const Text(
-                      'Edit Tagihan',
-                      style: TextStyle(
+                    Text(
+                      'sub_edit_title'.tr,
+                      style: const TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     TextButton(
@@ -3098,8 +3266,7 @@ class WalletScreenState extends State<WalletScreen>
                         if (nameController.text.isEmpty ||
                             amountController.text.isEmpty ||
                             selectedWalletId == null) {
-                          UIHelper.showErrorSnackBar(
-                              sbCtx, 'Lengkapi semua data tagihan!');
+                          UIHelper.showErrorSnackBar(sbCtx, 'sub_fill_all'.tr);
                           return;
                         }
 
@@ -3108,7 +3275,7 @@ class WalletScreenState extends State<WalletScreen>
                             0;
                         if (amount <= 0) {
                           UIHelper.showErrorSnackBar(
-                              sbCtx, 'Jumlah nominal tidak valid!');
+                              sbCtx, 'sub_invalid_amount'.tr);
                           return;
                         }
 
@@ -3127,20 +3294,22 @@ class WalletScreenState extends State<WalletScreen>
                           Navigator.pop(sbCtx);
                           if (!mounted) return;
                           UIHelper.showSuccessSnackBar(
-                              context, 'Berhasil memperbarui tagihan!');
+                              context, 'sub_updated'.tr);
                         } catch (e) {
                           if (sbCtx.mounted) {
                             UIHelper.showErrorSnackBar(
-                                sbCtx, 'Gagal memperbarui: $e');
+                              sbCtx,
+                              'sub_update_failed'.trParams({'error': '$e'}),
+                            );
                           }
                         }
                       },
                       child: Text(
-                        'Simpan',
+                        'common_save'.tr,
                         style: TextStyle(
-                          color: primaryBlue,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          color: primaryAccent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -3153,74 +3322,127 @@ class WalletScreenState extends State<WalletScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'NAMA TAGIHAN',
+                          'sub_name_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: TextField(
                             controller: nameController,
                             style: TextStyle(
-                                color: isDark ? Colors.white : Colors.black),
-                            decoration: const InputDecoration(
-                              hintText: 'Misal: Netflix, Listrik, Kosan',
+                              fontSize: 15,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : AppColors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'sub_name_hint'.tr,
+                              hintStyle: TextStyle(
+                                fontSize: 14.5,
+                                color: isDark ? Colors.white38 : Colors.black38,
+                              ),
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 14),
                             ),
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'NOMINAL TAGIHAN (Rp)',
+                          'sub_amount_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
-                          child: TextField(
-                            controller: amountController,
-                            keyboardType: TextInputType.number,
-                            style: TextStyle(
-                                color: isDark ? Colors.white : Colors.black),
-                            decoration: const InputDecoration(
-                              hintText: 'Nominal bulanan',
-                              border: InputBorder.none,
-                            ),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Rp',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black54,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: amountController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimary,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: 'sub_amount_hint'.tr,
+                                    hintStyle: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w400,
+                                      color: isDark
+                                          ? Colors.white38
+                                          : Colors.black38,
+                                    ),
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(vertical: 14),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'KATEGORI TAGIHAN',
+                          'sub_cat_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.05)
-                                : Colors.black.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(10),
+                            color: sectionColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: borderColor, width: 0.8),
                           ),
                           child: Row(
                             children:
@@ -3236,32 +3458,24 @@ class WalletScreenState extends State<WalletScreen>
                                     decoration: BoxDecoration(
                                       color: isSelected
                                           ? (isDark
-                                              ? const Color(0xFF636366)
-                                              : Colors.white)
+                                              ? Colors.white
+                                              : AppColors.textPrimary)
                                           : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(7),
-                                      boxShadow: isSelected
-                                          ? [
-                                              BoxShadow(
-                                                color: Colors.black
-                                                    .withOpacity(0.1),
-                                                blurRadius: 1,
-                                                offset: const Offset(0, 1),
-                                              )
-                                            ]
-                                          : null,
+                                      borderRadius: BorderRadius.circular(9),
                                     ),
                                     child: Text(
-                                      cat,
+                                      cat.trCategory,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
                                         fontSize: 13,
                                         color: isSelected
                                             ? (isDark
-                                                ? Colors.white
-                                                : Colors.black)
-                                            : Colors.grey,
+                                                ? AppColors.textOnPastel
+                                                : Colors.white)
+                                            : (isDark
+                                                ? Colors.white54
+                                                : Colors.black54),
                                       ),
                                     ),
                                   ),
@@ -3272,27 +3486,29 @@ class WalletScreenState extends State<WalletScreen>
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'TANGGAL JATUH TEMPO (1 - 31)',
+                          'sub_due_section'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
+                              horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
                             color: sectionColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor, width: 0.9),
                           ),
                           child: Row(
                             children: [
                               Text(
-                                'Jatuh tempo: Tanggal $dueDay',
+                                'sub_due_label'.trParams({'day': '$dueDay'}),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
+                                    fontWeight: FontWeight.w600, fontSize: 14),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -3301,6 +3517,7 @@ class WalletScreenState extends State<WalletScreen>
                                   min: 1,
                                   max: 31,
                                   divisions: 30,
+                                  activeColor: primaryAccent,
                                   label: dueDay.toString(),
                                   onChanged: (val) {
                                     setModalState(() {
@@ -3314,11 +3531,12 @@ class WalletScreenState extends State<WalletScreen>
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'DOMPET DEFAULT',
+                          'sub_default_wallet'.tr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: isDark ? Colors.white54 : Colors.black54,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -3328,8 +3546,8 @@ class WalletScreenState extends State<WalletScreen>
                           builder: (context, snapshot) {
                             final wallets = snapshot.data ?? [];
                             if (wallets.isEmpty) {
-                              return const Center(
-                                  child: Text('Belum ada dompet'));
+                              return Center(
+                                  child: Text('sub_no_wallet'.tr));
                             }
                             selectedWalletId ??= wallets.first.id;
 
@@ -3353,21 +3571,26 @@ class WalletScreenState extends State<WalletScreen>
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 12),
+                                    horizontal: 14, vertical: 14),
                                 decoration: BoxDecoration(
                                   color: sectionColor,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border:
+                                      Border.all(color: borderColor, width: 0.9),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(CupertinoIcons.creditcard,
-                                        color: primaryBlue, size: 20),
+                                        color: isDark
+                                            ? Colors.white70
+                                            : AppColors.textPrimary,
+                                        size: 19),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
                                         activeWallet.walletName,
                                         style: const TextStyle(
-                                            fontWeight: FontWeight.bold),
+                                            fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                     Text(
@@ -3379,7 +3602,7 @@ class WalletScreenState extends State<WalletScreen>
                                     ),
                                     const SizedBox(width: 8),
                                     const Icon(CupertinoIcons.chevron_right,
-                                        size: 16, color: Colors.grey),
+                                        size: 15, color: Colors.grey),
                                   ],
                                 ),
                               ),
@@ -3409,7 +3632,7 @@ class WalletScreenState extends State<WalletScreen>
       if (parts.length == 2) {
         final year = parts[0];
         final monthInt = int.tryParse(parts[1]) ?? 1;
-        const monthNames = [
+        const monthNamesId = [
           'Januari',
           'Februari',
           'Maret',
@@ -3423,6 +3646,21 @@ class WalletScreenState extends State<WalletScreen>
           'November',
           'Desember'
         ];
+        const monthNamesEn = [
+          'January',
+          'February',
+          'March',
+          'April',
+          'May',
+          'June',
+          'July',
+          'August',
+          'September',
+          'October',
+          'November',
+          'December'
+        ];
+        final monthNames = ToneManager.isEnglish ? monthNamesEn : monthNamesId;
         if (monthInt >= 1 && monthInt <= 12) {
           return '${monthNames[monthInt - 1]} $year';
         }
@@ -3537,25 +3775,26 @@ class WalletScreenState extends State<WalletScreen>
                           }
                         },
                         itemBuilder: (context) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'edit',
                             child: Row(
                               children: [
-                                Icon(CupertinoIcons.pencil, size: 18),
-                                SizedBox(width: 12),
-                                Text('Ubah Detail'),
+                                const Icon(CupertinoIcons.pencil, size: 18),
+                                const SizedBox(width: 12),
+                                Text('sub_menu_edit'.tr),
                               ],
                             ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'delete',
                             child: Row(
                               children: [
-                                Icon(CupertinoIcons.trash,
+                                const Icon(CupertinoIcons.trash,
                                     size: 18, color: AppColors.expense),
-                                SizedBox(width: 12),
-                                Text('Hapus Tagihan',
-                                    style: TextStyle(color: AppColors.expense)),
+                                const SizedBox(width: 12),
+                                Text('sub_menu_delete'.tr,
+                                    style: const TextStyle(
+                                        color: AppColors.expense)),
                               ],
                             ),
                           ),
@@ -3581,7 +3820,7 @@ class WalletScreenState extends State<WalletScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Nominal Tagihan',
+                              'sub_detail_amount'.tr,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: isDark
@@ -3614,7 +3853,7 @@ class WalletScreenState extends State<WalletScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Jatuh Tempo',
+                              'sub_detail_due'.tr,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: isDark
@@ -3624,7 +3863,8 @@ class WalletScreenState extends State<WalletScreen>
                               ),
                             ),
                             Text(
-                              'Setiap Tanggal ${activeSub.dueDay}',
+                              'sub_detail_every_day'
+                                  .trParams({'day': '${activeSub.dueDay}'}),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -3646,7 +3886,7 @@ class WalletScreenState extends State<WalletScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Kategori',
+                              'sub_detail_category'.tr,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: isDark
@@ -3665,7 +3905,7 @@ class WalletScreenState extends State<WalletScreen>
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                activeSub.category,
+                                activeSub.category.trCategory,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -3692,7 +3932,7 @@ class WalletScreenState extends State<WalletScreen>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Riwayat Pembayaran',
+                        'sub_history_title'.tr,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
@@ -3756,7 +3996,7 @@ class WalletScreenState extends State<WalletScreen>
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  'Belum ada riwayat pembayaran',
+                                  'sub_history_empty'.tr,
                                   style: TextStyle(
                                       color: Theme.of(modalCtx).hintColor),
                                 ),
@@ -3814,7 +4054,9 @@ class WalletScreenState extends State<WalletScreen>
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Pembayaran ${_formatPaidMonth(m)}',
+                                          'sub_history_paid_month'.trParams({
+                                            'month': _formatPaidMonth(m),
+                                          }),
                                           style: TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 14,
@@ -3825,7 +4067,7 @@ class WalletScreenState extends State<WalletScreen>
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          'Terbayar',
+                                          'sub_history_paid_badge'.tr,
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w500,
@@ -3893,11 +4135,11 @@ class WalletScreenState extends State<WalletScreen>
     showCupertinoDialog(
       context: context,
       builder: (dialogCtx) => CupertinoAlertDialog(
-        title: const Text('Hapus Tagihan'),
-        content: Text('Apakah kamu yakin ingin menghapus tagihan ${sub.name}?'),
+        title: Text('sub_del_title'.tr),
+        content: Text('sub_del_msg'.trParams({'name': sub.name})),
         actions: [
           CupertinoDialogAction(
-            child: const Text('Batal'),
+            child: Text('common_cancel'.tr),
             onPressed: () => Navigator.pop(dialogCtx),
           ),
           CupertinoDialogAction(
@@ -3908,15 +4150,17 @@ class WalletScreenState extends State<WalletScreen>
                 if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 if (!mounted) return;
                 Navigator.pop(context);
-                UIHelper.showSuccessSnackBar(
-                    context, 'Berhasil menghapus tagihan!');
+                UIHelper.showSuccessSnackBar(context, 'sub_del_success'.tr);
               } catch (e) {
                 if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 if (!mounted) return;
-                UIHelper.showErrorSnackBar(context, 'Gagal menghapus: $e');
+                UIHelper.showErrorSnackBar(
+                  context,
+                  'sub_del_failed'.trParams({'error': '$e'}),
+                );
               }
             },
-            child: const Text('Hapus'),
+            child: Text('common_delete'.tr),
           ),
         ],
       ),
@@ -3927,14 +4171,11 @@ class WalletScreenState extends State<WalletScreen>
     showCupertinoDialog(
       context: context,
       builder: (dialogCtx) => CupertinoAlertDialog(
-        title: const Text('Batalkan Pembayaran?'),
-        content: Text(
-          'Apakah kamu yakin ingin membatalkan pembayaran untuk bulan $monthStr?\n\n'
-          'Sistem akan menghapus transaksi pengeluaran terkait dan mengembalikan saldo dompet Anda secara otomatis.',
-        ),
+        title: Text('sub_rollback_title'.tr),
+        content: Text('sub_rollback_msg'.trParams({'month': monthStr})),
         actions: [
           CupertinoDialogAction(
-            child: const Text('Batal'),
+            child: Text('common_cancel'.tr),
             onPressed: () => Navigator.pop(dialogCtx),
           ),
           CupertinoDialogAction(
@@ -3946,7 +4187,7 @@ class WalletScreenState extends State<WalletScreen>
 
               try {
                 UIHelper.showLoadingDialog(context,
-                    message: 'Membatalkan pembayaran...');
+                    message: 'sub_rollback_loading'.tr);
                 await _subscriptionService.rollbackSubscriptionPayment(
                   userId: _uid,
                   subscription: sub,
@@ -3954,16 +4195,20 @@ class WalletScreenState extends State<WalletScreen>
                 );
                 if (!mounted) return;
                 Navigator.pop(context); // Close loading
-                UIHelper.showSuccessSnackBar(context,
-                    'Pembayaran bulan $monthStr berhasil dibatalkan dan saldo dikembalikan!');
+                UIHelper.showSuccessSnackBar(
+                  context,
+                  'sub_rollback_success'.trParams({'month': monthStr}),
+                );
               } catch (e) {
                 if (!mounted) return;
                 Navigator.pop(context); // Close loading
                 UIHelper.showErrorSnackBar(
-                    context, 'Gagal membatalkan pembayaran: $e');
+                  context,
+                  'sub_rollback_failed'.trParams({'error': '$e'}),
+                );
               }
             },
-            child: const Text('Ya, Batalkan'),
+            child: Text('sub_rollback_confirm'.tr),
           ),
         ],
       ),
@@ -3975,8 +4220,9 @@ class WalletScreenState extends State<WalletScreen>
     required List<WalletModel> wallets,
     required String? currentSelectedId,
     required ValueChanged<String> onSelected,
-    String title = 'Pilih Dompet',
+    String? title,
   }) {
+    final resolvedTitle = title ?? 'wallet_pick_title'.tr;
     String searchQuery = '';
 
     showModalBottomSheet(
@@ -4015,7 +4261,7 @@ class WalletScreenState extends State<WalletScreen>
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  title,
+                  resolvedTitle,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -4028,7 +4274,7 @@ class WalletScreenState extends State<WalletScreen>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: CupertinoSearchTextField(
-                    placeholder: 'Cari dompet...',
+                    placeholder: 'wallet_pick_search'.tr,
                     style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF1C1C1E)),
                     onChanged: (val) {

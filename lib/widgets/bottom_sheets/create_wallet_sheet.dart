@@ -13,6 +13,7 @@ import '../../models/wallet_model.dart';
 import '../../utils/ui_helper.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
+import '../../l10n/app_strings.dart';
 
 /// Public helper function to open Create Wallet Modal Overlay directly from anywhere
 void showCreateWalletSheet(BuildContext context) {
@@ -105,7 +106,7 @@ void showCreateWalletSheet(BuildContext context) {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
-                        'Batal',
+                        'common_cancel'.tr,
                         style: TextStyle(
                           color: isDark ? Colors.white60 : Colors.black54,
                           fontSize: 16,
@@ -113,9 +114,9 @@ void showCreateWalletSheet(BuildContext context) {
                         ),
                       ),
                     ),
-                    const Text(
-                      'Dompet Baru',
-                      style: TextStyle(
+                    Text(
+                      'wallet_new_title'.tr,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
@@ -133,7 +134,7 @@ void showCreateWalletSheet(BuildContext context) {
                                 debtorNameController.text.isEmpty) {
                               if (!sbCtx.mounted) return;
                               UIHelper.showErrorSnackBar(
-                                  sbCtx, 'Lengkapi semua field hutang!');
+                                  sbCtx, 'wallet_debt_fill_all'.tr);
                               return;
                             }
                             final amount =
@@ -142,8 +143,8 @@ void showCreateWalletSheet(BuildContext context) {
 
                             if (!isOnline) {
                               if (!sbCtx.mounted) return;
-                              UIHelper.showInfoSnackBar(sbCtx,
-                                  'Penambahan hutang butuh koneksi internet');
+                              UIHelper.showInfoSnackBar(
+                                  sbCtx, 'wallet_debt_offline'.tr);
                               return;
                             }
 
@@ -167,11 +168,13 @@ void showCreateWalletSheet(BuildContext context) {
                               if (!sbCtx.mounted) return;
                               Navigator.pop(sbCtx);
                               UIHelper.showSuccessSnackBar(
-                                  sbCtx, 'Berhasil mencatat $debtTitle!');
+                                sbCtx,
+                                'wallet_debt_added'.trParams({'title': debtTitle}),
+                              );
                             } catch (e) {
                               if (sbCtx.mounted) {
                                 UIHelper.showErrorSnackBar(
-                                    sbCtx, 'Gagal: $e');
+                                    sbCtx, '${'common_failed'.tr}: $e');
                               }
                             }
                             return;
@@ -192,7 +195,7 @@ void showCreateWalletSheet(BuildContext context) {
                             if (!sbCtx.mounted) return;
                             Navigator.pop(sbCtx);
                             UIHelper.showInfoSnackBar(
-                                sbCtx, 'Dompet dibuat offline');
+                                sbCtx, 'wallet_created_offline'.tr);
                             return;
                           }
 
@@ -206,17 +209,20 @@ void showCreateWalletSheet(BuildContext context) {
                                 );
                             if (!sbCtx.mounted) return;
                             Navigator.pop(sbCtx);
-                            UIHelper.showSuccessSnackBar(sbCtx,
-                                'Dompet "${nameController.text}" berhasil dibuat!');
+                            UIHelper.showSuccessSnackBar(
+                              sbCtx,
+                              'wallet_created_success'
+                                  .trParams({'name': nameController.text}),
+                            );
                           } catch (e) {
                             if (sbCtx.mounted) {
                               if (e is TimeoutException) {
                                 Navigator.pop(sbCtx);
-                                UIHelper.showInfoSnackBar(sbCtx,
-                                    'Koneksi lambat, dompet akan muncul saat tersambung.');
+                                UIHelper.showInfoSnackBar(
+                                    sbCtx, 'wallet_created_slow'.tr);
                               } else {
                                 UIHelper.showErrorSnackBar(
-                                    sbCtx, 'Gagal: $e');
+                                    sbCtx, '${'common_failed'.tr}: $e');
                               }
                             }
                           }
@@ -228,7 +234,7 @@ void showCreateWalletSheet(BuildContext context) {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
-                        'Simpan',
+                        'common_save'.tr,
                         style: TextStyle(
                           color: primaryAccent,
                           fontSize: 16,
@@ -252,7 +258,7 @@ void showCreateWalletSheet(BuildContext context) {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 6),
                         child: Text(
-                          'TIPE DOMPET',
+                          'wallet_type_section'.tr,
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? Colors.white38 : Colors.black45,
@@ -278,21 +284,21 @@ void showCreateWalletSheet(BuildContext context) {
                                 sbCtx,
                                 setModalState,
                                 'personal',
-                                'Pribadi',
+                                'wallet_type_personal'.tr,
                                 selectedType,
                                 (v) => selectedType = v),
                             _buildIOSTypeOption(
                                 sbCtx,
                                 setModalState,
                                 'colab',
-                                'Bersama',
+                                'wallet_type_shared'.tr,
                                 selectedType,
                                 (v) => selectedType = v),
                             _buildIOSTypeOption(
                                 sbCtx,
                                 setModalState,
                                 'debt',
-                                'Hutang',
+                                'wallet_type_debt'.tr,
                                 selectedType,
                                 (v) => selectedType = v),
                           ],
@@ -306,7 +312,7 @@ void showCreateWalletSheet(BuildContext context) {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 6),
                         child: Text(
-                          'INFORMASI UTAMA',
+                          'wallet_main_info'.tr,
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? Colors.white38 : Colors.black45,
@@ -350,23 +356,26 @@ void showCreateWalletSheet(BuildContext context) {
                                           color: isDark ? Colors.white : Colors.black87,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: 'Nama Teman / Pihak Lain',
+                                          hintText: 'wallet_debt_friend_hint'.tr,
                                           hintStyle: TextStyle(
                                               fontSize: 15,
                                               color: isDark
                                                   ? Colors.white38
                                                   : Colors.black38),
                                           border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          filled: false,
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                                         ),
                                         onChanged: (val) {
                                           setModalState(() {
                                             if (val.isNotEmpty) {
                                               nameController.text =
                                                   debtType == 'payable'
-                                                      ? 'Hutang ke $val'
-                                                      : 'Piutang $val';
+                                                      ? 'wallet_debt_prefix_payable'.trParams({'name': val})
+                                                      : 'wallet_debt_prefix_receivable'.trParams({'name': val});
                                             } else {
                                               nameController.text = '';
                                             }
@@ -408,8 +417,8 @@ void showCreateWalletSheet(BuildContext context) {
                                               nameController
                                                   .text = debtType ==
                                                       'payable'
-                                                  ? 'Hutang ke ${contact.displayName}'
-                                                  : 'Piutang ${contact.displayName}';
+                                                  ? 'wallet_debt_prefix_payable'.trParams({'name': contact.displayName})
+                                                  : 'wallet_debt_prefix_receivable'.trParams({'name': contact.displayName});
                                             });
                                           });
                                         }
@@ -446,15 +455,18 @@ void showCreateWalletSheet(BuildContext context) {
                                           color: isDark ? Colors.white : Colors.black87,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: 'Nomor HP (Opsional)',
+                                          hintText: 'wallet_debt_phone_hint'.tr,
                                           hintStyle: TextStyle(
                                               fontSize: 15,
                                               color: isDark
                                                   ? Colors.white38
                                                   : Colors.black38),
                                           border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          filled: false,
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                                         ),
                                       ),
                                     ),
@@ -466,11 +478,11 @@ void showCreateWalletSheet(BuildContext context) {
                                   indent: 62,
                                   color: borderColor),
                               _buildIOSRadioTile(sbCtx, setModalState,
-                                  'Saya Berhutang', 'payable', debtType, (v) {
+                                  'wallet_debt_payable'.tr, 'payable', debtType, (v) {
                                 debtType = v;
                                 if (debtorNameController.text.isNotEmpty) {
                                   nameController.text =
-                                      'Hutang ke ${debtorNameController.text}';
+                                      'wallet_debt_prefix_payable'.trParams({'name': debtorNameController.text});
                                 }
                               }),
                               Divider(
@@ -480,13 +492,13 @@ void showCreateWalletSheet(BuildContext context) {
                               _buildIOSRadioTile(
                                   sbCtx,
                                   setModalState,
-                                  'Saya Meminjamkan',
+                                  'wallet_debt_receivable'.tr,
                                   'receivable',
                                   debtType, (v) {
                                 debtType = v;
                                 if (debtorNameController.text.isNotEmpty) {
                                   nameController.text =
-                                      'Piutang ${debtorNameController.text}';
+                                      'wallet_debt_prefix_receivable'.trParams({'name': debtorNameController.text});
                                 }
                               }),
                               Divider(
@@ -528,18 +540,21 @@ void showCreateWalletSheet(BuildContext context) {
                                       ),
                                       decoration: InputDecoration(
                                         hintText: selectedType == 'colab'
-                                            ? 'Nama kelompok/tujuan'
+                                            ? 'wallet_name_hint_colab'.tr
                                             : selectedType == 'debt'
-                                                ? 'Label Catatan (Misal: Hutang Budi)'
-                                                : 'Nama dompet (misal: Jajan)',
+                                                ? 'wallet_name_hint_debt'.tr
+                                                : 'wallet_name_hint_personal'.tr,
                                         hintStyle: TextStyle(
                                             fontSize: 15,
                                             color: isDark
                                                 ? Colors.white38
                                                 : Colors.black38),
                                         border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                                       ),
                                     ),
                                   ),
@@ -556,7 +571,7 @@ void showCreateWalletSheet(BuildContext context) {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 6),
                           child: Text(
-                            'NOMINAL & SUMBER DANA',
+                            'wallet_debt_amount_section'.tr,
                             style: TextStyle(
                               fontSize: 12,
                               color: isDark ? Colors.white38 : Colors.black45,
@@ -608,8 +623,11 @@ void showCreateWalletSheet(BuildContext context) {
                                             color: isDark ? Colors.white38 : Colors.black38,
                                           ),
                                           border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          filled: false,
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                                         ),
                                       ),
                                     ),
@@ -654,10 +672,10 @@ void showCreateWalletSheet(BuildContext context) {
                                     ),
                                     title: Text(
                                       wallets.isEmpty
-                                          ? 'Belum ada dompet tersedia'
+                                          ? 'wallet_no_wallet_available'.tr
                                           : (selectedWallet != null
                                               ? selectedWallet.walletName
-                                              : 'Pilih Dompet Sumber/Tujuan'),
+                                              : 'wallet_pick_source'.tr),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -698,25 +716,27 @@ void showCreateWalletSheet(BuildContext context) {
                           },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                            child: Text.rich(
-                              TextSpan(
-                                text: 'Punya kode undangan? ',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: isDark ? Colors.white60 : Colors.black54,
-                                ),
-                                children: const [
-                                  TextSpan(
-                                    text: 'Gabung Dompet',
-                                    style: TextStyle(
-                                      color: Color(0xFF60A5FA),
-                                      fontWeight: FontWeight.bold,
-                                      decoration: TextDecoration.underline,
-                                    ),
+                              child: Text.rich(
+                                TextSpan(
+                                  text: 'wallet_have_invite_code'.tr,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: isDark ? Colors.white60 : Colors.black54,
                                   ),
-                                ],
+                                  children: [
+                                    TextSpan(
+                                      text: 'wallet_join_action'.tr,
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.pastelLime
+                                            : AppColors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
                           ),
                         ),
                       ),
@@ -759,7 +779,7 @@ void showJoinWalletSheet(BuildContext context) {
         final backgroundColor =
             isDark ? const Color(0xFF18181B) : const Color(0xFFF2F2F7);
         final sectionColor = isDark ? const Color(0xFF27272A) : Colors.white;
-        const primaryBlue = Color(0xFF60A5FA);
+        final primaryAccent = isDark ? AppColors.pastelLime : AppColors.textPrimary;
 
         final safeBottom = MediaQuery.of(sbCtx).padding.bottom;
         return Container(
@@ -805,19 +825,19 @@ void showJoinWalletSheet(BuildContext context) {
                     TextButton(
                       onPressed: () => Navigator.pop(sbCtx),
                       child: Text(
-                        'Batal',
+                        'common_cancel'.tr,
                         style: TextStyle(
-                          color: primaryBlue,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w400,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                    const Text(
-                      'Gabung Dompet',
-                      style: TextStyle(
+                    Text(
+                      'wallet_join_action'.tr,
+                      style: const TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     TextButton(
@@ -826,7 +846,7 @@ void showJoinWalletSheet(BuildContext context) {
                           : () async {
                               if (codeController.text.length < 6) {
                                 UIHelper.showErrorSnackBar(
-                                    sbCtx, 'Kode harus 6 digit ya!');
+                                    sbCtx, 'wallet_join_code_6'.tr);
                                 return;
                               }
                               setModalState(() => isChecking = true);
@@ -838,17 +858,20 @@ void showJoinWalletSheet(BuildContext context) {
                                 if (!sbCtx.mounted) return;
                                 if (success) {
                                   Navigator.pop(sbCtx);
-                                  UIHelper.showSuccessSnackBar(sbCtx,
-                                      'Berhasil bergabung! Selamat berkolaborasi');
+                                  UIHelper.showSuccessSnackBar(
+                                      sbCtx, 'wallet_join_success'.tr);
                                 } else {
-                                  UIHelper.showErrorSnackBar(sbCtx,
-                                      'Kode tidak valid atau kamu sudah bergabung');
+                                  UIHelper.showErrorSnackBar(
+                                      sbCtx, 'wallet_join_invalid'.tr);
                                   setModalState(() => isChecking = false);
                                 }
                               } catch (e) {
                                 if (sbCtx.mounted) {
                                   UIHelper.showErrorSnackBar(
-                                      sbCtx, 'Gagal bergabung: $e');
+                                    sbCtx,
+                                    'wallet_join_failed'
+                                        .trParams({'error': '$e'}),
+                                  );
                                   setModalState(() => isChecking = false);
                                 }
                               }
@@ -860,11 +883,11 @@ void showJoinWalletSheet(BuildContext context) {
                               child:
                                   CircularProgressIndicator(strokeWidth: 2))
                           : Text(
-                              'Gabung',
+                              'wallet_join_btn'.tr,
                               style: TextStyle(
-                                color: primaryBlue,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
+                                color: primaryAccent,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                     ),
@@ -879,18 +902,20 @@ void showJoinWalletSheet(BuildContext context) {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: primaryBlue.withOpacity(0.1),
+                          color: isDark
+                              ? Colors.white.withOpacity(0.06)
+                              : Colors.black.withOpacity(0.05),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           CupertinoIcons.person_badge_plus,
-                          color: primaryBlue,
-                          size: 40,
+                          color: primaryAccent,
+                          size: 36,
                         ),
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Masukkan Kode Undangan',
+                        'wallet_join_enter_code'.tr,
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w600,
@@ -899,7 +924,7 @@ void showJoinWalletSheet(BuildContext context) {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Minta temanmu untuk membagikan kode undangan dari pengaturan dompet mereka.',
+                        'wallet_join_enter_desc'.tr,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
@@ -910,7 +935,12 @@ void showJoinWalletSheet(BuildContext context) {
                       Container(
                         decoration: BoxDecoration(
                           color: sectionColor,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight,
+                          ),
                         ),
                         child: TextField(
                           controller: codeController,
@@ -923,7 +953,7 @@ void showJoinWalletSheet(BuildContext context) {
                             letterSpacing: 8,
                             color: isDark ? Colors.white : Colors.black,
                           ),
-                          cursorColor: primaryBlue,
+                          cursorColor: primaryAccent,
                           decoration: InputDecoration(
                             hintText: '• • • • • •',
                             counterText: '',
@@ -933,6 +963,9 @@ void showJoinWalletSheet(BuildContext context) {
                               letterSpacing: 8,
                             ),
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
                             contentPadding:
                                 const EdgeInsets.symmetric(vertical: 16),
                           ),
@@ -1066,7 +1099,7 @@ void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
               ),
               const SizedBox(height: 16),
               Text(
-                'Pilih Dompet',
+                'wallet_pick_title'.tr,
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
@@ -1077,7 +1110,7 @@ void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: CupertinoSearchTextField(
-                  placeholder: 'Cari dompet...',
+                  placeholder: 'wallet_pick_search'.tr,
                   style: TextStyle(
                       color: isDark ? Colors.white : const Color(0xFF1C1C1E)),
                   onChanged: (val) {
@@ -1101,7 +1134,7 @@ void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'Dompet tidak ditemukan',
+                              'wallet_pick_not_found'.tr,
                               style: TextStyle(
                                 color: isDark ? Colors.white38 : Colors.black38,
                                 fontSize: 15,
@@ -1224,10 +1257,10 @@ void _showContactPicker(BuildContext context, List<Contact> contacts,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Pilih Kontak',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text('wallet_pick_contact'.tr,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           ),
           Expanded(
             child: ListView.builder(
@@ -1239,8 +1272,9 @@ void _showContactPicker(BuildContext context, List<Contact> contacts,
               itemCount: contacts.length,
               itemBuilder: (ctx, i) {
                 final c = contacts[i];
-                final phone =
-                    c.phones.isNotEmpty ? c.phones.first.number : 'Tidak ada nomor';
+                final phone = c.phones.isNotEmpty
+                    ? c.phones.first.number
+                    : 'wallet_no_phone'.tr;
 
                 return ListTile(
                   leading: CircleAvatar(
