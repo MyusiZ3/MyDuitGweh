@@ -195,7 +195,7 @@ if (-not $SkipGitPush) {
     Write-Host "[INFO] Melewati auto-commit & git push (-SkipGitPush)." -ForegroundColor Gray
 }
 
-# 7. Buat GitHub Release dan Upload File APK & BIN
+# 7. Buat GitHub Release dan Upload 1 File APK Bernama Versi (3x lebih cepat)
 Write-Host "--- Membuat GitHub Release (v$versionName) ---" -ForegroundColor Yellow
 
 $ghCmd = Get-Command gh -ErrorAction SilentlyContinue
@@ -207,19 +207,14 @@ if ($ghCmd) {
     $ghPath = $null
 }
 
-$binSource = "build\app\outputs\flutter-apk\app.bin"
-if (Test-Path $apkSource) {
-    Copy-Item -Path $apkSource -Destination $binSource -Force
-}
-
 $notes = "Auto Deploy Release v$versionName`n- Build executed on $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n- MyDuitGweh Smart Financial Manager"
 
 if ($ghPath -and (Test-Path $ghPath)) {
     Write-Host "Menghapus tag lama (jika ada) via GitHub CLI..." -ForegroundColor Gray
     & $ghPath release delete "v$versionName" --cleanup-tag --yes 2>$null
 
-    Write-Host "Mengunggah APK ($namedApkName, app-release.apk) dan BIN ke GitHub Releases..." -ForegroundColor Cyan
-    & $ghPath release create "v$versionName" $apkSource $namedApkPath $binSource --title "MyDuitGweh v$versionName" --notes $notes
+    Write-Host "Mengunggah APK ($namedApkName) ke GitHub Releases..." -ForegroundColor Cyan
+    & $ghPath release create "v$versionName" $namedApkPath --title "MyDuitGweh v$versionName" --notes $notes
 
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] Membuat GitHub Release Gagal!" -ForegroundColor Red
@@ -234,5 +229,4 @@ Write-Host "`n[OK] Selesai! Rilis MyDuitGweh v$versionName telah diproses." -For
 Write-Host "Link Firebase Hosting : https://myduitgweh.web.app" -ForegroundColor Cyan
 Write-Host "Link GitHub Pages     : https://myusiz3.github.io/MyDuitGweh/" -ForegroundColor Cyan
 Write-Host "Link Download APK     : https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$versionName/$namedApkName" -ForegroundColor Cyan
-Write-Host "Link APK Kompatibel   : https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$versionName/app-release.apk" -ForegroundColor Cyan
 Write-Host "Note: Jangan lupa update di Firestore (Collection: app_config -> Document: global -> latestVersion) jika diperlukan." -ForegroundColor Gray
