@@ -323,8 +323,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   FirebaseAuth.instance.currentUser?.photoURL !=
                                           null
                                       ? DecorationImage(
-                                          image: NetworkImage(FirebaseAuth
-                                              .instance.currentUser!.photoURL!),
+                                          image: ResizeImage(
+                                            NetworkImage(FirebaseAuth.instance
+                                                .currentUser!.photoURL!),
+                                            width: 240,
+                                          ),
                                           fit: BoxFit.cover,
                                         )
                                       : null,

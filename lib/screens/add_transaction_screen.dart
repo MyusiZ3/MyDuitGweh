@@ -38,6 +38,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   Timer? _debounceTimer;
+  StreamSubscription<List<WalletModel>>? _walletsSub;
 
   String _selectedType = 'expense';
   String? _selectedCategory;
@@ -106,7 +107,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     } catch (_) {}
 
-    _firestoreService.getWalletsStream(_uid).listen((wallets) {
+    _walletsSub?.cancel();
+    _walletsSub = _firestoreService.getWalletsStream(_uid).listen((wallets) {
       if (mounted) {
         // Sort wallets based on frequency of usage (most frequently used first)
         wallets.sort((a, b) {
@@ -133,6 +135,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   void dispose() {
+    _walletsSub?.cancel();
     _amountController.dispose();
     _noteController.dispose();
     _debounceTimer?.cancel();
@@ -881,7 +884,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         );
       },
-    );
+    ).whenComplete(() {
+      Future.delayed(
+          const Duration(milliseconds: 400), searchController.dispose);
+    });
   }
 
   void _showWalletPicker({bool isSource = true}) {
@@ -1124,6 +1130,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           ),
         );
       },
-    );
+    ).whenComplete(() {
+      Future.delayed(
+          const Duration(milliseconds: 400), searchController.dispose);
+    });
   }
 }

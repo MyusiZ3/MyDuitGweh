@@ -10,6 +10,7 @@ import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../utils/debouncer.dart';
 import '../widgets/wallet/slidable_delete_tile.dart';
 import '../widgets/notched_section_card.dart';
 import 'wallet_chat_screen.dart';
@@ -25,9 +26,18 @@ class ColabScreenState extends State<ColabScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   final String _uid = FirebaseAuth.instance.currentUser!.uid;
   final TextEditingController _searchController = TextEditingController();
+  final Debouncer _searchDebouncer =
+      Debouncer(delay: const Duration(milliseconds: 250));
+  late final Stream<List<WalletModel>> _colabWalletsStream;
   String _searchQuery = "";
 
   bool _isSearchOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _colabWalletsStream = _firestoreService.getColabWalletsStream(_uid);
+  }
 
   void resetSearch() {
     if (mounted) {
@@ -41,6 +51,7 @@ class ColabScreenState extends State<ColabScreen> {
 
   @override
   void dispose() {
+    _searchDebouncer.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -63,7 +74,7 @@ class ColabScreenState extends State<ColabScreen> {
                 slivers: [
                   const SliverToBoxAdapter(child: SizedBox(height: 12)),
                   StreamBuilder<List<WalletModel>>(
-                    stream: _firestoreService.getColabWalletsStream(_uid),
+                    stream: _colabWalletsStream,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting &&
                           !snapshot.hasData) {
@@ -84,7 +95,9 @@ class ColabScreenState extends State<ColabScreen> {
 
                       final wallets = snapshot.data ?? [];
                       final filteredWallets = wallets.where((w) {
-                        return w.walletName.toLowerCase().contains(_searchQuery);
+                        return w.walletName
+                            .toLowerCase()
+                            .contains(_searchQuery);
                       }).toList();
 
                       if (filteredWallets.isEmpty) {
@@ -234,9 +247,8 @@ class ColabScreenState extends State<ColabScreen> {
 
   Widget _buildSearchBar(BuildContext context, bool isDark) {
     final bg = isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.1)
-        : Colors.black.withOpacity(0.05);
+    final borderColor =
+        isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -254,7 +266,9 @@ class ColabScreenState extends State<ColabScreen> {
             fontSize: 13.5,
             color: isDark ? Colors.white : const Color(0xFF18181B),
           ),
-          onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
+          onChanged: (val) => _searchDebouncer.run(() {
+            if (mounted) setState(() => _searchQuery = val.toLowerCase());
+          }),
           decoration: InputDecoration(
             hintText: 'Cari dompet kolaborasi...',
             hintStyle: TextStyle(
@@ -536,7 +550,9 @@ class ColabScreenState extends State<ColabScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 400), codeController.dispose);
+    });
   }
 }
 
@@ -561,6 +577,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
   bool _showAllMembers = false;
   final Map<String, String> _memberNames = {};
   late Stream<int> _unreadStream;
+  Stream<List<TransactionModel>>? _txStream;
 
   @override
   void initState() {
@@ -570,23 +587,40 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
         .getUnreadCountStream(widget.wallet.id, widget.currentUid);
   }
 
+  @override
+  void didUpdateWidget(covariant _ColabWalletCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.wallet.members.length != widget.wallet.members.length) {
+      _loadMembers();
+    }
+  }
+
   Future<void> _loadMembers() async {
-    for (final uid in widget.wallet.members) {
-      try {
-        final info = await widget.firestoreService.getUserInfo(uid);
-        if (mounted) {
-          setState(() {
-            _memberNames[uid] =
-                info?['displayName'] ?? info?['name'] ?? 'Pengguna';
-          });
+    final missingUids = widget.wallet.members
+        .where((uid) => !_memberNames.containsKey(uid))
+        .toList();
+    if (missingUids.isEmpty) return;
+
+    final results = await Future.wait(
+      missingUids.map((uid) async {
+        try {
+          final info = await widget.firestoreService.getUserInfo(uid);
+          return MapEntry(
+            uid,
+            (info?['displayName'] ?? info?['name'] ?? 'Pengguna').toString(),
+          );
+        } catch (_) {
+          return MapEntry(uid, 'Pengguna');
         }
-      } catch (_) {
-        if (mounted) {
-          setState(() {
-            _memberNames[uid] = 'Pengguna';
-          });
+      }),
+    );
+
+    if (mounted) {
+      setState(() {
+        for (final entry in results) {
+          _memberNames[entry.key] = entry.value;
         }
-      }
+      });
     }
   }
 
@@ -604,11 +638,16 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
               child: InkWell(
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _expanded = !_expanded);
+                  setState(() {
+                    _expanded = !_expanded;
+                    if (_expanded && _txStream == null) {
+                      _txStream = widget.firestoreService
+                          .getTransactionsStream(widget.wallet.id, limit: 20);
+                    }
+                  });
                 },
                 child: Padding(
-                  padding:
-                      const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                   child: Row(
                     children: [
                       StreamBuilder<int>(
@@ -969,9 +1008,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (isOwner) ...[
-                  Icon(CupertinoIcons.star_fill,
-                      size: 10,
-                      color: accentColor),
+                  Icon(CupertinoIcons.star_fill, size: 10, color: accentColor),
                   const SizedBox(width: 5),
                 ],
                 Flexible(
@@ -1026,7 +1063,7 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
               ],
             ),
           );
-        }).toList(),
+        }),
         if (hasMore)
           Material(
             color: Colors.transparent,
@@ -1101,8 +1138,8 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
         ),
         const SizedBox(height: 12),
         StreamBuilder<List<TransactionModel>>(
-          stream:
-              widget.firestoreService.getTransactionsStream(widget.wallet.id),
+          stream: _txStream ??= widget.firestoreService
+              .getTransactionsStream(widget.wallet.id, limit: 20),
           builder: (context, snapshot) {
             if (!snapshot.hasData || snapshot.data!.isEmpty) {
               return Container(
@@ -1175,8 +1212,10 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                         );
                         if (confirmed == true) {
                           await widget.firestoreService.deleteTransaction(txn);
-                          UIHelper.showSuccessSnackBar(
-                              context, 'Transaksi berhasil dihapus');
+                          if (context.mounted) {
+                            UIHelper.showSuccessSnackBar(
+                                context, 'Transaksi berhasil dihapus');
+                          }
                         }
                       },
                       child: Container(
@@ -1262,144 +1301,138 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final accentColor =
-              isDark ? const Color(0xFF38BDF8) : AppColors.primary;
-          final sheetBg =
-              isDark ? const Color(0xFF18181B) : Theme.of(context).cardColor;
-          final inputBg =
-              isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setModalState) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final accentColor =
+            isDark ? const Color(0xFF38BDF8) : AppColors.primary;
+        final sheetBg =
+            isDark ? const Color(0xFF18181B) : Theme.of(context).cardColor;
+        final inputBg =
+            isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5);
 
-          return Container(
-            padding: EdgeInsets.only(
-              left: 24,
-              right: 24,
-              top: 24,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 32,
-            ),
-            decoration: BoxDecoration(
-              color: sheetBg,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(32)),
-            ),
-            child: SingleChildScrollView(
-              padding:
-                  EdgeInsets.only(bottom: MediaQuery.of(ctx).padding.bottom),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white24 : Colors.grey[300],
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(16),
+        return Container(
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 32,
+          ),
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).padding.bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: accentColor.withOpacity(0.12),
-                      shape: BoxShape.circle,
+                      color: isDark ? Colors.white24 : Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    child: Icon(CupertinoIcons.person_add_solid,
-                        color: accentColor, size: 36),
                   ),
-                  const SizedBox(height: 20),
-                  Text('Undang Anggota',
-                      style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: isDark
-                              ? Colors.white
-                              : Theme.of(context).textTheme.titleLarge?.color)),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Masukkan email akun teman yang sudah\nterdaftar di MyDuitGweh.',
-                    textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: accentColor.withOpacity(0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(CupertinoIcons.person_add_solid,
+                      color: accentColor, size: 36),
+                ),
+                const SizedBox(height: 20),
+                Text('Undang Anggota',
                     style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
                         color: isDark
-                            ? Colors.white60
-                            : Theme.of(context).hintColor,
-                        fontSize: 13,
-                        height: 1.5),
+                            ? Colors.white
+                            : Theme.of(context).textTheme.titleLarge?.color)),
+                const SizedBox(height: 8),
+                Text(
+                  'Masukkan email akun teman yang sudah\nterdaftar di MyDuitGweh.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color:
+                          isDark ? Colors.white60 : Theme.of(context).hintColor,
+                      fontSize: 13,
+                      height: 1.5),
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.white : Colors.black87,
                   ),
-                  const SizedBox(height: 24),
-                  TextField(
-                    controller: emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: isDark ? Colors.white : Colors.black87,
+                  decoration: InputDecoration(
+                    hintText: 'contoh@email.com',
+                    hintStyle: TextStyle(
+                      color: isDark ? Colors.white38 : Colors.grey,
                     ),
-                    decoration: InputDecoration(
-                      hintText: 'contoh@email.com',
-                      hintStyle: TextStyle(
-                        color: isDark ? Colors.white38 : Colors.grey,
-                      ),
-                      prefixIcon: Icon(CupertinoIcons.mail, color: accentColor),
-                      filled: true,
-                      fillColor: inputBg,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none),
-                      focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide:
-                              BorderSide(color: accentColor, width: 2)),
-                    ),
+                    prefixIcon: Icon(CupertinoIcons.mail, color: accentColor),
+                    filled: true,
+                    fillColor: inputBg,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: accentColor, width: 2)),
                   ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: isSending
-                          ? null
-                          : () async {
-                              final email = emailController.text.trim();
-                              if (email.isEmpty) {
-                                UIHelper.showErrorSnackBar(
-                                    ctx, 'Email tidak boleh kosong! ✉️');
-                                return;
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: isSending
+                        ? null
+                        : () async {
+                            final email = emailController.text.trim();
+                            if (email.isEmpty) {
+                              UIHelper.showErrorSnackBar(
+                                  ctx, 'Email tidak boleh kosong! ✉️');
+                              return;
+                            }
+                            if (!email.contains('@') || !email.contains('.')) {
+                              UIHelper.showErrorSnackBar(
+                                  ctx, 'Format email tidak valid 😕');
+                              return;
+                            }
+                            setModalState(() => isSending = true);
+                            final success =
+                                await widget.firestoreService.addMemberByEmail(
+                              widget.wallet.id,
+                              email,
+                            );
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            if (success) {
+                              if (mounted) {
+                                UIHelper.showSuccessSnackBar(
+                                    context, 'Undangan berhasil dikirim!');
                               }
-                              if (!email.contains('@') ||
-                                  !email.contains('.')) {
-                                UIHelper.showErrorSnackBar(
-                                    ctx, 'Format email tidak valid 😕');
-                                return;
+                            } else {
+                              if (mounted) {
+                                UIHelper.showErrorSnackBar(context,
+                                    'Email tidak ditemukan atau sudah bergabung');
                               }
-                              setModalState(() => isSending = true);
-                              final success = await widget.firestoreService
-                                  .addMemberByEmail(
-                                widget.wallet.id,
-                                email,
-                              );
-                              if (!ctx.mounted) return;
-                              Navigator.pop(ctx);
-                              if (success) {
-                                if (mounted) {
-                                  UIHelper.showSuccessSnackBar(
-                                      context, 'Undangan berhasil dikirim!');
-                                }
-                              } else {
-                                if (mounted) {
-                                  UIHelper.showErrorSnackBar(context,
-                                      'Email tidak ditemukan atau sudah bergabung');
-                                }
-                              }
-                            },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accentColor,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
-                      ),
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentColor,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                    ),
                     child: isSending
                         ? const SizedBox(
                             width: 22,
@@ -1418,6 +1451,9 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
           ),
         );
       }),
-    );
+    ).whenComplete(() {
+      Future.delayed(
+          const Duration(milliseconds: 400), emailController.dispose);
+    });
   }
 }

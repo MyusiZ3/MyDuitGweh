@@ -16,9 +16,9 @@ import '../utils/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
+import '../utils/debouncer.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_contacts/flutter_contacts.dart';
 import '../widgets/bottom_sheets/create_wallet_sheet.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/wallet/subscription_card.dart';
@@ -45,14 +45,19 @@ class WalletScreenState extends State<WalletScreen>
 
   // Search State
   final TextEditingController _searchController = TextEditingController();
+  final Debouncer _searchDebouncer =
+      Debouncer(delay: const Duration(milliseconds: 250));
   String _searchQuery = "";
   bool _isSearchOpen = false;
   late TabController _tabController;
   int _currentTabIndex = 0;
 
   // Cached Stream variables to prevent rebuild/flashing issues
-  late Stream<List<WalletModel>> _personalWalletsStream;
-  late Stream<List<WalletModel>> _sharedWalletsStream;
+  StreamSubscription<List<WalletModel>>? _walletsSub;
+  final StreamController<List<WalletModel>> _walletsBroadcast =
+      StreamController<List<WalletModel>>.broadcast();
+  List<WalletModel>? _latestWallets;
+  late Stream<List<WalletModel>> _walletsStream;
   late Stream<List<DebtModel>> _debtsStream;
   late Stream<List<SubscriptionModel>> _subscriptionsStream;
 
@@ -68,15 +73,30 @@ class WalletScreenState extends State<WalletScreen>
       }
     });
 
-    // Initialize Streams once
-    _personalWalletsStream = _firestoreService.getWalletsStream(_uid);
-    _sharedWalletsStream = _firestoreService.getWalletsStream(_uid);
+    // Single Firestore listener with cached latest snapshot so late tabs/modals render immediately
+    _walletsStream = _walletsBroadcast.stream;
+    _walletsSub = _firestoreService.getWalletsStream(_uid).listen(
+      (wallets) {
+        _latestWallets = wallets;
+        if (!_walletsBroadcast.isClosed) {
+          _walletsBroadcast.add(wallets);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!_walletsBroadcast.isClosed) {
+          _walletsBroadcast.addError(error, stackTrace);
+        }
+      },
+    );
     _debtsStream = _debtService.getUserDebts(_uid);
     _subscriptionsStream = _subscriptionService.getSubscriptionsStream(_uid);
   }
 
   @override
   void dispose() {
+    _walletsSub?.cancel();
+    _walletsBroadcast.close();
+    _searchDebouncer.dispose();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -262,7 +282,9 @@ class WalletScreenState extends State<WalletScreen>
             fontSize: 13.5,
             color: isDark ? Colors.white : const Color(0xFF18181B),
           ),
-          onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
+          onChanged: (val) => _searchDebouncer.run(() {
+            if (mounted) setState(() => _searchQuery = val.toLowerCase());
+          }),
           decoration: InputDecoration(
             hintText: ToneManager.t('wallet_search_hint'),
             hintStyle: TextStyle(
@@ -359,7 +381,8 @@ class WalletScreenState extends State<WalletScreen>
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: 12)),
           StreamBuilder<List<WalletModel>>(
-            stream: _personalWalletsStream,
+            stream: _walletsStream,
+            initialData: _latestWallets,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return SliverToBoxAdapter(
@@ -406,7 +429,8 @@ class WalletScreenState extends State<WalletScreen>
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: 12)),
           StreamBuilder<List<WalletModel>>(
-            stream: _sharedWalletsStream,
+            stream: _walletsStream,
+            initialData: _latestWallets,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return SliverToBoxAdapter(
@@ -531,168 +555,6 @@ class WalletScreenState extends State<WalletScreen>
     showCreateWalletSheet(context);
   }
 
-  Widget _buildIOSTypeOption(BuildContext context, StateSetter setState,
-      String type, String label, String current, Function(String) onSelect) {
-    final isSelected = current == type;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const primaryBlue = Color(0xFF60A5FA);
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => onSelect(type)),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? primaryBlue
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                        color: primaryBlue.withOpacity(0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2))
-                  ]
-                : [],
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected
-                  ? Colors.white
-                  : (isDark ? Colors.white54 : Colors.black54),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildIOSRadioTile(
-      BuildContext context,
-      StateSetter setState,
-      String title,
-      String value,
-      String groupValue,
-      Function(String) onChanged) {
-    final isSelected = value == groupValue;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const primaryBlue = Color(0xFF60A5FA);
-
-    return InkWell(
-      onTap: () => setState(() => onChanged(value)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? primaryBlue.withOpacity(0.12)
-                    : (isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.03)),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isSelected
-                    ? CupertinoIcons.checkmark_circle_fill
-                    : CupertinoIcons.circle,
-                color: isSelected
-                    ? primaryBlue
-                    : (isDark ? Colors.white38 : Colors.black38),
-                size: 16,
-              ),
-            ),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showContactPicker(BuildContext context, List<Contact> allContacts,
-      Function(Contact) onPicked) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        String query = "";
-        return StatefulBuilder(
-          builder: (sbCtx, setLocalState) {
-            final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
-            final filtered = allContacts.where((c) {
-              final n = c.displayName.toLowerCase();
-              final p = c.phones.isNotEmpty
-                  ? c.phones.first.number.replaceAll(' ', '')
-                  : "";
-              return n.contains(query.toLowerCase()) || p.contains(query);
-            }).toList();
-
-            return Container(
-              height: MediaQuery.of(sbCtx).size.height * 0.8,
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Column(
-                children: [
-                  const SizedBox(height: 12),
-                  Container(
-                      width: 36,
-                      height: 5,
-                      decoration: BoxDecoration(
-                          color: Colors.grey.withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(2.5))),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: CupertinoSearchTextField(
-                      onChanged: (v) => setLocalState(() => query = v),
-                      style: TextStyle(
-                          color: isDark ? Colors.white : Colors.black),
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (lCtx, i) {
-                        return ListTile(
-                          title: Text(filtered[i].displayName),
-                          subtitle: Text(filtered[i].phones.isNotEmpty
-                              ? filtered[i].phones.first.number
-                              : ""),
-                          onTap: () {
-                            onPicked(filtered[i]);
-                            Navigator.pop(ctx);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   void _showWalletPicker(BuildContext context, List<WalletModel> wallets,
       Function(WalletModel) onPicked) {
     if (wallets.isEmpty) {
@@ -709,218 +571,6 @@ class WalletScreenState extends State<WalletScreen>
             orElse: () => wallets.first);
         onPicked(w);
       },
-    );
-  }
-
-  void _showJoinWalletDialog() {
-    final codeController = TextEditingController();
-    bool isChecking = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (modalCtx) => StatefulBuilder(
-        builder: (sbCtx, setModalState) {
-          final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
-          final backgroundColor =
-              isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
-          final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          const primaryBlue = Color(0xFF60A5FA);
-
-          final safeBottom = MediaQuery.of(sbCtx).padding.bottom;
-          return Container(
-            margin: const EdgeInsets.only(top: 12),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(sbCtx).viewInsets.bottom +
-                  (safeBottom > 0 ? safeBottom + 12 : 24),
-            ),
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // iOS Drag Handle
-                const SizedBox(height: 10),
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // iOS Action Bar
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.black12,
-                        width: 0.5,
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(sbCtx),
-                        child: Text(
-                          'Batal',
-                          style: TextStyle(
-                            color: primaryBlue,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                      const Text(
-                        'Gabung Dompet',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: isChecking
-                            ? null
-                            : () async {
-                                if (codeController.text.length < 6) {
-                                  UIHelper.showErrorSnackBar(
-                                      sbCtx, 'Kode harus 6 digit ya! (〜￣▽￣)〜');
-                                  return;
-                                }
-                                setModalState(() => isChecking = true);
-                                try {
-                                  final success =
-                                      await _firestoreService.joinWalletByCode(
-                                          codeController.text.toUpperCase(),
-                                          _uid);
-                                  if (!sbCtx.mounted) return;
-                                  if (success) {
-                                    Navigator.pop(sbCtx);
-                                    UIHelper.showSuccessSnackBar(sbCtx,
-                                        'Berhasil bergabung! Selamat berkolaborasi');
-                                  } else {
-                                    UIHelper.showErrorSnackBar(sbCtx,
-                                        'Kode tidak valid atau kamu sudah bergabung');
-                                    setModalState(() => isChecking = false);
-                                  }
-                                } catch (e) {
-                                  if (sbCtx.mounted) {
-                                    UIHelper.showErrorSnackBar(
-                                        sbCtx, 'Gagal bergabung: $e');
-                                    setModalState(() => isChecking = false);
-                                  }
-                                }
-                              },
-                        child: isChecking
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : Text(
-                                'Gabung',
-                                style: TextStyle(
-                                  color: primaryBlue,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Content
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: primaryBlue.withOpacity(0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            CupertinoIcons.person_badge_plus,
-                            color: primaryBlue,
-                            size: 40,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Masukkan Kode Undangan',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Minta temanmu untuk membagikan kode undangan dari pengaturan dompet mereka.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: isDark ? Colors.white54 : Colors.black54,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: sectionColor,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: TextField(
-                            controller: codeController,
-                            maxLength: 6,
-                            textCapitalization: TextCapitalization.characters,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 8,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
-                            cursorColor: primaryBlue,
-                            decoration: InputDecoration(
-                              hintText: '• • • • • •',
-                              counterText: '',
-                              hintStyle: TextStyle(
-                                color: isDark ? Colors.white24 : Colors.black26,
-                                fontSize: 28,
-                                letterSpacing: 8,
-                              ),
-                              border: InputBorder.none,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 16),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 
@@ -942,8 +592,7 @@ class WalletScreenState extends State<WalletScreen>
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return Container(
             decoration: BoxDecoration(
@@ -1202,7 +851,8 @@ class WalletScreenState extends State<WalletScreen>
                             ),
                             trailing: Icon(CupertinoIcons.chevron_right,
                                 size: 14,
-                                color: isDark ? Colors.white24 : Colors.black26),
+                                color:
+                                    isDark ? Colors.white24 : Colors.black26),
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -1215,7 +865,12 @@ class WalletScreenState extends State<WalletScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 400), () {
+        titleController.dispose();
+        amountController.dispose();
+      });
+    });
   }
 
   void _showIncreaseDebtDialog(DebtModel debt) {
@@ -1223,7 +878,7 @@ class WalletScreenState extends State<WalletScreen>
     String? selectedWalletId;
     bool isSaving = false;
     final String typeLabel = debt.isUtang ? 'Hutang' : 'Piutang';
-    final walletsStream = _firestoreService.getWalletsStream(_uid);
+    final walletsStream = _walletsStream;
 
     showModalBottomSheet(
       context: context,
@@ -1235,8 +890,7 @@ class WalletScreenState extends State<WalletScreen>
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return Container(
             decoration: BoxDecoration(
@@ -1426,6 +1080,7 @@ class WalletScreenState extends State<WalletScreen>
                         const SizedBox(height: 8),
                         StreamBuilder<List<WalletModel>>(
                           stream: walletsStream,
+                          initialData: _latestWallets,
                           builder: (ctx, snapshot) {
                             final wallets = (snapshot.data ?? [])
                                 .where((w) => w.isPersonal)
@@ -1482,7 +1137,10 @@ class WalletScreenState extends State<WalletScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(
+          const Duration(milliseconds: 400), amountController.dispose);
+    });
   }
 
   void _deleteDebt(DebtModel debt) async {
@@ -1518,6 +1176,8 @@ class WalletScreenState extends State<WalletScreen>
   }
 
   void _showWalletDetails(WalletModel wallet) {
+    final walletTxStream =
+        _firestoreService.getTransactionsStream(wallet.id, limit: 100);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1531,601 +1191,623 @@ class WalletScreenState extends State<WalletScreen>
           return Container(
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF09090B) : const Color(0xFFF4F4F5),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: Theme.of(context).dividerColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(2))),
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(wallet.walletName,
-                              style: TextStyle(
-                                  fontSize: 22, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 4),
-                          Text(
-                            wallet.isDebt
-                                ? (wallet.debtType == 'payable'
-                                    ? 'Hutang (Saya Ngutang)'
-                                    : 'Piutang (Saya Minjamin)')
-                                : wallet.isColab
-                                    ? 'Dompet Bersama'
-                                    : 'Dompet Pribadi',
-                            style: TextStyle(
-                                color: wallet.isDebt
-                                    ? AppColors.warning
-                                    : Theme.of(context).hintColor,
-                                fontWeight: wallet.isDebt
-                                    ? FontWeight.w600
-                                    : FontWeight.normal),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      icon: Icon(CupertinoIcons.ellipsis,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : (Theme.of(context).textTheme.bodyLarge?.color ??
-                                  Colors.black87)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      onSelected: (value) async {
-                        if (value == 'rename') {
-                          _showRenameWalletDialog(wallet);
-                        } else if (value == 'delete') {
-                          final confirm = await UIHelper.showConfirmDialog(
-                            context: context,
-                            title:
-                                '${ToneManager.t('dialog_del_wallet_title')} "${wallet.walletName}"?',
-                            message: ToneManager.t('dialog_del_wallet_msg'),
-                          );
-                          if (confirm == true) {
-                            final isOnline =
-                                await ConnectivityService.isOnline();
-                            if (!isOnline) {
-                              _firestoreService.deleteWallet(wallet.id);
-                              if (!context.mounted) return;
-                              Navigator.of(context).pop(); // Close sheet
-                              UIHelper.showInfoSnackBar(context,
-                                  'Dompet akan dihapus setelah online');
-                              return;
-                            }
-
-                            try {
-                              await _firestoreService
-                                  .deleteWallet(wallet.id)
-                                  .timeout(
-                                    const Duration(seconds: 10),
-                                    onTimeout: () =>
-                                        throw TimeoutException('Timeout'),
-                                  );
-                              if (!context.mounted) return;
-                              Navigator.of(context).pop(); // Close sheet
-                              UIHelper.showSuccessSnackBar(
-                                  context, 'Dompet berhasil dihapus');
-                            } catch (e) {
-                              if (context.mounted) {
-                                Navigator.of(context).pop();
-                                UIHelper.showInfoSnackBar(
-                                    context, 'Proses hapus tertunda koneksi.');
-                              }
-                            }
-                          }
-                        } else if (value == 'leave') {
-                          final confirm = await UIHelper.showConfirmDialog(
-                            context: context,
-                            title:
-                                '${ToneManager.t('dialog_leave_wallet_title')} "${wallet.walletName}"?',
-                            message: ToneManager.t('dialog_leave_wallet_msg'),
-                          );
-                          if (confirm == true) {
-                            await _firestoreService.leaveWallet(
-                                wallet.id, _uid);
-                            if (!context.mounted) return;
-                            Navigator.of(context).pop(); // Close sheet
-                            UIHelper.showSuccessSnackBar(
-                                context, 'Berhasil keluar dari dompet.');
-                          }
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        if (wallet.owner == _uid || !wallet.isColab) ...[
-                          const PopupMenuItem(
-                            value: 'rename',
-                            child: Row(
-                              children: [
-                                Icon(CupertinoIcons.pencil, size: 20),
-                                SizedBox(width: 12),
-                                Text('Ubah Nama'),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(CupertinoIcons.trash,
-                                    size: 20, color: AppColors.expense),
-                                SizedBox(width: 12),
-                                Text('Hapus Dompet',
-                                    style: TextStyle(color: AppColors.expense)),
-                              ],
-                            ),
-                          ),
-                        ] else ...[
-                          const PopupMenuItem(
-                            value: 'leave',
-                            child: Row(
-                              children: [
-                                Icon(CupertinoIcons.square_arrow_right,
-                                    size: 20, color: AppColors.expense),
-                                SizedBox(width: 12),
-                                Text('Keluar dari Dompet',
-                                    style: TextStyle(color: AppColors.expense)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (wallet.isColab) ...[
+              children: [
+                const SizedBox(height: 12),
                 Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 24),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: (Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : AppColors.primary)
-                        .withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: (Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white
-                                : AppColors.primary)
-                            .withOpacity(0.2)),
-                  ),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: Theme.of(context).dividerColor.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(2))),
+                Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('KODE UNDANGAN',
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(wallet.walletName,
+                                style: TextStyle(
+                                    fontSize: 22, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 4),
+                            Text(
+                              wallet.isDebt
+                                  ? (wallet.debtType == 'payable'
+                                      ? 'Hutang (Saya Ngutang)'
+                                      : 'Piutang (Saya Minjamin)')
+                                  : wallet.isColab
+                                      ? 'Dompet Bersama'
+                                      : 'Dompet Pribadi',
                               style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.white70
+                                  color: wallet.isDebt
+                                      ? AppColors.warning
                                       : Theme.of(context).hintColor,
-                                  letterSpacing: 1)),
-                          const SizedBox(height: 6),
-                          Text(wallet.inviteCode ?? '-',
-                              style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 2,
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.white
-                                      : AppColors.primary)),
-                        ],
+                                  fontWeight: wallet.isDebt
+                                      ? FontWeight.w600
+                                      : FontWeight.normal),
+                            ),
+                          ],
+                        ),
                       ),
-                      InkWell(
-                        onTap: () {
-                          Clipboard.setData(
-                              ClipboardData(text: wallet.inviteCode ?? ''));
-                          UIHelper.showSuccessSnackBar(
-                              context, 'Kode disalin ke clipboard!');
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
+                      PopupMenuButton<String>(
+                        icon: Icon(CupertinoIcons.ellipsis,
                             color:
                                 Theme.of(context).brightness == Brightness.dark
                                     ? Colors.white
-                                    : AppColors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: (Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? Colors.white
-                                          : AppColors.primary)
-                                      .withOpacity(0.3),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4))
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(CupertinoIcons.doc_on_doc,
-                                  size: 18,
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.black
-                                      : Colors.white),
-                              const SizedBox(width: 8),
-                              Text('Undang',
-                                  style: TextStyle(
-                                      color: Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? Colors.black
-                                          : Colors.white,
-                                      fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
+                                    : (Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.color ??
+                                        Colors.black87)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
+                        onSelected: (value) async {
+                          if (value == 'rename') {
+                            _showRenameWalletDialog(wallet);
+                          } else if (value == 'delete') {
+                            final confirm = await UIHelper.showConfirmDialog(
+                              context: context,
+                              title:
+                                  '${ToneManager.t('dialog_del_wallet_title')} "${wallet.walletName}"?',
+                              message: ToneManager.t('dialog_del_wallet_msg'),
+                            );
+                            if (confirm == true) {
+                              final isOnline =
+                                  await ConnectivityService.isOnline();
+                              if (!isOnline) {
+                                _firestoreService.deleteWallet(wallet.id);
+                                if (!context.mounted) return;
+                                Navigator.of(context).pop(); // Close sheet
+                                UIHelper.showInfoSnackBar(context,
+                                    'Dompet akan dihapus setelah online');
+                                return;
+                              }
+
+                              try {
+                                await _firestoreService
+                                    .deleteWallet(wallet.id)
+                                    .timeout(
+                                      const Duration(seconds: 10),
+                                      onTimeout: () =>
+                                          throw TimeoutException('Timeout'),
+                                    );
+                                if (!context.mounted) return;
+                                Navigator.of(context).pop(); // Close sheet
+                                UIHelper.showSuccessSnackBar(
+                                    context, 'Dompet berhasil dihapus');
+                              } catch (e) {
+                                if (context.mounted) {
+                                  Navigator.of(context).pop();
+                                  UIHelper.showInfoSnackBar(context,
+                                      'Proses hapus tertunda koneksi.');
+                                }
+                              }
+                            }
+                          } else if (value == 'leave') {
+                            final confirm = await UIHelper.showConfirmDialog(
+                              context: context,
+                              title:
+                                  '${ToneManager.t('dialog_leave_wallet_title')} "${wallet.walletName}"?',
+                              message: ToneManager.t('dialog_leave_wallet_msg'),
+                            );
+                            if (confirm == true) {
+                              await _firestoreService.leaveWallet(
+                                  wallet.id, _uid);
+                              if (!context.mounted) return;
+                              Navigator.of(context).pop(); // Close sheet
+                              UIHelper.showSuccessSnackBar(
+                                  context, 'Berhasil keluar dari dompet.');
+                            }
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          if (wallet.owner == _uid || !wallet.isColab) ...[
+                            const PopupMenuItem(
+                              value: 'rename',
+                              child: Row(
+                                children: [
+                                  Icon(CupertinoIcons.pencil, size: 20),
+                                  SizedBox(width: 12),
+                                  Text('Ubah Nama'),
+                                ],
+                              ),
+                            ),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(CupertinoIcons.trash,
+                                      size: 20, color: AppColors.expense),
+                                  SizedBox(width: 12),
+                                  Text('Hapus Dompet',
+                                      style:
+                                          TextStyle(color: AppColors.expense)),
+                                ],
+                              ),
+                            ),
+                          ] else ...[
+                            const PopupMenuItem(
+                              value: 'leave',
+                              child: Row(
+                                children: [
+                                  Icon(CupertinoIcons.square_arrow_right,
+                                      size: 20, color: AppColors.expense),
+                                  SizedBox(width: 12),
+                                  Text('Keluar dari Dompet',
+                                      style:
+                                          TextStyle(color: AppColors.expense)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 32),
-                // Member List (only for colab)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('ANGGOTA',
-                          style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).hintColor,
-                              letterSpacing: 1)),
-                      const SizedBox(height: 12),
-                      ...wallet.members.take(2).map(
-                          (memberUid) => FutureBuilder<Map<String, dynamic>?>(
-                              future: _firestoreService.getUserInfo(memberUid),
-                              builder: (context, snapshot) {
-                                final name = snapshot.data?['displayName'] ??
-                                    'Memuat...';
-                                final isOwner = memberUid == wallet.owner;
-                                final isMe = memberUid == _uid;
+                if (wallet.isColab) ...[
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: (Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : AppColors.primary)
+                          .withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color:
+                              (Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.white
+                                      : AppColors.primary)
+                                  .withOpacity(0.2)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('KODE UNDANGAN',
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white70
+                                        : Theme.of(context).hintColor,
+                                    letterSpacing: 1)),
+                            const SizedBox(height: 6),
+                            Text(wallet.inviteCode ?? '-',
+                                style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 2,
+                                    color: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : AppColors.primary)),
+                          ],
+                        ),
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(
+                                ClipboardData(text: wallet.inviteCode ?? ''));
+                            UIHelper.showSuccessSnackBar(
+                                context, 'Kode disalin ke clipboard!');
+                          },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white
+                                  : AppColors.primary,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: (Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? Colors.white
+                                            : AppColors.primary)
+                                        .withOpacity(0.3),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4))
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(CupertinoIcons.doc_on_doc,
+                                    size: 18,
+                                    color: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.black
+                                        : Colors.white),
+                                const SizedBox(width: 8),
+                                Text('Undang',
+                                    style: TextStyle(
+                                        color: Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? Colors.black
+                                            : Colors.white,
+                                        fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  // Member List (only for colab)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('ANGGOTA',
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).hintColor,
+                                letterSpacing: 1)),
+                        const SizedBox(height: 12),
+                        ...wallet.members.take(2).map((memberUid) =>
+                            FutureBuilder<Map<String, dynamic>?>(
+                                future:
+                                    _firestoreService.getUserInfo(memberUid),
+                                builder: (context, snapshot) {
+                                  final name = snapshot.data?['displayName'] ??
+                                      'Memuat...';
+                                  final isOwner = memberUid == wallet.owner;
+                                  final isMe = memberUid == _uid;
 
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 14,
-                                        backgroundColor:
-                                            (Theme.of(context).brightness ==
-                                                        Brightness.dark
-                                                    ? Colors.white
-                                                    : AppColors.primary)
-                                                .withOpacity(0.1),
-                                        child: Text(
-                                            name.isNotEmpty
-                                                ? name[0].toUpperCase()
-                                                : '?',
-                                            style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                                color: Theme.of(context)
-                                                            .brightness ==
-                                                        Brightness.dark
-                                                    ? Colors.white
-                                                    : AppColors.primary)),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          isMe ? '$name (Anda)' : name,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: isMe
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: Theme.of(context)
-                                                .textTheme
-                                                .bodyLarge
-                                                ?.color,
-                                          ),
-                                        ),
-                                      ),
-                                      if (isOwner)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: (Theme.of(context)
-                                                            .brightness ==
-                                                        Brightness.dark
-                                                    ? Colors.white
-                                                    : AppColors.primary)
-                                                .withOpacity(0.1),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: Text('OWNER',
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 14,
+                                          backgroundColor:
+                                              (Theme.of(context).brightness ==
+                                                          Brightness.dark
+                                                      ? Colors.white
+                                                      : AppColors.primary)
+                                                  .withOpacity(0.1),
+                                          child: Text(
+                                              name.isNotEmpty
+                                                  ? name[0].toUpperCase()
+                                                  : '?',
                                               style: TextStyle(
-                                                  fontSize: 8,
-                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
                                                   color: Theme.of(context)
                                                               .brightness ==
                                                           Brightness.dark
                                                       ? Colors.white
                                                       : AppColors.primary)),
-                                        )
-                                      else if (wallet.owner == _uid)
-                                        IconButton(
-                                          icon: Icon(
-                                              CupertinoIcons.person_badge_minus,
-                                              color: AppColors.expense,
-                                              size: 18),
-                                          onPressed: () async {
-                                            final confirm = await UIHelper
-                                                .showConfirmDialog(
-                                              context: context,
-                                              title: 'Keluarkan Member?',
-                                              message:
-                                                  'Apakah Anda yakin ingin mengeluarkan $name dari dompet ini?',
-                                            );
-                                            if (confirm == true) {
-                                              await _firestoreService
-                                                  .kickMember(
-                                                      wallet.id, memberUid);
-                                            }
-                                          },
                                         ),
-                                    ],
-                                  ),
-                                );
-                              })),
-                      if (wallet.members.length > 2)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: TextButton(
-                            onPressed: () =>
-                                _showAllMembersDialog(context, wallet),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              'Lihat semua (${wallet.members.length})',
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            isMe ? '$name (Anda)' : name,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: isMe
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyLarge
+                                                  ?.color,
+                                            ),
+                                          ),
+                                        ),
+                                        if (isOwner)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: (Theme.of(context)
+                                                              .brightness ==
+                                                          Brightness.dark
+                                                      ? Colors.white
+                                                      : AppColors.primary)
+                                                  .withOpacity(0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text('OWNER',
+                                                style: TextStyle(
+                                                    fontSize: 8,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Theme.of(context)
+                                                                .brightness ==
+                                                            Brightness.dark
+                                                        ? Colors.white
+                                                        : AppColors.primary)),
+                                          )
+                                        else if (wallet.owner == _uid)
+                                          IconButton(
+                                            icon: Icon(
+                                                CupertinoIcons
+                                                    .person_badge_minus,
+                                                color: AppColors.expense,
+                                                size: 18),
+                                            onPressed: () async {
+                                              final confirm = await UIHelper
+                                                  .showConfirmDialog(
+                                                context: context,
+                                                title: 'Keluarkan Member?',
+                                                message:
+                                                    'Apakah Anda yakin ingin mengeluarkan $name dari dompet ini?',
+                                              );
+                                              if (confirm == true) {
+                                                await _firestoreService
+                                                    .kickMember(
+                                                        wallet.id, memberUid);
+                                              }
+                                            },
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                })),
+                        if (wallet.members.length > 2)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: TextButton(
+                              onPressed: () =>
+                                  _showAllMembersDialog(context, wallet),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 30),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Lihat semua (${wallet.members.length})',
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              // Info Hutang/Piutang
-              if (wallet.isDebt) ...[
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 24),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: (wallet.debtType == 'payable'
-                            ? AppColors.expense
-                            : AppColors.income)
-                        .withOpacity(0.06),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: (wallet.debtType == 'payable'
-                                ? AppColors.expense
-                                : AppColors.income)
-                            .withOpacity(0.15)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            wallet.debtType == 'payable'
-                                ? CupertinoIcons.arrow_up_circle
-                                : CupertinoIcons.arrow_down_circle,
-                            size: 18,
-                            color: wallet.debtType == 'payable'
-                                ? AppColors.expense
-                                : AppColors.income,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            wallet.debtType == 'payable'
-                                ? 'SAYA NGUTANG'
-                                : 'SAYA MINJAMIN',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.2,
+                  const SizedBox(height: 16),
+                ],
+                // Info Hutang/Piutang
+                if (wallet.isDebt) ...[
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: (wallet.debtType == 'payable'
+                              ? AppColors.expense
+                              : AppColors.income)
+                          .withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: (wallet.debtType == 'payable'
+                                  ? AppColors.expense
+                                  : AppColors.income)
+                              .withOpacity(0.15)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              wallet.debtType == 'payable'
+                                  ? CupertinoIcons.arrow_up_circle
+                                  : CupertinoIcons.arrow_down_circle,
+                              size: 18,
                               color: wallet.debtType == 'payable'
                                   ? AppColors.expense
                                   : AppColors.income,
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? const Color(0xFF2C2C2E)
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(CupertinoIcons.person_fill,
-                                color: Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? Colors.white
-                                    : AppColors.primary),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  wallet.debtorName?.isNotEmpty == true
-                                      ? wallet.debtorName!
-                                      : 'Tidak disebutkan',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 15, fontWeight: FontWeight.w700),
-                                ),
-                                if (wallet.debtorPhone?.isNotEmpty == true)
-                                  Text(
-                                    wallet.debtorPhone!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: Theme.of(context).hintColor),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              const Divider(height: 1),
-              Expanded(
-                child: StreamBuilder<List<TransactionModel>>(
-                  stream: _firestoreService.getTransactionsStream(wallet.id),
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final txns = snapshot.data!;
-                    if (txns.isEmpty) {
-                      return const EmptyStateWidget(
-                        title: 'Belum Ada Transaksi',
-                        subtitle: 'Transaksi pada dompet ini akan muncul di sini secara otomatis.',
-                        icon: CupertinoIcons.doc_plaintext,
-                        paddingVertical: 32,
-                      );
-                    }
-
-                    final isDark =
-                        Theme.of(context).brightness == Brightness.dark;
-                    final grouped = _groupWalletTransactions(txns);
-
-                    return ListView.builder(
-                      controller: scrollController,
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      itemCount: grouped.length,
-                      itemBuilder: (context, index) {
-                        final group = grouped[index];
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-                              child: Text(
-                                _getWalletTxDateLabel(group.date).toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                  color: isDark
-                                      ? const Color(0xFF71717A)
-                                      : const Color(0xFF9CA3AF),
-                                ),
+                            const SizedBox(width: 8),
+                            Text(
+                              wallet.debtType == 'payable'
+                                  ? 'SAYA NGUTANG'
+                                  : 'SAYA MINJAMIN',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.2,
+                                color: wallet.debtType == 'payable'
+                                    ? AppColors.expense
+                                    : AppColors.income,
                               ),
                             ),
-                            NotchedSectionCard(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: EdgeInsets.zero,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(20),
-                                child: Column(
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? const Color(0xFF2C2C2E)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(CupertinoIcons.person_fill,
+                                  color: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : AppColors.primary),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  for (int i = 0;
-                                      i < group.transactions.length;
-                                      i++) ...[
-                                    if (i > 0)
-                                      Divider(
-                                        height: 1,
-                                        thickness: 1,
-                                        indent: 64,
-                                        color: isDark
-                                            ? Colors.white.withOpacity(0.06)
-                                            : Colors.black.withOpacity(0.05),
-                                      ),
-                                    SlidableDeleteTile(
-                                      key: Key(group.transactions[i].id),
-                                      onDelete: () async {
-                                        final t = group.transactions[i];
-                                        if (t.createdBy != _uid) {
-                                          UIHelper.showErrorSnackBar(context,
-                                              ToneManager.t('error_not_creator_delete'));
-                                          return;
-                                        }
-                                        final confirmed = await UIHelper.showConfirmDialog(
-                                          context: context,
-                                          title: ToneManager.t('dialog_del_tx_title'),
-                                          message: ToneManager.t('dialog_del_tx_msg'),
-                                        );
-                                        if (confirmed == true) {
-                                          await _firestoreService.deleteTransaction(t);
-                                          UIHelper.showSuccessSnackBar(
-                                              context, 'Transaksi berhasil dihapus');
-                                        }
-                                      },
-                                      child: ExpandableTransactionTile(
-                                        t: group.transactions[i],
-                                        wallet: wallet,
-                                        isFlat: true,
-                                      ),
+                                  Text(
+                                    wallet.debtorName?.isNotEmpty == true
+                                        ? wallet.debtorName!
+                                        : 'Tidak disebutkan',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                  if (wallet.debtorPhone?.isNotEmpty == true)
+                                    Text(
+                                      wallet.debtorPhone!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(context).hintColor),
                                     ),
-                                  ],
                                 ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                const Divider(height: 1),
+                Expanded(
+                  child: StreamBuilder<List<TransactionModel>>(
+                    stream: walletTxStream,
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final txns = snapshot.data!;
+                      if (txns.isEmpty) {
+                        return const EmptyStateWidget(
+                          title: 'Belum Ada Transaksi',
+                          subtitle:
+                              'Transaksi pada dompet ini akan muncul di sini secara otomatis.',
+                          icon: CupertinoIcons.doc_plaintext,
+                          paddingVertical: 32,
+                        );
+                      }
+
+                      final isDark =
+                          Theme.of(context).brightness == Brightness.dark;
+                      final grouped = _groupWalletTransactions(txns);
+
+                      return ListView.builder(
+                        controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        itemCount: grouped.length,
+                        itemBuilder: (context, index) {
+                          final group = grouped[index];
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                                child: Text(
+                                  _getWalletTxDateLabel(group.date)
+                                      .toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.8,
+                                    color: isDark
+                                        ? const Color(0xFF71717A)
+                                        : const Color(0xFF9CA3AF),
+                                  ),
+                                ),
+                              ),
+                              NotchedSectionCard(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: EdgeInsets.zero,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Column(
+                                    children: [
+                                      for (int i = 0;
+                                          i < group.transactions.length;
+                                          i++) ...[
+                                        if (i > 0)
+                                          Divider(
+                                            height: 1,
+                                            thickness: 1,
+                                            indent: 64,
+                                            color: isDark
+                                                ? Colors.white.withOpacity(0.06)
+                                                : Colors.black
+                                                    .withOpacity(0.05),
+                                          ),
+                                        SlidableDeleteTile(
+                                          key: Key(group.transactions[i].id),
+                                          onDelete: () async {
+                                            final t = group.transactions[i];
+                                            if (t.createdBy != _uid) {
+                                              UIHelper.showErrorSnackBar(
+                                                  context,
+                                                  ToneManager.t(
+                                                      'error_not_creator_delete'));
+                                              return;
+                                            }
+                                            final confirmed = await UIHelper
+                                                .showConfirmDialog(
+                                              context: context,
+                                              title: ToneManager.t(
+                                                  'dialog_del_tx_title'),
+                                              message: ToneManager.t(
+                                                  'dialog_del_tx_msg'),
+                                            );
+                                            if (confirmed == true) {
+                                              await _firestoreService
+                                                  .deleteTransaction(t);
+                                              if (!context.mounted) return;
+                                              UIHelper.showSuccessSnackBar(
+                                                  context,
+                                                  'Transaksi berhasil dihapus');
+                                            }
+                                          },
+                                          child: ExpandableTransactionTile(
+                                            t: group.transactions[i],
+                                            wallet: wallet,
+                                            isFlat: true,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       );
-                      },
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   List<_WalletTxGroup> _groupWalletTransactions(List<TransactionModel> txns) {
     final Map<DateTime, List<TransactionModel>> grouped = {};
@@ -2285,8 +1967,7 @@ class WalletScreenState extends State<WalletScreen>
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return Container(
             padding: EdgeInsets.only(
@@ -2359,7 +2040,7 @@ class WalletScreenState extends State<WalletScreen>
                             if (!isOnline) {
                               _firestoreService.renameWallet(
                                   wallet.id, nameController.text);
-                              if (!context.mounted) return;
+                              if (!mounted) return;
                               Navigator.of(context).pop(); // Pop dialog
                               Navigator.of(context).pop(); // Pop details sheet
                               UIHelper.showInfoSnackBar(context,
@@ -2375,13 +2056,13 @@ class WalletScreenState extends State<WalletScreen>
                                     onTimeout: () =>
                                         throw TimeoutException('Timeout'),
                                   );
-                              if (!context.mounted) return;
+                              if (!mounted) return;
                               Navigator.of(context).pop(); // Pop dialog
                               Navigator.of(context).pop(); // Pop details sheet
                               UIHelper.showSuccessSnackBar(context,
                                   'Nama dompet berhasil diubah ke "${nameController.text}"!');
                             } catch (e) {
-                              if (context.mounted) {
+                              if (mounted) {
                                 if (e is TimeoutException) {
                                   Navigator.of(context).pop();
                                   Navigator.of(context).pop();
@@ -2452,7 +2133,9 @@ class WalletScreenState extends State<WalletScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 400), nameController.dispose);
+    });
   }
 
   Widget _buildEmptyState({
@@ -2635,7 +2318,7 @@ class WalletScreenState extends State<WalletScreen>
     final amountController =
         TextEditingController(text: sub.amount.toInt().toString());
     String? selectedWalletId;
-    final walletsStream = _firestoreService.getWalletsStream(_uid);
+    final walletsStream = _walletsStream;
 
     showModalBottomSheet(
       context: context,
@@ -2647,11 +2330,11 @@ class WalletScreenState extends State<WalletScreen>
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return StreamBuilder<List<WalletModel>>(
             stream: walletsStream,
+            initialData: _latestWallets,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
@@ -2966,7 +2649,10 @@ class WalletScreenState extends State<WalletScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(
+          const Duration(milliseconds: 400), amountController.dispose);
+    });
   }
 
   void _showCreateSubscriptionDialog() {
@@ -2975,7 +2661,7 @@ class WalletScreenState extends State<WalletScreen>
     int dueDay = 1;
     String category = 'Tagihan';
     String? selectedWalletId;
-    final walletsStream = _firestoreService.getWalletsStream(_uid);
+    final walletsStream = _walletsStream;
 
     showModalBottomSheet(
       context: context,
@@ -2987,8 +2673,7 @@ class WalletScreenState extends State<WalletScreen>
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return Container(
             height: MediaQuery.of(sbCtx).size.height * 0.8,
@@ -3071,6 +2756,7 @@ class WalletScreenState extends State<WalletScreen>
 
                           if (!sbCtx.mounted) return;
                           Navigator.pop(sbCtx);
+                          if (!mounted) return;
                           UIHelper.showSuccessSnackBar(context,
                               'Berhasil menambahkan tagihan "${nameController.text}"!');
                         } catch (e) {
@@ -3268,15 +2954,14 @@ class WalletScreenState extends State<WalletScreen>
                         const SizedBox(height: 8),
                         StreamBuilder<List<WalletModel>>(
                           stream: walletsStream,
+                          initialData: _latestWallets,
                           builder: (context, snapshot) {
                             final wallets = snapshot.data ?? [];
                             if (wallets.isEmpty) {
                               return const Center(
                                   child: Text('Belum ada dompet'));
                             }
-                            if (selectedWalletId == null) {
-                              selectedWalletId = wallets.first.id;
-                            }
+                            selectedWalletId ??= wallets.first.id;
 
                             final activeWallet = wallets.firstWhere(
                               (w) => w.id == selectedWalletId,
@@ -3340,7 +3025,12 @@ class WalletScreenState extends State<WalletScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 400), () {
+        nameController.dispose();
+        amountController.dispose();
+      });
+    });
   }
 
   void _showEditSubscriptionDialog(SubscriptionModel sub) {
@@ -3350,7 +3040,7 @@ class WalletScreenState extends State<WalletScreen>
     int dueDay = sub.dueDay;
     String category = sub.category;
     String? selectedWalletId = sub.walletId.isNotEmpty ? sub.walletId : null;
-    final walletsStream = _firestoreService.getWalletsStream(_uid);
+    final walletsStream = _walletsStream;
 
     showModalBottomSheet(
       context: context,
@@ -3362,8 +3052,7 @@ class WalletScreenState extends State<WalletScreen>
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return Container(
             height: MediaQuery.of(sbCtx).size.height * 0.8,
@@ -3447,6 +3136,7 @@ class WalletScreenState extends State<WalletScreen>
 
                           if (!sbCtx.mounted) return;
                           Navigator.pop(sbCtx);
+                          if (!mounted) return;
                           UIHelper.showSuccessSnackBar(
                               context, 'Berhasil memperbarui tagihan!');
                         } catch (e) {
@@ -3645,15 +3335,14 @@ class WalletScreenState extends State<WalletScreen>
                         const SizedBox(height: 8),
                         StreamBuilder<List<WalletModel>>(
                           stream: walletsStream,
+                          initialData: _latestWallets,
                           builder: (context, snapshot) {
                             final wallets = snapshot.data ?? [];
                             if (wallets.isEmpty) {
                               return const Center(
                                   child: Text('Belum ada dompet'));
                             }
-                            if (selectedWalletId == null) {
-                              selectedWalletId = wallets.first.id;
-                            }
+                            selectedWalletId ??= wallets.first.id;
 
                             final activeWallet = wallets.firstWhere(
                               (w) => w.id == selectedWalletId,
@@ -3717,7 +3406,12 @@ class WalletScreenState extends State<WalletScreen>
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 400), () {
+        nameController.dispose();
+        amountController.dispose();
+      });
+    });
   }
 
   String _formatPaidMonth(String m) {
@@ -3749,6 +3443,17 @@ class WalletScreenState extends State<WalletScreen>
   }
 
   void _showSubscriptionDetails(SubscriptionModel sub) {
+    final subDocStream = FirebaseFirestore.instance
+        .collection('users')
+        .doc(_uid)
+        .collection('subscriptions')
+        .doc(sub.id)
+        .snapshots();
+    final subTxFuture = _subscriptionService.getSubscriptionTransactions(
+      _uid,
+      sub.id,
+      sub.name,
+    );
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -3760,12 +3465,7 @@ class WalletScreenState extends State<WalletScreen>
         final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
 
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .doc(_uid)
-              .collection('subscriptions')
-              .doc(sub.id)
-              .snapshots(),
+          stream: subDocStream,
           builder: (streamCtx, snapshot) {
             final activeSub = snapshot.hasData && snapshot.data!.exists
                 ? SubscriptionModel.fromJson(
@@ -3775,413 +3475,417 @@ class WalletScreenState extends State<WalletScreen>
                 : sub;
 
             return Container(
-            height: MediaQuery.of(modalCtx).size.height * 0.7,
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(modalCtx).padding.bottom + 16,
-              left: 20,
-              right: 20,
-              top: 14,
-            ),
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2),
+              height: MediaQuery.of(modalCtx).size.height * 0.7,
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(modalCtx).padding.bottom + 16,
+                left: 20,
+                right: 20,
+                top: 14,
+              ),
+              decoration: BoxDecoration(
+                color: backgroundColor,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        activeSub.name,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-                          letterSpacing: -0.5,
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          activeSub.name,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color:
+                                isDark ? Colors.white : const Color(0xFF1C1C1E),
+                            letterSpacing: -0.5,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        overflow: TextOverflow.ellipsis,
+                      ),
+                      PopupMenuButton<String>(
+                        icon: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: sectionColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.08)
+                                  : Colors.black.withOpacity(0.06),
+                            ),
+                          ),
+                          child: Icon(
+                            CupertinoIcons.ellipsis,
+                            size: 18,
+                            color:
+                                isDark ? Colors.white : const Color(0xFF1C1C1E),
+                          ),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            Navigator.pop(modalCtx);
+                            _showEditSubscriptionDialog(activeSub);
+                          } else if (value == 'delete') {
+                            _showDeleteSubscriptionDialog(activeSub);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(CupertinoIcons.pencil, size: 18),
+                                SizedBox(width: 12),
+                                Text('Ubah Detail'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(CupertinoIcons.trash,
+                                    size: 18, color: AppColors.expense),
+                                SizedBox(width: 12),
+                                Text('Hapus Tagihan',
+                                    style: TextStyle(color: AppColors.expense)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: sectionColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withOpacity(0.06)
+                            : Colors.black.withOpacity(0.05),
                       ),
                     ),
-                    PopupMenuButton<String>(
-                      icon: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: sectionColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.08)
-                                : Colors.black.withOpacity(0.06),
-                          ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Nominal Tagihan',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? const Color(0xFFA1A1AA)
+                                    : const Color(0xFF71717A),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              CurrencyFormatter.formatCurrency(
+                                  activeSub.amount),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1C1C1E),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Icon(
-                          CupertinoIcons.ellipsis,
-                          size: 18,
-                          color: isDark ? Colors.white : const Color(0xFF1C1C1E),
+                        Divider(
+                          height: 20,
+                          thickness: 0.8,
+                          color: isDark
+                              ? Colors.white.withOpacity(0.06)
+                              : Colors.black.withOpacity(0.05),
                         ),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      onSelected: (value) {
-                        if (value == 'edit') {
-                          Navigator.pop(modalCtx);
-                          _showEditSubscriptionDialog(activeSub);
-                        } else if (value == 'delete') {
-                          _showDeleteSubscriptionDialog(activeSub);
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(CupertinoIcons.pencil, size: 18),
-                              SizedBox(width: 12),
-                              Text('Ubah Detail'),
-                            ],
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Jatuh Tempo',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? const Color(0xFFA1A1AA)
+                                    : const Color(0xFF71717A),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              'Setiap Tanggal ${activeSub.dueDay}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1C1C1E),
+                              ),
+                            ),
+                          ],
                         ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(CupertinoIcons.trash,
-                                  size: 18, color: AppColors.expense),
-                              SizedBox(width: 12),
-                              Text('Hapus Tagihan',
-                                  style: TextStyle(color: AppColors.expense)),
-                            ],
-                          ),
+                        Divider(
+                          height: 20,
+                          thickness: 0.8,
+                          color: isDark
+                              ? Colors.white.withOpacity(0.06)
+                              : Colors.black.withOpacity(0.05),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Kategori',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? const Color(0xFFA1A1AA)
+                                    : const Color(0xFF71717A),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF3F3F46).withOpacity(0.4)
+                                    : const Color(0xFFE4E4E7),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                activeSub.category,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFFE4E4E7)
+                                      : const Color(0xFF3F3F46),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: sectionColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withOpacity(0.06)
-                          : Colors.black.withOpacity(0.05),
-                    ),
                   ),
-                  child: Column(
+                  const SizedBox(height: 20),
+                  Row(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Nominal Tagihan',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark
-                                  ? const Color(0xFFA1A1AA)
-                                  : const Color(0xFF71717A),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          Text(
-                            CurrencyFormatter.formatCurrency(activeSub.amount),
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Divider(
-                        height: 20,
-                        thickness: 0.8,
+                      Icon(
+                        CupertinoIcons.clock_fill,
+                        size: 16,
                         color: isDark
-                            ? Colors.white.withOpacity(0.06)
-                            : Colors.black.withOpacity(0.05),
+                            ? const Color(0xFFA1A1AA)
+                            : const Color(0xFF71717A),
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Jatuh Tempo',
+                      const SizedBox(width: 8),
+                      Text(
+                        'Riwayat Pembayaran',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF1C1C1E),
+                        ),
+                      ),
+                      if (activeSub.paidMonths.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF27272A)
+                                : const Color(0xFFE4E4E7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${activeSub.paidMonths.length}',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
                               color: isDark
                                   ? const Color(0xFFA1A1AA)
                                   : const Color(0xFF71717A),
-                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                          Text(
-                            'Setiap Tanggal ${activeSub.dueDay}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Divider(
-                        height: 20,
-                        thickness: 0.8,
-                        color: isDark
-                            ? Colors.white.withOpacity(0.06)
-                            : Colors.black.withOpacity(0.05),
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Kategori',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark
-                                  ? const Color(0xFFA1A1AA)
-                                  : const Color(0xFF71717A),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF3F3F46).withOpacity(0.4)
-                                  : const Color(0xFFE4E4E7),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              activeSub.category,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? const Color(0xFFE4E4E7)
-                                    : const Color(0xFF3F3F46),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Icon(
-                      CupertinoIcons.clock_fill,
-                      size: 16,
-                      color: isDark
-                          ? const Color(0xFFA1A1AA)
-                          : const Color(0xFF71717A),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Riwayat Pembayaran',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-                      ),
-                    ),
-                    if (activeSub.paidMonths.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF27272A)
-                              : const Color(0xFFE4E4E7),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${activeSub.paidMonths.length}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? const Color(0xFFA1A1AA)
-                                : const Color(0xFF71717A),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: FutureBuilder<List<TransactionModel>>(
-                    future: _subscriptionService.getSubscriptionTransactions(
-                      _uid,
-                      activeSub.id,
-                      activeSub.name,
-                    ),
-                    builder: (futCtx, futSnapshot) {
-                      final txs = futSnapshot.data ?? [];
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<TransactionModel>>(
+                      future: subTxFuture,
+                      builder: (futCtx, futSnapshot) {
+                        final txs = futSnapshot.data ?? [];
 
-                      // Map each YYYY-MM month string to its transaction amount
-                      final Map<String, double> paidAmounts = {};
-                      for (var tx in txs) {
-                        final parts = tx.note.split(' - ');
-                        if (parts.length >= 2) {
-                          final monthStr = parts.last.trim();
-                          paidAmounts[monthStr] = tx.amount;
+                        // Map each YYYY-MM month string to its transaction amount
+                        final Map<String, double> paidAmounts = {};
+                        for (var tx in txs) {
+                          final parts = tx.note.split(' - ');
+                          if (parts.length >= 2) {
+                            final monthStr = parts.last.trim();
+                            paidAmounts[monthStr] = tx.amount;
+                          }
                         }
-                      }
 
-                      if (activeSub.paidMonths.isEmpty) {
-                        return Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                CupertinoIcons.doc_text,
-                                size: 40,
-                                color: Theme.of(modalCtx)
-                                    .hintColor
-                                    .withOpacity(0.3),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Belum ada riwayat pembayaran',
-                                style: TextStyle(
-                                    color: Theme.of(modalCtx).hintColor),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      return ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 24),
-                        itemCount: activeSub.paidMonths.length,
-                        itemBuilder: (context, idx) {
-                          final m = activeSub.paidMonths[idx];
-                          final amountPaid =
-                              paidAmounts[m] ?? activeSub.amount;
-
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: sectionColor,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.06)
-                                    : Colors.black.withOpacity(0.04),
-                              ),
-                            ),
-                            child: Row(
+                        if (activeSub.paidMonths.isEmpty) {
+                          return Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(0xFF14532D)
-                                            .withOpacity(0.35)
-                                        : const Color(0xFFDCFCE7),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    CupertinoIcons.checkmark_seal_fill,
-                                    size: 18,
-                                    color: isDark
-                                        ? const Color(0xFF4ADE80)
-                                        : const Color(0xFF15803D),
-                                  ),
+                                Icon(
+                                  CupertinoIcons.doc_text,
+                                  size: 40,
+                                  color: Theme.of(modalCtx)
+                                      .hintColor
+                                      .withOpacity(0.3),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Belum ada riwayat pembayaran',
+                                  style: TextStyle(
+                                      color: Theme.of(modalCtx).hintColor),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        return ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: 24),
+                          itemCount: activeSub.paidMonths.length,
+                          itemBuilder: (context, idx) {
+                            final m = activeSub.paidMonths[idx];
+                            final amountPaid =
+                                paidAmounts[m] ?? activeSub.amount;
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: sectionColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withOpacity(0.06)
+                                      : Colors.black.withOpacity(0.04),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF14532D)
+                                              .withOpacity(0.35)
+                                          : const Color(0xFFDCFCE7),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      CupertinoIcons.checkmark_seal_fill,
+                                      size: 18,
+                                      color: isDark
+                                          ? const Color(0xFF4ADE80)
+                                          : const Color(0xFF15803D),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Pembayaran ${_formatPaidMonth(m)}',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF1C1C1E),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Terbayar',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: isDark
+                                                ? const Color(0xFF4ADE80)
+                                                : const Color(0xFF15803D),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        'Pembayaran ${_formatPaidMonth(m)}',
+                                        CurrencyFormatter.formatCurrency(
+                                            amountPaid),
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w600,
+                                          fontWeight: FontWeight.w700,
                                           fontSize: 14,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF1C1C1E),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Terbayar',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
                                           color: isDark
                                               ? const Color(0xFF4ADE80)
                                               : const Color(0xFF15803D),
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      CurrencyFormatter.formatCurrency(
-                                          amountPaid),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                        color: isDark
-                                            ? const Color(0xFF4ADE80)
-                                            : const Color(0xFF15803D),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    InkWell(
-                                      onTap: () {
-                                        HapticFeedback.mediumImpact();
-                                        _showRollbackPaymentDialog(
-                                            activeSub, m);
-                                      },
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(6),
-                                        child: Icon(
-                                          CupertinoIcons.trash,
-                                          size: 16,
-                                          color: AppColors.expense
-                                              .withOpacity(0.7),
+                                      const SizedBox(width: 6),
+                                      InkWell(
+                                        onTap: () {
+                                          HapticFeedback.mediumImpact();
+                                          _showRollbackPaymentDialog(
+                                              activeSub, m);
+                                        },
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                            CupertinoIcons.trash,
+                                            size: 16,
+                                            color: AppColors.expense
+                                                .withOpacity(0.7),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
                           },
                         );
                       },
@@ -4212,14 +3916,14 @@ class WalletScreenState extends State<WalletScreen>
             onPressed: () async {
               try {
                 await _subscriptionService.deleteSubscription(_uid, sub.id);
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 if (!mounted) return;
-                Navigator.pop(dialogCtx);
                 Navigator.pop(context);
                 UIHelper.showSuccessSnackBar(
                     context, 'Berhasil menghapus tagihan!');
               } catch (e) {
+                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 if (!mounted) return;
-                Navigator.pop(dialogCtx);
                 UIHelper.showErrorSnackBar(context, 'Gagal menghapus: $e');
               }
             },
@@ -4356,9 +4060,7 @@ class WalletScreenState extends State<WalletScreen>
                               Icon(
                                 CupertinoIcons.creditcard,
                                 size: 48,
-                                color: isDark
-                                    ? Colors.white24
-                                    : Colors.black12,
+                                color: isDark ? Colors.white24 : Colors.black12,
                               ),
                               const SizedBox(height: 16),
                               Text(
@@ -4498,7 +4200,8 @@ class WalletScreenState extends State<WalletScreen>
                                     ),
                                     if (isSelected)
                                       const Icon(
-                                        CupertinoIcons.checkmark_alt_circle_fill,
+                                        CupertinoIcons
+                                            .checkmark_alt_circle_fill,
                                         color: activeColor,
                                         size: 22,
                                       ),
@@ -4517,8 +4220,6 @@ class WalletScreenState extends State<WalletScreen>
     );
   }
 }
-
-
 
 class _DebtDetailsSheet extends StatelessWidget {
   final DebtModel debt;
@@ -4696,7 +4397,8 @@ class _DebtDetailsSheet extends StatelessWidget {
                 if (transactions.isEmpty) {
                   return const EmptyStateWidget(
                     title: 'Belum Ada Transaksi',
-                    subtitle: 'Semua histori transaksi keuangan dompet ini akan muncul di sini.',
+                    subtitle:
+                        'Semua histori transaksi keuangan dompet ini akan muncul di sini.',
                     icon: CupertinoIcons.tray_fill,
                     paddingVertical: 40,
                   );
@@ -4885,8 +4587,7 @@ class _DebtDetailsSheet extends StatelessWidget {
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           return Container(
             padding: EdgeInsets.only(
@@ -5045,8 +4746,8 @@ class _DebtDetailsSheet extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              prefixIconConstraints:
-                                  const BoxConstraints(minWidth: 0, minHeight: 0),
+                              prefixIconConstraints: const BoxConstraints(
+                                  minWidth: 0, minHeight: 0),
                               border: InputBorder.none,
                             ),
                           ),
@@ -5073,7 +4774,10 @@ class _DebtDetailsSheet extends StatelessWidget {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(
+          const Duration(milliseconds: 400), amountController.dispose);
+    });
   }
 
   void _deleteDebtTransaction(
@@ -5136,6 +4840,13 @@ class _DebtPaymentModalState extends State<_DebtPaymentModal> {
     _amountController.text = remaining.toStringAsFixed(0);
   }
 
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
   void _showLocalWalletPicker(BuildContext context, List<WalletModel> wallets) {
     String query = "";
     showModalBottomSheet(
@@ -5148,8 +4859,7 @@ class _DebtPaymentModalState extends State<_DebtPaymentModal> {
           final backgroundColor =
               isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
           final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-          final primaryBlue =
-              isDark ? Colors.white : AppColors.primary;
+          final primaryBlue = isDark ? Colors.white : AppColors.primary;
 
           final filtered = wallets.where((w) {
             return w.walletName.toLowerCase().contains(query.toLowerCase());
@@ -5273,8 +4983,7 @@ class _DebtPaymentModalState extends State<_DebtPaymentModal> {
     final backgroundColor =
         isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
     final sectionColor = isDark ? const Color(0xFF2C2C2E) : Colors.white;
-    final primaryBlue =
-        isDark ? Colors.white : AppColors.primary;
+    final primaryBlue = isDark ? Colors.white : AppColors.primary;
     final accentColor =
         widget.debt.isUtang ? AppColors.expense : AppColors.income;
 
@@ -5352,14 +5061,15 @@ class _DebtPaymentModalState extends State<_DebtPaymentModal> {
                               paymentWalletId: _selectedWallet!.id,
                             );
                             if (mounted) {
-                              UIHelper.showSuccessSnackBar(context,
+                              UIHelper.showSuccessSnackBar(this.context,
                                   ToneManager.t('debt_tx_success_add'));
-                              Navigator.pop(context);
+                              Navigator.pop(this.context);
                             }
                           } catch (e) {
                             if (mounted) {
                               setState(() => _isLoading = false);
-                              UIHelper.showErrorSnackBar(context, 'Gagal: $e');
+                              UIHelper.showErrorSnackBar(
+                                  this.context, 'Gagal: $e');
                             }
                           }
                         },
@@ -5574,127 +5284,6 @@ class _DebtPaymentModalState extends State<_DebtPaymentModal> {
       ],
     );
   }
-
-  void _showAllMembersDialog(WalletModel wallet) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
-        builder: (_, scrollController) => Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
-          ),
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Semua Anggota',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.titleLarge?.color,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: wallet.members.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 16),
-                  itemBuilder: (context, index) {
-                    final memberUid = wallet.members[index];
-                    return FutureBuilder<Map<String, dynamic>?>(
-                      future: widget.firestoreService.getUserInfo(memberUid),
-                      builder: (context, snapshot) {
-                        final name =
-                            snapshot.data?['displayName'] ?? 'Memuat...';
-                        final isOwner = memberUid == wallet.owner;
-                        final isMe = memberUid == widget.currentUserId;
-
-                        return Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 18,
-                              backgroundColor: (Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.white
-                                      : AppColors.primary)
-                                  .withOpacity(0.1),
-                              child: Text(
-                                name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Colors.white
-                                      : AppColors.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                isMe ? '$name (Anda)' : name,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            if (isOwner)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: (Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? Colors.white
-                                          : AppColors.primary)
-                                      .withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'OWNER',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? Colors.white
-                                        : AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _WalletTxGroup {
@@ -5703,4 +5292,3 @@ class _WalletTxGroup {
 
   _WalletTxGroup(this.date, this.transactions);
 }
-

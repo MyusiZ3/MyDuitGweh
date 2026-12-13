@@ -23,6 +23,9 @@ class WalletChatScreen extends StatefulWidget {
 
 class _WalletChatScreenState extends State<WalletChatScreen>
     with WidgetsBindingObserver {
+  static final DateFormat _timeFormat = DateFormat('HH:mm');
+  static final DateFormat _dayMonthFormat = DateFormat('d MMMM');
+  static final DateFormat _fullDateFormat = DateFormat('d MMMM yyyy');
   final FirestoreService _firestoreService = FirestoreService();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -684,7 +687,7 @@ class _WalletChatScreenState extends State<WalletChatScreen>
                               ),
                             ),
                           Text(
-                            DateFormat('HH:mm').format(msg.timestamp),
+                            _timeFormat.format(msg.timestamp),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w500,
@@ -859,9 +862,9 @@ class _WalletChatScreenState extends State<WalletChatScreen>
     } else if (msgDate == yesterday) {
       return 'Kemarin';
     } else if (date.year == now.year) {
-      return DateFormat('d MMMM').format(date);
+      return _dayMonthFormat.format(date);
     } else {
-      return DateFormat('d MMMM yyyy').format(date);
+      return _fullDateFormat.format(date);
     }
   }
 

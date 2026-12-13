@@ -389,9 +389,11 @@ void showCreateWalletSheet(BuildContext context) {
                                         }
                                         if (status.isGranted) {
                                           final allContacts =
-                                              await FlutterContacts
-                                                  .getContacts(
-                                                      withProperties: true);
+                                              await FlutterContacts.getContacts(
+                                            withProperties: true,
+                                            withPhoto: false,
+                                            withThumbnail: false,
+                                          );
                                           if (!sbCtx.mounted) return;
                                           _showContactPicker(
                                               sbCtx, allContacts, (contact) {
@@ -728,7 +730,14 @@ void showCreateWalletSheet(BuildContext context) {
         );
       },
     ),
-  );
+  ).whenComplete(() {
+    Future.delayed(const Duration(milliseconds: 400), () {
+      nameController.dispose();
+      debtorNameController.dispose();
+      debtorPhoneController.dispose();
+      totalAmountController.dispose();
+    });
+  });
 }
 
 /// Public helper function to open Join Wallet Modal Overlay directly from anywhere
@@ -939,7 +948,9 @@ void showJoinWalletSheet(BuildContext context) {
         );
       },
     ),
-  );
+  ).whenComplete(() {
+    Future.delayed(const Duration(milliseconds: 400), codeController.dispose);
+  });
 }
 
 Widget _buildIOSTypeOption(BuildContext context, StateSetter setState,
