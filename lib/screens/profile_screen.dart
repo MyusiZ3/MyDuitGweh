@@ -479,89 +479,189 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ) {
     final isDark = Theme.of(parentCtx).brightness == Brightness.dark;
     final sheetBg = isDark ? const Color(0xFF141416) : Colors.white;
+    final fieldBg = isDark ? const Color(0xFF1C1C1F) : const Color(0xFFF4F4F5);
     final border = isDark ? _darkBorder : _lightBorder;
     final textPrimary = isDark ? _textPrimaryDark : _textPrimaryLight;
     final textSecondary = isDark ? _textSecondaryDark : _textSecondaryLight;
+    String query = '';
 
     showModalBottomSheet<void>(
       context: parentCtx,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          decoration: BoxDecoration(
-            color: sheetBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: border)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSheetDragHandle(isDark),
-                  const SizedBox(height: 12),
-                  Text(
-                    bankName,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'auto_bank_default_wallet'.tr,
-                      style: TextStyle(
-                        fontWeight: currentWalletId == null
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: textPrimary,
-                      ),
-                    ),
-                    trailing: currentWalletId == null
-                        ? Icon(CupertinoIcons.checkmark_alt,
-                            color: isDark ? _pastelLime : textPrimary)
-                        : null,
-                    onTap: () async {
-                      await onPicked(null);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                  ),
-                  ...wallets.map((w) {
-                    final isSelected = w.id == currentWalletId;
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        w.walletName,
-                        style: TextStyle(
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: textPrimary,
-                        ),
-                      ),
-                      subtitle: Text(
-                        CurrencyFormatter.formatCurrency(w.balance),
-                        style: TextStyle(fontSize: 12, color: textSecondary),
-                      ),
-                      trailing: isSelected
-                          ? Icon(CupertinoIcons.checkmark_alt,
-                              color: isDark ? _pastelLime : textPrimary)
-                          : null,
-                      onTap: () async {
-                        await onPicked(w.id);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    );
-                  }),
-                ],
+        return StatefulBuilder(
+          builder: (sbCtx, setPickerState) {
+            final filtered = wallets
+                .where((w) =>
+                    w.walletName.toLowerCase().contains(query.toLowerCase()))
+                .toList();
+
+            return Container(
+              height: MediaQuery.of(sbCtx).size.height * 0.65,
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(sbCtx).viewInsets.bottom,
               ),
-            ),
-          ),
+              decoration: BoxDecoration(
+                color: sheetBg,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSheetDragHandle(isDark),
+                          const SizedBox(height: 12),
+                          Text(
+                            bankName,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            height: 42,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: fieldBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: border, width: 0.8),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(CupertinoIcons.search,
+                                    size: 16, color: textSecondary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    onChanged: (val) =>
+                                        setPickerState(() => query = val),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: textPrimary,
+                                    ),
+                                    decoration: InputDecoration(
+                                      hintText: 'wallet_pick_search'.tr,
+                                      hintStyle: TextStyle(
+                                        fontSize: 13.5,
+                                        color: textSecondary,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                        children: [
+                          if (query.isEmpty)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                CupertinoIcons.sparkles,
+                                size: 19,
+                                color: currentWalletId == null
+                                    ? (isDark ? _pastelLime : textPrimary)
+                                    : textSecondary,
+                              ),
+                              title: Text(
+                                'auto_bank_default_wallet'.tr,
+                                style: TextStyle(
+                                  fontWeight: currentWalletId == null
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              trailing: currentWalletId == null
+                                  ? Icon(CupertinoIcons.checkmark_alt,
+                                      color: isDark ? _pastelLime : textPrimary)
+                                  : null,
+                              onTap: () async {
+                                await onPicked(null);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                            ),
+                          if (filtered.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 32),
+                              child: Center(
+                                child: Text(
+                                  'wallet_pick_not_found'.tr,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: textSecondary,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            ...filtered.map((w) {
+                              final isSelected = w.id == currentWalletId;
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  CupertinoIcons.creditcard,
+                                  size: 19,
+                                  color: isSelected
+                                      ? (isDark ? _pastelLime : textPrimary)
+                                      : textSecondary,
+                                ),
+                                title: Text(
+                                  w.walletName,
+                                  style: TextStyle(
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  CurrencyFormatter.formatCurrency(w.balance),
+                                  style: TextStyle(
+                                      fontSize: 12, color: textSecondary),
+                                ),
+                                trailing: isSelected
+                                    ? Icon(CupertinoIcons.checkmark_alt,
+                                        color:
+                                            isDark ? _pastelLime : textPrimary)
+                                    : null,
+                                onTap: () async {
+                                  await onPicked(w.id);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                },
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
