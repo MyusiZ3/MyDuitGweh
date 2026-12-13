@@ -14,6 +14,8 @@ import '../models/wallet_model.dart';
 import '../widgets/shimmer_loading.dart';
 import '../models/debt_model.dart';
 import '../services/debt_service.dart';
+import '../services/auto_transaction_service.dart';
+import '../utils/currency_formatter.dart';
 import '../utils/app_theme.dart';
 import '../utils/ui_helper.dart';
 import '../utils/tone_dictionary.dart';
@@ -87,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handleInit() async {
     await _notificationService.init(); // Inisiasi & Minta Izin Notifikasi awal
     _loadSettings();
+    AutoTransactionService.loadPending(_uid);
     _initNotificationListener();
     _checkAdminRole();
     _initSurveyListener();
@@ -672,6 +675,23 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
+                        // 4.5 PENDING AUTO-BANK TRANSACTIONS (MANUAL ACC)
+                        SliverToBoxAdapter(
+                          child: ValueListenableBuilder<List<PendingAutoTx>>(
+                            valueListenable:
+                                AutoTransactionService.pendingNotifier,
+                            builder: (context, pendingList, _) {
+                              if (pendingList.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return _buildPendingAutoTxCard(
+                                context,
+                                pendingList,
+                              );
+                            },
+                          ),
+                        ),
+
                         // 5. RECENT TRANSACTIONS
                         const HomeRecentTransactionsHeader(),
                         HomeRecentTransactions(
@@ -691,6 +711,148 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPendingAutoTxCard(
+    BuildContext context,
+    List<PendingAutoTx> items,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final border = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final textPrimary =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final accentBg = isDark ? AppColors.pastelLime : AppColors.textPrimary;
+    final accentFg = isDark ? AppColors.textOnPastel : Colors.white;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: border, width: 0.9),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  CupertinoIcons.bolt_horizontal_circle_fill,
+                  size: 16,
+                  color: isDark ? AppColors.pastelLime : AppColors.textPrimary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'pending_tx_title'.trParams({'count': '${items.length}'}),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...items.take(3).map((item) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item.sourceApp} · ${item.category.trCategory}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.description,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${item.isIncome ? '+' : '-'}${CurrencyFormatter.formatCurrency(item.amount)}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: item.isIncome
+                            ? AppColors.income
+                            : AppColors.expense,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () async {
+                        await AutoTransactionService.approvePending(
+                          uid: _uid,
+                          item: item,
+                        );
+                        if (context.mounted) {
+                          UIHelper.showSuccessSnackBar(
+                              context, 'pending_tx_approved'.tr);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: accentBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'pending_tx_approve'.tr,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: accentFg,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: () => AutoTransactionService.dismissPending(
+                        uid: _uid,
+                        pendingId: item.id,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          CupertinoIcons.xmark,
+                          size: 15,
+                          color: textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
     );
   }
 

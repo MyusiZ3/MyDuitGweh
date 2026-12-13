@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'notif_local_db_service.dart';
 import 'notif_sync_service.dart';
 import 'notif_recognition_service.dart';
-import 'firestore_service.dart';
+import 'auto_transaction_service.dart';
 
 /// Service untuk komunikasi Flutter ↔ Android Native via MethodChannel / EventChannel
 class NotifListenerBridge {
@@ -46,16 +46,17 @@ class NotifListenerBridge {
 
       // 1. Check if it's a financial app
       if (NotifRecognitionService.isFinancialApp(notif.package_)) {
-        final tx = NotifRecognitionService.parseTransaction(notif.package_, notif.text);
+        final combinedText = notif.title.isNotEmpty
+            ? '${notif.title} ${notif.text}'
+            : notif.text;
+        final tx = NotifRecognitionService.parseTransaction(
+            notif.package_, combinedText);
         if (tx != null) {
           // Track A: Auto-Transaction (PRIVATE - SKIP SYNC LOG)
-          debugPrint('💸 Auto-Sync: Recording transaction from ${tx.sourceApp}');
-          await FirestoreService().addAutoTransaction(
+          debugPrint('💸 Auto-Sync: Ingesting transaction from ${tx.sourceApp}');
+          await AutoTransactionService.ingestFromNotification(
             uid: uid,
-            amount: tx.amount,
-            isIncome: tx.isIncome,
-            title: tx.sourceApp,
-            description: tx.description,
+            tx: tx,
           );
           // Return without saving to local SQLite (so it won't be synced to Admin logs)
           return notif;

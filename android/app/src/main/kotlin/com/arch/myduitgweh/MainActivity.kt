@@ -2,19 +2,88 @@ package com.arch.myduitgweh
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedReader
 import java.io.File
+import java.io.FileOutputStream
 import java.io.FileReader
 
 class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         const val PERF_CHANNEL = "com.myduitgweh/performance"
+        const val SHARE_CHANNEL = "com.myduitgweh/share_intent"
+    }
+
+    private var shareChannel: MethodChannel? = null
+    private var pendingSharedPaths: List<String>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleShareIntent(intent, notifyFlutter = false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShareIntent(intent, notifyFlutter = true)
+    }
+
+    private fun handleShareIntent(intent: Intent?, notifyFlutter: Boolean) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        val type = intent.type ?: return
+        if (!type.startsWith("image/")) return
+
+        val uris = mutableListOf<Uri>()
+        if (action == Intent.ACTION_SEND) {
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (uri != null) uris.add(uri)
+        } else if (action == Intent.ACTION_SEND_MULTIPLE) {
+            val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            }
+            if (list != null) uris.addAll(list)
+        }
+
+        if (uris.isEmpty()) return
+
+        val copiedPaths = mutableListOf<String>()
+        val ts = System.currentTimeMillis()
+        uris.forEachIndexed { idx, uri ->
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val outFile = File(cacheDir, "shared_receipt_${ts}_$idx.jpg")
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output)
+                    }
+                    copiedPaths.add(outFile.absolutePath)
+                }
+            } catch (_: Exception) {}
+        }
+
+        if (copiedPaths.isEmpty()) return
+
+        if (notifyFlutter && shareChannel != null) {
+            shareChannel?.invokeMethod("onSharedImages", copiedPaths)
+        } else {
+            pendingSharedPaths = copiedPaths
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -66,6 +135,19 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // ── MethodChannel: Share Bukti Transfer / QRIS ke Flutter ──
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL)
+        shareChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getInitialSharedImages" -> {
+                    val paths = pendingSharedPaths
+                    pendingSharedPaths = null
+                    result.success(paths)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private fun getDevicePerformanceInfo(): Map<String, Any> {

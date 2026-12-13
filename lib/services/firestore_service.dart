@@ -218,8 +218,12 @@ class FirestoreService {
     required bool isIncome,
     required String title,
     required String description,
+    String? walletId,
+    String? category,
   }) async {
-    final walletId = await getOrCreateFinancialWallet(uid);
+    final targetWalletId = (walletId != null && walletId.isNotEmpty)
+        ? walletId
+        : await getOrCreateFinancialWallet(uid);
 
     // Get current user name for createdByName if possible
     final userSnap = await _firestore.collection('users').doc(uid).get();
@@ -227,10 +231,12 @@ class FirestoreService {
 
     final transaction = TransactionModel(
       id: '',
-      walletId: walletId,
+      walletId: targetWalletId,
       amount: amount,
       type: isIncome ? 'income' : 'expense',
-      category: 'Auto-Sync', // Default category for recognition
+      category: (category != null && category.isNotEmpty)
+          ? category
+          : (isIncome ? 'Transfer Masuk' : 'Belanja'),
       note: '$title: $description',
       date: DateTime.now(),
       createdBy: uid,

@@ -5,48 +5,126 @@ class TransactionData {
   final bool isIncome;
   final String description;
   final String sourceApp;
+  final String category;
+  final String? refId;
 
   TransactionData({
     required this.amount,
     required this.isIncome,
     required this.description,
     required this.sourceApp,
+    this.category = 'Belanja',
+    this.refId,
   });
 }
 
 class NotifRecognitionService {
-  // Financial Apps Package Names
+  // Financial Apps Package Names (Indonesian Banks & E-Wallets)
   static const Map<String, String> _financialApps = {
     'com.bca': 'BCA Mobile',
+    'com.bca.mybca.omni.android': 'myBCA',
+    'com.bcadigital.blu': 'blu by BCA',
     'id.co.bri.brimo': 'BRImo',
-    'com.bankmandiri.livin': 'Livin\' by Mandiri',
+    'com.bankmandiri.livin': "Livin' Mandiri",
+    'id.bmri.livin': "Livin' Mandiri",
     'src.com.bni': 'BNI Mobile',
+    'id.bni.wondr': 'wondr by BNI',
+    'id.co.bankbkemobile.digitalbank': 'SeaBank',
+    'com.jago.digitalBanking': 'Bank Jago',
+    'com.bsm.activity2': 'BSI Mobile',
     'com.gojek.app': 'GoPay',
+    'com.gojek.gopay': 'GoPay',
     'com.shopee.id': 'ShopeePay',
     'com.ovo.id': 'OVO',
     'id.dana': 'DANA',
     'com.telkom.mwallet': 'LinkAja',
+    'id.flip': 'Flip',
+    'com.btpn.dc': 'Jenius',
+    'id.co.cimbniaga.mobile.android': 'OCTO Mobile',
+    'net.myinfosys.PermataMobileX': 'PermataME',
   };
 
-  // Keywords for detection
+  /// Distinct list of supported bank/e-wallet names for Profile wallet mapping UI
+  static List<String> get supportedBankNames =>
+      _financialApps.values.toSet().toList()..sort();
+
+  // Anti-promo & Anti-OTP blocklist
+  static const List<String> _blocklistKeywords = [
+    'kode otp',
+    'otp ',
+    ' otp',
+    'kode verifikasi',
+    'verification code',
+    'jangan bagikan',
+    'rahasia',
+    'promo ',
+    'diskon hingga',
+    'cashback hingga',
+    'cashback s/d',
+    'voucher',
+    'klaim sekarang',
+    'ajak teman',
+    'yuk transaksi',
+    'serbu',
+    'flash sale',
+    'gratis ongkir',
+    'dapatkan ',
+    'menangkan ',
+    'undian',
+    'cicilan 0%',
+    'pinjaman',
+    'limit hingga',
+    'tagihan akan jatuh tempo',
+  ];
+
+  // Must contain at least one completed-transaction indicator
+  static const List<String> _txCompletedKeywords = [
+    'berhasil',
+    'sukses',
+    'success',
+    'diterima',
+    'dana masuk',
+    'uang masuk',
+    'transfer',
+    'pembayaran',
+    'bayar',
+    'qris',
+    'debit',
+    'kredit',
+    'top up',
+    'topup',
+    'terima uang',
+    'mutasi',
+    'pembelian',
+    'tarik tunai',
+  ];
+
   static const List<String> _incomeKeywords = [
     'diterima',
     'dana masuk',
-    'top up',
+    'uang masuk',
+    'terima uang',
+    'top up berhasil',
+    'topup berhasil',
     'transfer dari',
-    'cashback',
     'kredit',
-    'pemasukan'
+    'pemasukan',
+    'refund',
+    'masuk sebesar',
   ];
 
   static const List<String> _expenseKeywords = [
     'pembayaran',
     'transfer ke',
+    'kirim ke',
     'qris',
     'bayar',
     'debit',
     'pengeluaran',
-    'berhasil kirim'
+    'berhasil kirim',
+    'pembelian',
+    'tarik tunai',
+    'keluar sebesar',
   ];
 
   static bool isFinancialApp(String packageName) {
@@ -58,98 +136,164 @@ class NotifRecognitionService {
   }
 
   static TransactionData? parseTransaction(String packageName, String text) {
+    if (text.trim().isEmpty) return null;
     final lowerText = text.toLowerCase();
 
-    // 1. Determine Income vs Expense
+    // 1. Block promos & OTPs immediately
+    for (final blocked in _blocklistKeywords) {
+      if (lowerText.contains(blocked)) {
+        debugPrint('NotifRecognition: Blocked promo/OTP -> "$blocked"');
+        return null;
+      }
+    }
+
+    // 2. Require at least one completed-transaction keyword
+    final hasTxSignal =
+        _txCompletedKeywords.any((kw) => lowerText.contains(kw));
+    if (!hasTxSignal) return null;
+
+    // 3. Determine Income vs Expense
     bool? isIncome;
-    for (var keyword in _incomeKeywords) {
+    for (final keyword in _incomeKeywords) {
       if (lowerText.contains(keyword)) {
         isIncome = true;
         break;
       }
     }
-
     if (isIncome == null) {
-      for (var keyword in _expenseKeywords) {
+      for (final keyword in _expenseKeywords) {
         if (lowerText.contains(keyword)) {
           isIncome = false;
           break;
         }
       }
     }
-
-    // Default to Expense if unclear but from a financial app
     isIncome ??= false;
 
-    // 2. Extract Amount
-    // Matches patterns like "Rp 50.000", "50,000", "Rp50.000", "100.000,00"
-    final regex =
-        RegExp(r'(?:rp|idr)?[\s\.]?([\d\.,]{3,})', caseSensitive: false);
-    final match = regex.firstMatch(text);
-
+    // 4. Strictly extract currency-prefixed amount (Rp / IDR)
+    final currencyRegex = RegExp(
+      r'(?:rp\.?|idr)\s*([\d]{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d{3,})',
+      caseSensitive: false,
+    );
+    final match = currencyRegex.firstMatch(text);
     if (match == null) return null;
 
-    String amountStr = match.group(1)!;
-    // Clean string (remove dots for thousands, commas for decimals)
-    // Assume Indonesian format: 1.000.000 or 1,000,000
-    // Standardize: remove all non-digits except common decimal separator (if any)
-    // For now, removing all '.' and ',' to get raw number, then handling decimal
-
-    // If it has both . and , (e.g. 1.000,50), the last one is likely decimal
-    double originalAmount = 0;
-    try {
-      // Very simple cleaner: Remove all non-numeric except the last comma/dot if it looks like decimal
-      String cleaned = amountStr.replaceAll(RegExp(r'[^0-9]'), '');
-
-      // If we see something like 1.000.000, we just want the digits
-      // But if we see 50,50 we might want 50.5
-      // For this simple version, let's just take the digits and parse as double
-      originalAmount = double.parse(cleaned);
-
-      // If it's a huge number but common for IDR (e.g. 5000000), it's likely rounded.
-      // If it looks like it had decimals (last 2 digits), let's assume it might be cents if > 1000
-      // Actually, banking apps in ID usually show full amount.
-      // If it ends with ",00" or ".00", we should divide by 100 if we didn't remove it.
-      // But we removed all non-digits. Let's refine.
-
-      // Better regex for IDR: 1.000.000 -> 1000000
-      if (amountStr.contains(',') && amountStr.contains('.')) {
-        // Mixed. Assume 1.234,56
-        String clean = amountStr.replaceAll('.', '').replaceAll(',', '.');
-        originalAmount = double.parse(clean);
-      } else if (amountStr.contains(',')) {
-        // Comma only. In ID, 1.000 becomes 1000. 1,50 becomes 1.5
-        // But many apps use 1,000 as thousands.
-        // HEURISTIC: If comma count == 1 and digits after comma == 3, it's thousands.
-        List<String> parts = amountStr.split(',');
-        if (parts.length == 2 && parts[1].length == 3) {
-          originalAmount = double.parse(amountStr.replaceAll(',', ''));
-        } else {
-          originalAmount = double.parse(amountStr.replaceAll(',', '.'));
-        }
-      } else if (amountStr.contains('.')) {
-        // Dot only. In ID, 1.000 is thousands.
-        List<String> parts = amountStr.split('.');
-        if (parts.length == 2 && parts[1].length != 3) {
-          // Likely decimal (e.g. 1.5)
-          originalAmount = double.parse(amountStr);
-        } else {
-          // Likely thousands (e.g. 1.000 or 1.000.000)
-          originalAmount = double.parse(amountStr.replaceAll('.', ''));
-        }
-      }
-    } catch (e) {
-      debugPrint('Error parsing amount: $e');
+    final String amountStr = match.group(1)!;
+    final double? parsedAmount = _parseIndonesianAmount(amountStr);
+    if (parsedAmount == null || parsedAmount < 500 || parsedAmount > 500000000) {
       return null;
     }
 
-    if (originalAmount <= 0) return null;
+    // 5. Extract optional Reference ID / RRN for exact deduplication
+    final refMatch = RegExp(
+      r'(?:ref|rrn|no\.?\s*ref|id\s*transaksi)[:\s#-]*([A-Za-z0-9]{6,24})',
+      caseSensitive: false,
+    ).firstMatch(text);
+    final String? refId = refMatch?.group(1);
 
+    // 6. Infer canonical category from notification text
+    final String category = _inferCategory(lowerText, isIncome);
+
+    final cleanedDesc = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return TransactionData(
-      amount: originalAmount,
+      amount: parsedAmount,
       isIncome: isIncome,
-      description: text.length > 50 ? '${text.substring(0, 47)}...' : text,
+      description: cleanedDesc.length > 72
+          ? '${cleanedDesc.substring(0, 69)}...'
+          : cleanedDesc,
       sourceApp: getAppName(packageName),
+      category: category,
+      refId: refId,
     );
+  }
+
+  static double? _parseIndonesianAmount(String amountStr) {
+    try {
+      if (amountStr.contains(',') && amountStr.contains('.')) {
+        // Determine which separator is decimal based on last position
+        if (amountStr.lastIndexOf(',') > amountStr.lastIndexOf('.')) {
+          return double.parse(
+              amountStr.replaceAll('.', '').replaceAll(',', '.'));
+        } else {
+          return double.parse(amountStr.replaceAll(',', ''));
+        }
+      } else if (amountStr.contains(',')) {
+        final parts = amountStr.split(',');
+        if (parts.length == 2 && parts[1].length <= 2) {
+          return double.parse(amountStr.replaceAll(',', '.'));
+        }
+        return double.parse(amountStr.replaceAll(',', ''));
+      } else if (amountStr.contains('.')) {
+        final parts = amountStr.split('.');
+        if (parts.length == 2 && parts[1].length <= 2) {
+          return double.parse(amountStr);
+        }
+        return double.parse(amountStr.replaceAll('.', ''));
+      }
+      return double.parse(amountStr);
+    } catch (e) {
+      debugPrint('Error parsing notif amount: $e');
+      return null;
+    }
+  }
+
+  static String _inferCategory(String lowerText, bool isIncome) {
+    if (isIncome) {
+      if (lowerText.contains('gaji') || lowerText.contains('payroll')) {
+        return 'Gaji';
+      }
+      return 'Transfer Masuk';
+    }
+    if (lowerText.contains('gofood') ||
+        lowerText.contains('grabfood') ||
+        lowerText.contains('shopeefood') ||
+        lowerText.contains('kopi') ||
+        lowerText.contains('cafe') ||
+        lowerText.contains('resto') ||
+        lowerText.contains('mcd') ||
+        lowerText.contains('kfc') ||
+        lowerText.contains('starbucks') ||
+        lowerText.contains('warung') ||
+        lowerText.contains('bakery')) {
+      return 'Makanan';
+    }
+    if (lowerText.contains('indomaret') ||
+        lowerText.contains('alfamart') ||
+        lowerText.contains('alfamidi') ||
+        lowerText.contains('superindo') ||
+        lowerText.contains('tokopedia') ||
+        lowerText.contains('shopee') ||
+        lowerText.contains('lazada') ||
+        lowerText.contains('blibli')) {
+      return 'Belanja';
+    }
+    if (lowerText.contains('gojek') ||
+        lowerText.contains('grab') ||
+        lowerText.contains('pertamina') ||
+        lowerText.contains('shell') ||
+        lowerText.contains('kai') ||
+        lowerText.contains('parkir') ||
+        lowerText.contains('tol')) {
+      return 'Transportasi';
+    }
+    if (lowerText.contains('pln') ||
+        lowerText.contains('listrik') ||
+        lowerText.contains('pdam') ||
+        lowerText.contains('indihome') ||
+        lowerText.contains('telkomsel') ||
+        lowerText.contains('pulsa') ||
+        lowerText.contains('bpjs')) {
+      return 'Tagihan';
+    }
+    if (lowerText.contains('apotek') ||
+        lowerText.contains('klinik') ||
+        lowerText.contains('rumah sakit') ||
+        lowerText.contains('halodoc')) {
+      return 'Kesehatan';
+    }
+    if (lowerText.contains('transfer')) {
+      return 'Transfer Keluar';
+    }
+    return 'Belanja';
   }
 }

@@ -6,7 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/survey_config_model.dart';
+import '../models/wallet_model.dart';
 import '../services/auth_service.dart';
+import '../services/auto_transaction_service.dart';
+import '../services/firestore_service.dart';
+import '../services/notif_listener_bridge.dart';
+import '../services/notif_recognition_service.dart';
 import '../services/notification_service.dart';
 import '../services/performance_service.dart';
 import '../services/security_service.dart';
@@ -64,6 +69,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _isBiometricEnabled = false;
   bool _isNotificationEnabled = false;
+  bool _autoBankEnabled = true;
+  AutoRecordMode _autoBankMode = AutoRecordMode.auto;
   double _monthlyBudget = 0.0;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   bool _isCheckingSurvey = false;
@@ -80,9 +87,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     final isBio = await _securityService.isBiometricEnabled(uid: _uid);
+    final autoBankOn =
+        _uid.isNotEmpty ? await AutoTransactionService.isEnabled(_uid) : true;
+    final autoBankMode = _uid.isNotEmpty
+        ? await AutoTransactionService.getMode(_uid)
+        : AutoRecordMode.auto;
     if (!mounted) return;
     setState(() {
       _isBiometricEnabled = isBio;
+      _autoBankEnabled = autoBankOn;
+      _autoBankMode = autoBankMode;
       _isNotificationEnabled = prefs.getBool('use_notifications') ?? false;
       _monthlyBudget = (_uid.isNotEmpty
               ? prefs.getDouble('${_uid}_monthly_budget')
@@ -111,6 +125,448 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  String _getAutoBankLabel() {
+    if (!_autoBankEnabled) return 'auto_bank_off'.tr;
+    return _autoBankMode == AutoRecordMode.manual
+        ? 'auto_bank_mode_manual'.tr
+        : 'auto_bank_mode_auto'.tr;
+  }
+
+  Future<void> _showAutoBankSheet() async {
+    _triggerHaptic();
+    if (_uid.isEmpty) return;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF121214) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF202024) : const Color(0xFFF4F4F5);
+    final borderColor = isDark ? _darkBorder : _lightBorder;
+    final textPrimary = isDark ? _textPrimaryDark : _textPrimaryLight;
+    final textSecondary = isDark ? _textSecondaryDark : _textSecondaryLight;
+
+    bool enabled = await AutoTransactionService.isEnabled(_uid);
+    AutoRecordMode mode = await AutoTransactionService.getMode(_uid);
+    Map<String, String> mapping =
+        await AutoTransactionService.getWalletMapping(_uid);
+    final bool hasNotifAccess = await NotifListenerBridge.isAccessGranted();
+    final wallets = await FirestoreService().getWalletsStream(_uid).first;
+    final personalWallets = wallets.where((w) => !w.isDebt).toList();
+
+    if (!mounted) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) {
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(sheetCtx).size.height * 0.85,
+              ),
+              decoration: BoxDecoration(
+                color: sheetBg,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSheetDragHandle(isDark),
+                          const SizedBox(height: 12),
+                          _buildSheetHeader(
+                            context: sheetCtx,
+                            title: 'auto_bank_title'.tr,
+                            subtitle: '',
+                            isDark: isDark,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Master Toggle
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border:
+                                    Border.all(color: borderColor, width: 0.8),
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'auto_bank_toggle_label'.tr,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  _buildCustomSwitch(
+                                    value: enabled,
+                                    isDark: isDark,
+                                    onChanged: (val) async {
+                                      _triggerHaptic();
+                                      await AutoTransactionService.setEnabled(
+                                          _uid, val);
+                                      setSheetState(() => enabled = val);
+                                      if (mounted) {
+                                        setState(() => _autoBankEnabled = val);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            if (!hasNotifAccess) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: _pastelAmber
+                                      .withOpacity(isDark ? 0.12 : 0.18),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: _pastelAmber.withOpacity(0.35),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'auto_bank_perm_needed'.tr,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? _pastelAmber
+                                              : const Color(0xFF92400E),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    GestureDetector(
+                                      onTap: () =>
+                                          NotifListenerBridge.openSettings(),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? _pastelAmber
+                                              : const Color(0xFF92400E),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          'auto_bank_open_settings'.tr,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: isDark
+                                                ? _textOnPastel
+                                                : Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+
+                            const SizedBox(height: 16),
+                            Text(
+                              'auto_bank_mode_section'.tr,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
+                                color: textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _buildSelectableOptionCard(
+                              isDark: isDark,
+                              cardBg: cardBg,
+                              borderColor: borderColor,
+                              icon: CupertinoIcons.bolt_fill,
+                              title: 'auto_bank_mode_auto'.tr,
+                              subtitle: 'auto_bank_auto_sub'.tr,
+                              isSelected: mode == AutoRecordMode.auto,
+                              onTap: () async {
+                                _triggerHaptic();
+                                await AutoTransactionService.setMode(
+                                    _uid, AutoRecordMode.auto);
+                                setSheetState(() => mode = AutoRecordMode.auto);
+                                if (mounted) {
+                                  setState(() =>
+                                      _autoBankMode = AutoRecordMode.auto);
+                                }
+                              },
+                            ),
+                            _buildSelectableOptionCard(
+                              isDark: isDark,
+                              cardBg: cardBg,
+                              borderColor: borderColor,
+                              icon: CupertinoIcons.checkmark_shield,
+                              title: 'auto_bank_mode_manual'.tr,
+                              subtitle: 'auto_bank_manual_sub'.tr,
+                              isSelected: mode == AutoRecordMode.manual,
+                              onTap: () async {
+                                _triggerHaptic();
+                                await AutoTransactionService.setMode(
+                                    _uid, AutoRecordMode.manual);
+                                setSheetState(
+                                    () => mode = AutoRecordMode.manual);
+                                if (mounted) {
+                                  setState(() =>
+                                      _autoBankMode = AutoRecordMode.manual);
+                                }
+                              },
+                            ),
+
+                            const SizedBox(height: 12),
+                            Text(
+                              'auto_bank_mapping_section'.tr,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
+                                color: textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border:
+                                    Border.all(color: borderColor, width: 0.8),
+                              ),
+                              child: Column(
+                                children: NotifRecognitionService
+                                    .supportedBankNames
+                                    .asMap()
+                                    .entries
+                                    .map((entry) {
+                                  final idx = entry.key;
+                                  final bank = entry.value;
+                                  final mappedId = mapping[bank];
+                                  final mappedWallet = personalWallets
+                                      .where((w) => w.id == mappedId)
+                                      .firstOrNull;
+                                  return Column(
+                                    children: [
+                                      if (idx > 0)
+                                        Divider(
+                                            height: 1,
+                                            indent: 14,
+                                            endIndent: 14,
+                                            color: borderColor),
+                                      InkWell(
+                                        onTap: () => _pickWalletForBank(
+                                          sheetCtx,
+                                          bank,
+                                          mappedId,
+                                          personalWallets,
+                                          (newId) async {
+                                            await AutoTransactionService
+                                                .setWalletForBank(
+                                                    _uid, bank, newId);
+                                            mapping =
+                                                await AutoTransactionService
+                                                    .getWalletMapping(_uid);
+                                            setSheetState(() {});
+                                          },
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 12),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  bank,
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                mappedWallet?.walletName ??
+                                                    'auto_bank_default_wallet'
+                                                        .tr,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: mappedWallet != null
+                                                      ? (isDark
+                                                          ? _pastelLime
+                                                          : textPrimary)
+                                                      : textSecondary,
+                                                  fontWeight:
+                                                      mappedWallet != null
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Icon(
+                                                CupertinoIcons.chevron_right,
+                                                size: 13,
+                                                color: textSecondary,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+
+                            const SizedBox(height: 14),
+                            Text(
+                              'auto_bank_share_tip'.tr,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.45,
+                                color: textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _pickWalletForBank(
+    BuildContext parentCtx,
+    String bankName,
+    String? currentWalletId,
+    List<WalletModel> wallets,
+    Future<void> Function(String? walletId) onPicked,
+  ) {
+    final isDark = Theme.of(parentCtx).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF141416) : Colors.white;
+    final border = isDark ? _darkBorder : _lightBorder;
+    final textPrimary = isDark ? _textPrimaryDark : _textPrimaryLight;
+    final textSecondary = isDark ? _textSecondaryDark : _textSecondaryLight;
+
+    showModalBottomSheet<void>(
+      context: parentCtx,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: border)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSheetDragHandle(isDark),
+                  const SizedBox(height: 12),
+                  Text(
+                    bankName,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'auto_bank_default_wallet'.tr,
+                      style: TextStyle(
+                        fontWeight: currentWalletId == null
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: textPrimary,
+                      ),
+                    ),
+                    trailing: currentWalletId == null
+                        ? Icon(CupertinoIcons.checkmark_alt,
+                            color: isDark ? _pastelLime : textPrimary)
+                        : null,
+                    onTap: () async {
+                      await onPicked(null);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
+                  ...wallets.map((w) {
+                    final isSelected = w.id == currentWalletId;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        w.walletName,
+                        style: TextStyle(
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        CurrencyFormatter.formatCurrency(w.balance),
+                        style: TextStyle(fontSize: 12, color: textSecondary),
+                      ),
+                      trailing: isSelected
+                          ? Icon(CupertinoIcons.checkmark_alt,
+                              color: isDark ? _pastelLime : textPrimary)
+                          : null,
+                      onTap: () async {
+                        await onPicked(w.id);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   String _getShortPerformanceLabel() {
     final isEn = ToneManager.isEnglish;
     switch (PerformanceService.currentMode) {
@@ -131,18 +587,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final borderColor = isDark ? _darkBorder : _lightBorder;
 
     final options = [
-      (
-        tone: AppTone.normal,
-        title: 'Bahasa Indonesia',
-        subtitle: 'Gunakan Bahasa Indonesia di seluruh aplikasi',
-        badge: 'ID',
-      ),
-      (
-        tone: AppTone.english,
-        title: 'English',
-        subtitle: 'Use English across the app',
-        badge: 'EN',
-      ),
+      (tone: AppTone.normal, title: 'Bahasa Indonesia', badge: 'ID'),
+      (tone: AppTone.english, title: 'English', badge: 'EN'),
     ];
 
     showModalBottomSheet<void>(
@@ -162,7 +608,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: ValueListenableBuilder<AppTone>(
                 valueListenable: ToneManager.notifier,
                 builder: (context, currentTone, _) {
-                  final isEn = currentTone == AppTone.english;
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,13 +616,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 12),
                       _buildSheetHeader(
                         context: ctx,
-                        title: isEn ? 'Language' : 'Bahasa',
-                        subtitle: isEn
-                            ? 'Choose your preferred app language'
-                            : 'Pilih bahasa tampilan aplikasi',
+                        title: 'pref_language'.tr,
+                        subtitle: '',
                         isDark: isDark,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       ...options.map((opt) {
                         final isSelected = opt.tone == AppTone.english
                             ? currentTone == AppTone.english
@@ -188,7 +631,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           borderColor: borderColor,
                           icon: CupertinoIcons.globe,
                           title: opt.title,
-                          subtitle: opt.subtitle,
                           badge: opt.badge,
                           isSelected: isSelected,
                           onTap: () async {
@@ -338,8 +780,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 12),
                   _buildSheetHeader(
                     context: ctx,
-                    title: 'Waktu Pengingat Harian',
-                    subtitle: 'Pilih jam notifikasi pencatatan transaksi',
+                    title: 'pref_reminder_time'.tr,
+                    subtitle: '',
                     isDark: isDark,
                   ),
                   const SizedBox(height: 16),
@@ -385,9 +827,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            child: const Text(
-                              'Batal',
-                              style: TextStyle(
+                            child: Text(
+                              'common_cancel'.tr,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -411,9 +853,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            child: const Text(
-                              'Simpan',
-                              style: TextStyle(
+                            child: Text(
+                              'common_save'.tr,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -621,20 +1063,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final options = [
       (
         mode: ThemeMode.system,
-        title: 'Sesuai Sistem',
-        subtitle: 'Ikuti pengaturan tema perangkat secara otomatis',
+        title: 'pref_theme_system'.tr,
         icon: CupertinoIcons.circle_lefthalf_fill,
       ),
       (
         mode: ThemeMode.light,
-        title: 'Terang',
-        subtitle: 'Tampilan cerah untuk visibilitas siang hari',
+        title: 'pref_theme_light'.tr,
         icon: CupertinoIcons.sun_max_fill,
       ),
       (
         mode: ThemeMode.dark,
-        title: 'Gelap',
-        subtitle: 'Nyaman di mata dan hemat daya layar OLED',
+        title: 'pref_theme_dark'.tr,
         icon: CupertinoIcons.moon_fill,
       ),
     ];
@@ -664,11 +1103,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 12),
                       _buildSheetHeader(
                         context: ctx,
-                        title: 'Mode Tampilan',
-                        subtitle: 'Pilih tema layar aplikasi',
+                        title: 'pref_appearance'.tr,
+                        subtitle: '',
                         isDark: isDark,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       ...options.map((opt) {
                         final isSelected = currentMode == opt.mode;
                         return _buildSelectableOptionCard(
@@ -677,7 +1116,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           borderColor: borderColor,
                           icon: opt.icon,
                           title: opt.title,
-                          subtitle: opt.subtitle,
                           isSelected: isSelected,
                           onTap: () async {
                             _triggerHaptic();
@@ -705,29 +1143,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final borderColor = isDark ? _darkBorder : _lightBorder;
 
     final chipInfo =
-        'Chip: ${PerformanceService.detectedChipName}${PerformanceService.totalRamMb > 0 ? ' • ${(PerformanceService.totalRamMb / 1024).toStringAsFixed(1)} GB RAM' : ''}';
+        '${PerformanceService.detectedChipName}${PerformanceService.totalRamMb > 0 ? ' • ${(PerformanceService.totalRamMb / 1024).toStringAsFixed(1)} GB RAM' : ''}';
 
     final options = [
       (
         mode: GraphicMode.auto,
-        title: 'Otomatis Sesuai Perangkat',
+        title: 'pref_gfx_auto'.tr,
         subtitle: PerformanceService.isLowMidEndDetected
-            ? 'Mode ringan aktif otomatis untuk perangkat ini'
-            : 'Efek visual penuh aktif otomatis untuk perangkat ini',
+            ? 'pref_gfx_auto_lite'.tr
+            : 'pref_gfx_auto_full'.tr,
         icon: CupertinoIcons.gauge,
-        badge: 'Rekomendasi',
+        badge: 'pref_gfx_recommended'.tr,
       ),
       (
         mode: GraphicMode.quality,
-        title: 'Kualitas Visual Penuh',
-        subtitle: 'Efek transparansi kaca dan animasi penuh aktif',
+        title: 'pref_gfx_full'.tr,
+        subtitle: 'pref_gfx_full_sub'.tr,
         icon: CupertinoIcons.layers_alt,
         badge: null,
       ),
       (
         mode: GraphicMode.performance,
-        title: 'Performa Tinggi (Ringan)',
-        subtitle: 'Tanpa efek blur berat, frame rate stabil & hemat baterai',
+        title: 'pref_gfx_lite'.tr,
+        subtitle: 'pref_gfx_lite_sub'.tr,
         icon: CupertinoIcons.bolt_fill,
         badge: null,
       ),
@@ -758,11 +1196,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 12),
                       _buildSheetHeader(
                         context: sheetCtx,
-                        title: 'Grafis & Performa',
+                        title: 'pref_graphics'.tr,
                         subtitle: chipInfo,
                         isDark: isDark,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       ...options.map((opt) {
                         final isSelected =
                             PerformanceService.currentMode == opt.mode;
@@ -1243,6 +1681,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       _buildDivider(borderColor),
+                      _buildTile(
+                        icon: CupertinoIcons.bolt_horizontal_circle,
+                        iconColor: _pastelSky,
+                        title: 'auto_bank_title'.tr,
+                        trailingText: _getAutoBankLabel(),
+                        isDark: isDark,
+                        showChevron: true,
+                        onTap: _showAutoBankSheet,
+                      ),
+                      _buildDivider(borderColor),
                       ValueListenableBuilder<ThemeMode>(
                         valueListenable: ThemeManager.notifier,
                         builder: (context, themeMode, _) {
@@ -1606,19 +2054,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: isDark ? _textPrimaryDark : _textPrimaryLight,
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: isDark ? _textSecondaryDark : _textSecondaryLight,
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: isDark ? _textSecondaryDark : _textSecondaryLight,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
         IconButton(
-          tooltip: 'Tutup',
+          tooltip: 'common_close'.tr,
           icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 22),
           color: isDark ? _textSecondaryDark : _textSecondaryLight,
           onPressed: () => Navigator.pop(context),
@@ -1633,42 +2083,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required Color borderColor,
     required IconData icon,
     required String title,
-    required String subtitle,
+    String? subtitle,
     required bool isSelected,
     required VoidCallback onTap,
     String? badge,
   }) {
     final textPrimary = isDark ? _textPrimaryDark : _textPrimaryLight;
     final textSecondary = isDark ? _textSecondaryDark : _textSecondaryLight;
+    final hasSub = subtitle != null && subtitle.isNotEmpty;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: isSelected
             ? (isDark ? _darkSurfaceRaised : const Color(0xFFE4E4E7))
             : cardBg,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: isSelected
                 ? (isDark ? Colors.white : _darkSurface)
                 : borderColor,
-            width: isSelected ? 1.5 : 0.8,
+            width: isSelected ? 1.3 : 0.8,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: hasSub ? 12 : 14,
+            ),
             child: Row(
               children: [
                 Icon(
                   icon,
-                  size: 20,
+                  size: 19,
                   color: isSelected ? textPrimary : textSecondary,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1683,7 +2137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: isSelected
-                                  ? FontWeight.w800
+                                  ? FontWeight.w700
                                   : FontWeight.w600,
                               color: textPrimary,
                             ),
@@ -1711,21 +2165,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: textSecondary,
+                      if (hasSub) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: textSecondary,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  width: 22,
-                  height: 22,
+                  width: 20,
+                  height: 20,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isSelected
@@ -1733,13 +2189,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         : Colors.transparent,
                     border: Border.all(
                       color: isSelected ? Colors.transparent : textSecondary,
-                      width: 1.5,
+                      width: 1.4,
                     ),
                   ),
                   child: isSelected
                       ? Icon(
                           CupertinoIcons.checkmark_alt,
-                          size: 14,
+                          size: 13,
                           color: isDark ? _darkSurface : Colors.white,
                         )
                       : null,

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/app_theme.dart';
@@ -14,7 +15,10 @@ import 'add_transaction_screen.dart';
 import 'colab_screen.dart';
 import 'report_screen.dart';
 import 'receipt_scanner_screen.dart';
+import 'receipt_review_screen.dart';
+import '../l10n/app_strings.dart';
 import '../utils/ui_helper.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/notification_permission_floating_card.dart';
 import '../utils/tone_dictionary.dart';
@@ -30,6 +34,9 @@ class MainNav extends StatefulWidget {
 }
 
 class MainNavState extends State<MainNav> with SingleTickerProviderStateMixin {
+  static const MethodChannel _shareChannel =
+      MethodChannel('com.myduitgweh/share_intent');
+
   int _currentIndex = 0;
   int _prevIndex = 0;
   late final AnimationController _pillMorphController;
@@ -43,10 +50,48 @@ class MainNavState extends State<MainNav> with SingleTickerProviderStateMixin {
       value: 1.0,
       animationBehavior: AnimationBehavior.preserve,
     );
+    _initShareIntentListener();
+  }
+
+  void _initShareIntentListener() {
+    _shareChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onSharedImages') {
+        final raw = call.arguments;
+        if (raw is List) {
+          final files = raw
+              .whereType<String>()
+              .where((p) => p.isNotEmpty)
+              .map((p) => XFile(p))
+              .toList();
+          if (files.isNotEmpty && mounted) {
+            _processReceiptImages(files, useAi: true);
+          }
+        }
+      }
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final raw = await _shareChannel.invokeMethod('getInitialSharedImages');
+        if (raw is List) {
+          final files = raw
+              .whereType<String>()
+              .where((p) => p.isNotEmpty)
+              .map((p) => XFile(p))
+              .toList();
+          if (files.isNotEmpty && mounted) {
+            _processReceiptImages(files, useAi: true);
+          }
+        }
+      } catch (e) {
+        debugPrint('ShareIntent init error: $e');
+      }
+    });
   }
 
   @override
   void dispose() {
+    _shareChannel.setMethodCallHandler(null);
     _pillMorphController.dispose();
     super.dispose();
   }
@@ -445,29 +490,57 @@ class MainNavState extends State<MainNav> with SingleTickerProviderStateMixin {
 
     if (result == null) return;
 
-    XFile? imageFile;
+    final List<XFile> imageFiles = [];
     bool useAi = true;
 
     if (result is Map) {
-      imageFile = result['image'] as XFile?;
+      final rawImages = result['images'];
+      if (rawImages is List) {
+        for (final f in rawImages) {
+          if (f is XFile) imageFiles.add(f);
+        }
+      }
+      final singleImage = result['image'];
+      if (singleImage is XFile) {
+        imageFiles.add(singleImage);
+      }
       useAi = result['useAi'] ?? true;
     } else if (result is XFile) {
-      imageFile = result;
+      imageFiles.add(result);
     }
 
-    if (imageFile == null) return;
+    if (imageFiles.isEmpty) return;
+    await _processReceiptImages(imageFiles, useAi: useAi);
+  }
 
-    // Show a loading dialog/overlay while processing
-    if (!mounted) return;
+  Future<void> _processReceiptImages(
+    List<XFile> imageFiles, {
+    bool useAi = true,
+  }) async {
+    if (imageFiles.isEmpty || !mounted) return;
 
-    // Load AI Config (scoped per-user UID for multi-tenancy isolation)
+    // Load AI Config (SecureStorage first, SharedPreferences fallback)
     final prefs = await SharedPreferences.getInstance();
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    final String? customApiKey = (uid != null
-            ? (prefs.getString('user_ai_api_key_$uid') ??
-                prefs.getString('${uid}_user_ai_api_key'))
-            : null) ??
-        prefs.getString('user_ai_api_key');
+    const secureStorage = FlutterSecureStorage(
+      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    );
+    String? secureApiKey;
+    try {
+      if (uid != null) {
+        secureApiKey = await secureStorage.read(key: 'user_ai_api_key_$uid');
+      }
+      secureApiKey ??= await secureStorage.read(key: 'user_ai_api_key');
+    } catch (_) {}
+
+    final String? customApiKey =
+        (secureApiKey != null && secureApiKey.isNotEmpty)
+            ? secureApiKey
+            : ((uid != null
+                    ? (prefs.getString('user_ai_api_key_$uid') ??
+                        prefs.getString('${uid}_user_ai_api_key'))
+                    : null) ??
+                prefs.getString('user_ai_api_key'));
     final String? apiPlatform = (uid != null
             ? (prefs.getString('user_ai_api_platform_$uid') ??
                 prefs.getString('${uid}_user_ai_api_platform'))
@@ -544,34 +617,38 @@ class MainNavState extends State<MainNav> with SingleTickerProviderStateMixin {
 
     final ocrService = ReceiptOCRService();
     try {
-      final data = await ocrService.scanReceiptFromFile(
-        imageFile,
-        useAi: useAi,
-        customApiKey: customApiKey,
-        apiPlatform: apiPlatform,
-      );
+      final List<ReceiptData> validReceipts = [];
+      for (final file in imageFiles) {
+        final data = await ocrService.scanReceiptFromFile(
+          file,
+          useAi: useAi,
+          customApiKey: customApiKey,
+          apiPlatform: apiPlatform,
+        );
+        if (data != null &&
+            ((data.amount != null && data.amount! > 0) ||
+                data.items.isNotEmpty)) {
+          validReceipts.add(data);
+        }
+      }
 
       if (!mounted) return;
       Navigator.pop(context); // close loader
 
-      if (data == null || data.amount == null) {
+      if (validReceipts.isEmpty) {
         UIHelper.showInfoDialog(
           context,
-          'Struk Tidak Terdeteksi',
-          'Waduh, sistem gagal mendeteksi struk atau nominal harga pada foto ini. Pastikan foto struk terlihat jelas dan terang ya!',
+          'review_not_detected_title'.tr,
+          'review_not_detected_msg'.tr,
         );
         return;
       }
 
-      // Open AddTransactionScreen with prefilled data
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => AddTransactionScreen(
-          initialAmount: data.amount,
-          initialNote: data.merchant,
-          initialCategory: data.category,
+      // Open Itemized Receipt Review Screen
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReceiptReviewScreen(receipts: validReceipts),
         ),
       );
     } catch (e) {
