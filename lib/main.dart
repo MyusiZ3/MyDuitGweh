@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:camera_android/camera_android.dart';
+// ignore: depend_on_referenced_packages
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -34,10 +36,6 @@ import 'services/performance_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize local date symbols for Indonesian localization
-  await initializeDateFormatting('id_ID', null);
-  await initializeDateFormatting('id', null);
-
   // FIX: Force Camera2 implementation to avoid CameraX "Unsupported value" crash on some devices (like Xiaomi)
   if (defaultTargetPlatform == TargetPlatform.android) {
     CameraPlatform.instance = AndroidCamera();
@@ -50,30 +48,31 @@ void main() async {
     ),
   );
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-
-  // VITAL: Tarik memori kepribadian sebelum layar pertama di-render!
-  await ToneManager.loadTone();
-
-  // Init Workmanager untuk background sync notifikasi
-  await NotifSyncService.init();
-  // Init local notifications
-  await NotificationService().init();
-  // Restore listener state jika sebelumnya aktif
-  await NotifListenerBridge.initOnAppStart();
+  // Parallelize independent local startup tasks for faster cold start on low-end devices
+  await Future.wait([
+    initializeDateFormatting('id_ID', null),
+    initializeDateFormatting('id', null),
+    Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    ),
+    ToneManager.loadTone(),
+    ThemeManager.init(),
+    PerformanceService.init(),
+  ]);
 
   // Start checking internet connection
   ConnectivityService().startMonitoring();
 
-  // Initialize Theme Manager
-  await ThemeManager.init();
-
-  // Initialize Performance Profiler (Auto-detect low-mid devices like Helio G90T)
-  await PerformanceService.init();
-
   runApp(const MyDuitGwehApp());
+
+  // Defer non-critical background services until after the first frame renders
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future(() async {
+      await NotifSyncService.init();
+      await NotificationService().init();
+      await NotifListenerBridge.initOnAppStart();
+    });
+  });
 }
 
 class MyDuitGwehApp extends StatelessWidget {
@@ -309,7 +308,10 @@ class _MaintenanceGateWrapperState extends State<MaintenanceGateWrapper> {
               '--- MAINTENANCE GATE: Handling error/missing data: $error ---');
           
           // Fallback to MainNav instead of being stuck in SplashView
-          return const MainNav();
+          return BiometricLockGate(
+            uid: widget.user.uid,
+            child: const MainNav(),
+          );
         }
 
         final data = snapshot.data!.data() as Map<String, dynamic>;
@@ -332,17 +334,204 @@ class _MaintenanceGateWrapperState extends State<MaintenanceGateWrapper> {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 UpdateService.syncUpdateDialog(context, data);
               });
-              return const MainNav();
+              return BiometricLockGate(
+                uid: widget.user.uid,
+                child: const MainNav(),
+              );
             }
 
             if (isAdmin) {
-              return const MainNav();
+              return BiometricLockGate(
+                uid: widget.user.uid,
+                child: const MainNav(),
+              );
             } else {
               return MaintenanceGateScreen(message: maintenanceMsg);
             }
           },
         );
       },
+    );
+  }
+}
+
+class BiometricLockGate extends StatefulWidget {
+  final String uid;
+  final Widget child;
+
+  const BiometricLockGate({
+    super.key,
+    required this.uid,
+    required this.child,
+  });
+
+  @override
+  State<BiometricLockGate> createState() => _BiometricLockGateState();
+}
+
+class _BiometricLockGateState extends State<BiometricLockGate>
+    with WidgetsBindingObserver {
+  final SecurityService _securityService = SecurityService();
+  bool _isChecking = true;
+  bool _isLocked = false;
+  bool _isAuthenticating = false;
+  bool _wasBackgrounded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _evaluateLock(triggerPrompt: true);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && !_isAuthenticating) {
+      _wasBackgrounded = true;
+    } else if (state == AppLifecycleState.resumed &&
+        _wasBackgrounded &&
+        !_isAuthenticating) {
+      _wasBackgrounded = false;
+      _evaluateLock(triggerPrompt: true);
+    }
+  }
+
+  Future<void> _evaluateLock({required bool triggerPrompt}) async {
+    final enabled = await _securityService.isBiometricEnabled(uid: widget.uid);
+    if (!mounted) return;
+    if (!enabled) {
+      setState(() {
+        _isChecking = false;
+        _isLocked = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isChecking = false;
+      _isLocked = true;
+    });
+
+    if (triggerPrompt) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isLocked) _promptUnlock();
+      });
+    }
+  }
+
+  Future<void> _promptUnlock() async {
+    if (_isAuthenticating || !mounted) return;
+    _isAuthenticating = true;
+    try {
+      final success = await _securityService.authenticate(
+        context,
+        failClosedIfUnavailable: true,
+      );
+      if (mounted && success) {
+        setState(() => _isLocked = false);
+      }
+    } finally {
+      _isAuthenticating = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isChecking) {
+      return const SplashView();
+    }
+    if (!_isLocked) {
+      return widget.child;
+    }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.lock_shield_fill,
+                    color: AppColors.primary,
+                    size: 42,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'MyDuitGweh Terkunci',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : const Color(0xFF18181B),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Verifikasi sidik jari, wajah, atau PIN perangkat untuk mengakses data keuangan Anda.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: Theme.of(context).hintColor,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    onPressed: _promptUnlock,
+                    icon: const Icon(CupertinoIcons.lock_open_fill, size: 18),
+                    label: const Text(
+                      'Buka Kunci',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => AuthService().signOut(),
+                  child: Text(
+                    'Keluar Akun',
+                    style: TextStyle(
+                      color: Theme.of(context).hintColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

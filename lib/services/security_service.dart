@@ -45,7 +45,7 @@ class SecurityService {
         'isRead': false,
       });
     } catch (e) {
-      print('Error logging security event: $e');
+      debugPrint('Error logging security event: $e');
     }
   }
 
@@ -105,9 +105,12 @@ class SecurityService {
     return canAuthenticate;
   }
 
-  Future<bool> authenticate(BuildContext context) async {
+  Future<bool> authenticate(BuildContext context,
+      {bool failClosedIfUnavailable = true}) async {
     try {
-      if (!await isBiometricAvailable()) return true;
+      if (!await isBiometricAvailable()) {
+        return !failClosedIfUnavailable;
+      }
 
       // Langsung panggil native auth
       final bool result = await _auth.authenticate(
@@ -134,14 +137,24 @@ class SecurityService {
     }
   }
 
-  Future<bool> isBiometricEnabled() async {
+  String _scopedBiometricKey(String? uid) {
+    final activeUid = uid ?? _firebaseAuth.currentUser?.uid;
+    if (activeUid == null || activeUid.isEmpty) return _biometricKey;
+    return '${activeUid}_$_biometricKey';
+  }
+
+  Future<bool> isBiometricEnabled({String? uid}) async {
     final prefs = await SharedPreferences.getInstance();
+    final scopedKey = _scopedBiometricKey(uid);
+    if (prefs.containsKey(scopedKey)) {
+      return prefs.getBool(scopedKey) ?? false;
+    }
     return prefs.getBool(_biometricKey) ?? false;
   }
 
-  Future<void> setBiometricEnabled(bool enabled) async {
+  Future<void> setBiometricEnabled(bool enabled, {String? uid}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_biometricKey, enabled);
+    await prefs.setBool(_scopedBiometricKey(uid), enabled);
   }
 
   /// Mengecek apakah device sudah di-root/jailbreak atau menggunakan emulator

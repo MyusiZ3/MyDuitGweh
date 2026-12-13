@@ -11,6 +11,11 @@ import '../models/chat_message_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static final Map<String, ({Map<String, dynamic>? data, DateTime fetchedAt})>
+      _userInfoCache = {};
+  static const Duration _userCacheTtl = Duration(minutes: 5);
+
+  static void clearUserInfoCache() => _userInfoCache.clear();
 
   String _generateProfessionalId(String prefix) {
     return TransactionModel.generateId(prefix: prefix);
@@ -77,12 +82,26 @@ class FirestoreService {
     final docRef = _firestore.collection('wallets').doc(customId);
     String? inviteCode;
     if (wallet.type == 'colab') inviteCode = _generateInviteCode();
-    await docRef
-        .set(wallet.copyWith(id: customId, inviteCode: inviteCode).toJson());
+    final batch = _firestore.batch();
+    batch.set(
+        docRef, wallet.copyWith(id: customId, inviteCode: inviteCode).toJson());
+    if (inviteCode != null) {
+      batch.set(_firestore.collection('wallet_invites').doc(inviteCode), {
+        'walletId': customId,
+        'owner': wallet.owner,
+        'inviteCode': inviteCode,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
     return customId;
   }
 
   Future<void> deleteWallet(String walletId) async {
+    final walletRef = _firestore.collection('wallets').doc(walletId);
+    final walletDoc = await walletRef.get();
+    final inviteCode = walletDoc.data()?['inviteCode'] as String?;
+
     final transactions = await _firestore
         .collection('transactions')
         .where('walletId', isEqualTo: walletId)
@@ -91,7 +110,10 @@ class FirestoreService {
     for (var doc in transactions.docs) {
       batch.delete(doc.reference);
     }
-    batch.delete(_firestore.collection('wallets').doc(walletId));
+    if (inviteCode != null && inviteCode.isNotEmpty) {
+      batch.delete(_firestore.collection('wallet_invites').doc(inviteCode));
+    }
+    batch.delete(walletRef);
     await batch.commit();
   }
 
@@ -103,27 +125,26 @@ class FirestoreService {
 
   String _generateInviteCode() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    return List.generate(6, (index) => chars[Random().nextInt(chars.length)])
+    final rng = Random.secure();
+    return List.generate(6, (index) => chars[rng.nextInt(chars.length)])
         .join();
   }
 
   Future<bool> joinWalletByCode(String code, String uid) async {
     try {
-      final query = await _firestore
-          .collection('wallets')
-          .where('inviteCode', isEqualTo: code.toUpperCase().trim())
-          .limit(1)
-          .get();
+      final cleanCode = code.toUpperCase().trim();
+      if (cleanCode.length != 6) return false;
 
-      if (query.docs.isEmpty) return false;
+      final inviteDoc =
+          await _firestore.collection('wallet_invites').doc(cleanCode).get();
+      if (!inviteDoc.exists) return false;
 
-      final doc = query.docs.first;
-      final members = List<String>.from(doc.data()['members'] ?? []);
+      final walletId = inviteDoc.data()?['walletId'] as String?;
+      if (walletId == null || walletId.isEmpty) return false;
 
-      if (members.contains(uid)) return true;
-
-      await doc.reference.update({
-        'members': FieldValue.arrayUnion([uid])
+      await _firestore.collection('wallets').doc(walletId).update({
+        'members': FieldValue.arrayUnion([uid]),
+        'lastJoinCode': cleanCode,
       });
       return true;
     } catch (e) {
@@ -220,16 +241,19 @@ class FirestoreService {
   }
 
   Stream<List<TransactionModel>> getAllTransactionsStream(
-      List<String> walletIds) {
+      List<String> walletIds,
+      {int? limit}) {
     if (walletIds.isEmpty) return Stream.value([]);
-    return _firestore
+    Query<Map<String, dynamic>> query = _firestore
         .collection('transactions')
         .where('walletId', whereIn: walletIds.take(30).toList())
-        .orderBy('date', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => TransactionModel.fromJson(doc.data(), docId: doc.id))
-            .toList());
+        .orderBy('date', descending: true);
+    if (limit != null) {
+      query = query.limit(limit);
+    }
+    return query.snapshots().map((snapshot) => snapshot.docs
+        .map((doc) => TransactionModel.fromJson(doc.data(), docId: doc.id))
+        .toList());
   }
 
   Stream<double> getMonthlyExpenseStream(String uid) {
@@ -358,15 +382,18 @@ class FirestoreService {
         .toList();
   }
 
-  Stream<List<TransactionModel>> getTransactionsStream(String walletId) {
-    return _firestore
+  Stream<List<TransactionModel>> getTransactionsStream(String walletId,
+      {int? limit}) {
+    Query<Map<String, dynamic>> query = _firestore
         .collection('transactions')
         .where('walletId', isEqualTo: walletId)
-        .orderBy('date', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => TransactionModel.fromJson(doc.data(), docId: doc.id))
-            .toList());
+        .orderBy('date', descending: true);
+    if (limit != null) {
+      query = query.limit(limit);
+    }
+    return query.snapshots().map((snapshot) => snapshot.docs
+        .map((doc) => TransactionModel.fromJson(doc.data(), docId: doc.id))
+        .toList());
   }
 
   Future<void> deleteTransaction(TransactionModel transaction) async {
@@ -431,9 +458,19 @@ class FirestoreService {
     return true;
   }
 
-  Future<Map<String, dynamic>?> getUserInfo(String uid) async {
+  Future<Map<String, dynamic>?> getUserInfo(String uid,
+      {bool forceRefresh = false}) async {
+    if (!forceRefresh) {
+      final cached = _userInfoCache[uid];
+      if (cached != null &&
+          DateTime.now().difference(cached.fetchedAt) < _userCacheTtl) {
+        return cached.data;
+      }
+    }
     final doc = await _firestore.collection('users').doc(uid).get();
-    return doc.data();
+    final data = doc.data();
+    _userInfoCache[uid] = (data: data, fetchedAt: DateTime.now());
+    return data;
   }
 
   Future<void> updateUserProfile(String uid, Map<String, dynamic> data) async {

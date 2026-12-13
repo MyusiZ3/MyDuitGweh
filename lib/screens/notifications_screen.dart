@@ -20,24 +20,37 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   final uid = FirebaseAuth.instance.currentUser?.uid;
   final FirestoreService _firestoreService = FirestoreService();
   final Set<String> _dismissedBroadcasts = {};
+  late final Stream<List<Map<String, dynamic>>> _broadcastsStream;
+  late final Stream<QuerySnapshot> _userNotifsStream;
+
+  String get _dismissedKey =>
+      uid != null ? '${uid}_dismissed_broadcasts' : 'dismissed_broadcasts';
 
   @override
   void initState() {
     super.initState();
+    _broadcastsStream = _firestoreService.getBroadcastsStream();
+    _userNotifsStream = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('notifications')
+        .orderBy('timestamp', descending: true)
+        .snapshots();
     _loadDismissed();
   }
 
   Future<void> _loadDismissed() async {
     final prefs = await SharedPreferences.getInstance();
-    final list = prefs.getStringList('dismissed_broadcasts') ?? [];
+    final list = prefs.getStringList(_dismissedKey) ??
+        prefs.getStringList('dismissed_broadcasts') ??
+        [];
     if (mounted) setState(() => _dismissedBroadcasts.addAll(list));
   }
 
   Future<void> _saveDismissed(String id) async {
     final prefs = await SharedPreferences.getInstance();
     _dismissedBroadcasts.add(id);
-    await prefs.setStringList(
-        'dismissed_broadcasts', _dismissedBroadcasts.toList());
+    await prefs.setStringList(_dismissedKey, _dismissedBroadcasts.toList());
     if (mounted) setState(() {});
   }
 
@@ -66,15 +79,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: _firestoreService.getBroadcastsStream(),
+        stream: _broadcastsStream,
         builder: (context, broadcastSnap) {
           return StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('users')
-                .doc(uid)
-                .collection('notifications')
-                .orderBy('timestamp', descending: true)
-                .snapshots(),
+            stream: _userNotifsStream,
             builder: (context, notifSnap) {
               if (notifSnap.connectionState == ConnectionState.waiting) {
                 return const Center(child: LoadingWidget());
@@ -178,8 +186,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(CupertinoIcons.delete,
-                color: Color(0xFFF87171), size: 22),
+            Icon(CupertinoIcons.delete, color: Color(0xFFF87171), size: 22),
             SizedBox(height: 2),
             Text('Hapus',
                 style: TextStyle(
@@ -222,7 +229,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 color: accentColor.withOpacity(0.15),
                 shape: BoxShape.circle,
               ),
-              child: Icon(CupertinoIcons.speaker_2_fill, color: accentColor, size: 20),
+              child: Icon(CupertinoIcons.speaker_2_fill,
+                  color: accentColor, size: 20),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -437,8 +445,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             onPressed: () => _respondToInvite(context, docId, data, false),
             style: OutlinedButton.styleFrom(
               side: BorderSide(
-                  color: isDark ? Colors.white.withOpacity(0.12) : Colors.black.withOpacity(0.12)),
-              foregroundColor: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
+                  color: isDark
+                      ? Colors.white.withOpacity(0.12)
+                      : Colors.black.withOpacity(0.12)),
+              foregroundColor:
+                  isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -454,7 +465,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget _buildEmptyState() {
     return const EmptyStateWidget(
       title: 'Belum Ada Notifikasi',
-      subtitle: 'Semua notifikasi transaksi & aktivitas kamu akan muncul di sini.',
+      subtitle:
+          'Semua notifikasi transaksi & aktivitas kamu akan muncul di sini.',
       icon: CupertinoIcons.bell_fill,
       paddingVertical: 60,
     );
@@ -478,13 +490,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     try {
       if (accept) {
-        // Logic tambah user ke wallet
+        // Logic tambah user ke wallet dengan bukti docId undangan pending (diverifikasi di Firestore Rules)
         await FirebaseFirestore.instance
             .collection('wallets')
             .doc(walletId)
             .update({
-          'members': FieldValue.arrayUnion([uid])
+          'members': FieldValue.arrayUnion([uid]),
+          'lastJoinInviteId': docId,
         });
+        if (!context.mounted) return;
         UIHelper.showSuccessSnackBar(
             context, 'Berhasil bergabung dengan dompet!');
       } else {
@@ -499,7 +513,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .doc(docId)
           .update({'status': accept ? 'accepted' : 'rejected', 'isRead': true});
     } catch (e) {
-      UIHelper.showErrorSnackBar(context, 'Gagal menanggapi undangan.');
+      if (mounted) {
+        UIHelper.showErrorSnackBar(context, 'Gagal menanggapi undangan.');
+      }
     }
   }
 

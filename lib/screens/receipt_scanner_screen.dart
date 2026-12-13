@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/ui_helper.dart';
 import '../services/performance_service.dart';
 
@@ -135,7 +136,12 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
 
   Future<void> _loadApiConfig() async {
     final prefs = await SharedPreferences.getInstance();
-    final key = prefs.getString('user_ai_api_key');
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final key = (uid != null
+            ? (prefs.getString('user_ai_api_key_$uid') ??
+                prefs.getString('${uid}_user_ai_api_key'))
+            : null) ??
+        prefs.getString('user_ai_api_key');
     if (mounted) {
       setState(() {
         _hasApiKey = key != null && key.isNotEmpty;

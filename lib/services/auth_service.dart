@@ -3,6 +3,11 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'security_service.dart';
+import 'security_listener_service.dart';
+import 'notif_sync_service.dart';
+import 'notif_local_db_service.dart';
+import 'notif_listener_bridge.dart';
+import 'firestore_service.dart';
 
 
 class AuthService {
@@ -176,6 +181,11 @@ class AuthService {
   Future<void> signOut() async {
     try {
       clearCache();
+      FirestoreService.clearUserInfoCache();
+      SecurityListenerService().stopListening();
+      await NotifListenerBridge.stopListening();
+      await NotifSyncService.cancelSync();
+      await NotifLocalDbService.deleteAll();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('onboarding_completed', false);
       await _auth.signOut();
@@ -194,8 +204,9 @@ class AuthService {
     if (currentUid == null) return 'user';
 
     // Return cache if it's the current user's role and not forced
-    if (uid == null && _cachedRole != null && !forceRefresh)
+    if (uid == null && _cachedRole != null && !forceRefresh) {
       return _cachedRole!;
+    }
 
     try {
       final doc = await _firestore.collection('users').doc(currentUid).get();

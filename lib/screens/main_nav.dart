@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:camera/camera.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../utils/app_theme.dart';
 import '../services/receipt_ocr_service.dart';
 import 'home_screen.dart';
@@ -17,14 +18,14 @@ import '../utils/tone_dictionary.dart';
 class MainNav extends StatefulWidget {
   const MainNav({super.key});
 
-  static _MainNavState? of(BuildContext context) =>
-      context.findAncestorStateOfType<_MainNavState>();
+  static MainNavState? of(BuildContext context) =>
+      context.findAncestorStateOfType<MainNavState>();
 
   @override
-  State<MainNav> createState() => _MainNavState();
+  State<MainNav> createState() => MainNavState();
 }
 
-class _MainNavState extends State<MainNav> {
+class MainNavState extends State<MainNav> {
   int _currentIndex = 0;
 
   // Keys to communicate with Screens
@@ -290,13 +291,23 @@ class _MainNavState extends State<MainNav> {
     // Show a loading dialog/overlay while processing
     if (!mounted) return;
 
-    // Load AI Config
+    // Load AI Config (scoped per-user UID for multi-tenancy isolation)
     final prefs = await SharedPreferences.getInstance();
-    final String? customApiKey = prefs.getString('user_ai_api_key');
-    final String? apiPlatform = prefs.getString('user_ai_api_platform');
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final String? customApiKey = (uid != null
+            ? (prefs.getString('user_ai_api_key_$uid') ??
+                prefs.getString('${uid}_user_ai_api_key'))
+            : null) ??
+        prefs.getString('user_ai_api_key');
+    final String? apiPlatform = (uid != null
+            ? (prefs.getString('user_ai_api_platform_$uid') ??
+                prefs.getString('${uid}_user_ai_api_platform'))
+            : null) ??
+        prefs.getString('user_ai_api_platform');
 
     // We can reuse the AddTransactionScreen logic or call OCR here
     // Let's show a loading state
+    if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -362,8 +373,8 @@ class _MainNavState extends State<MainNav> {
       ),
     );
 
+    final ocrService = ReceiptOCRService();
     try {
-      final ocrService = ReceiptOCRService();
       final data = await ocrService.scanReceiptFromFile(
         imageFile,
         useAi: useAi,
@@ -398,6 +409,8 @@ class _MainNavState extends State<MainNav> {
       if (!mounted) return;
       Navigator.pop(context); // close loader
       UIHelper.showErrorSnackBar(context, 'Error: $e');
+    } finally {
+      ocrService.dispose();
     }
   }
 }
