@@ -20,12 +20,9 @@ class TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final incomeColor =
-        isDark ? AppColors.pastelMint : const Color(0xFF047857);
-    final expenseColor =
-        isDark ? AppColors.pastelCoral : const Color(0xFFDC2626);
-    final transferColor =
-        isDark ? AppColors.pastelSky : const Color(0xFF0369A1);
+    final incomeColor = isDark ? AppColors.income : const Color(0xFF059669);
+    final expenseColor = isDark ? AppColors.expense : const Color(0xFFDC2626);
+    final transferColor = isDark ? const Color(0xFF38BDF8) : AppColors.pastelBlue;
 
     bool isTxIncome = transaction.isIncome;
     Color displayColor = isTxIncome ? incomeColor : expenseColor;
@@ -71,7 +68,7 @@ class TransactionCard extends StatelessWidget {
         children: [
           Icon(
             TransactionCategory.getIconForCategory(transaction.category),
-            color: isDark ? displayColor : textSecondary,
+            color: displayColor,
             size: 20,
           ),
           const SizedBox(width: 14),
@@ -120,6 +117,7 @@ class TransactionCard extends StatelessWidget {
                   color: displayColor,
                   fontSize: 14.5,
                   letterSpacing: -0.2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
