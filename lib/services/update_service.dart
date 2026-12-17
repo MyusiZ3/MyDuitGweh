@@ -16,6 +16,9 @@ import '../l10n/app_strings.dart';
 class UpdateService {
   static final ValueNotifier<double> downloadProgress = ValueNotifier(0);
   static final ValueNotifier<bool> isDownloading = ValueNotifier(false);
+  static final ValueNotifier<String> _activeVersion = ValueNotifier('');
+  static final ValueNotifier<String> _activeDownloadUrl = ValueNotifier('');
+  static final ValueNotifier<bool> _activeIsForce = ValueNotifier(false);
   static bool _isUpdateDialogOpen = false;
   static BuildContext? _currentDialogContext;
   static bool _sessionUpdateSkipped = false;
@@ -100,6 +103,12 @@ class UpdateService {
       final isUpdateNeeded = _isVersionLower(currentVersion, latestVersion);
 
       if (isUpdateNeeded && downloadUrl.isNotEmpty) {
+        // Selalu sinkronkan URL, versi, dan status force secara live
+        // meskipun dialog update sudah terbuka sebelumnya
+        _activeVersion.value = latestVersion;
+        _activeDownloadUrl.value = downloadUrl;
+        _activeIsForce.value = isForce;
+
         // Jangan tampilkan jika sudah di-skip di sesi ini untuk versi yang sama
         // kecuali jika itu FORCE update
         if (_sessionUpdateSkipped &&
@@ -200,13 +209,21 @@ class UpdateService {
 
       // Gunakan Temporary Directory agar lebih bersih dan aman di Android 11+
       final directory = await getTemporaryDirectory();
-      final savePath = '${directory.path}/myduitgweh_update.apk';
+      // Bersihkan seluruh file APK update lama agar tidak tertukar cache OS
+      try {
+        for (final entity in directory.listSync()) {
+          if (entity is File && entity.path.endsWith('.apk')) {
+            await entity.delete();
+          }
+        }
+      } catch (_) {}
 
-      // Hapus file lama jika ada agar tidak konflik
-      final oldFile = File(savePath);
-      if (await oldFile.exists()) {
-        await oldFile.delete();
-      }
+      final safeVersionTag =
+          _activeVersion.value.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
+      final fileName = safeVersionTag.isNotEmpty
+          ? 'myduitgweh_update_v$safeVersionTag.apk'
+          : 'myduitgweh_update_${DateTime.now().millisecondsSinceEpoch}.apk';
+      final savePath = '${directory.path}/$fileName';
 
       final dio = Dio();
       // Tambahkan cache breaker agar tidak mengambil file lama dari cache CDN
@@ -221,12 +238,20 @@ class UpdateService {
           if (total != -1) {
             downloadProgress.value = received / total;
           } else {
-            // Jika total tidak diketahui (-1), kirim nilai negatif sebagai sinyal indeterminate
-            // atau kirim nilai received dalam bentuk format tertentu
             downloadProgress.value = -1.0;
           }
         },
       );
+
+      final downloadedFile = File(savePath);
+      final fileBytes =
+          await downloadedFile.exists() ? await downloadedFile.length() : 0;
+      if (fileBytes < 500 * 1024) {
+        if (await downloadedFile.exists()) {
+          await downloadedFile.delete();
+        }
+        throw Exception('Invalid APK file downloaded ($fileBytes bytes)');
+      }
 
       isDownloading.value = false;
 
@@ -256,6 +281,9 @@ class UpdateService {
   static void _showUpdateDialog(
       BuildContext context, String version, String url,
       {bool isForce = false}) {
+    _activeVersion.value = version;
+    _activeDownloadUrl.value = url;
+    _activeIsForce.value = isForce;
     _isUpdateDialogOpen = true;
     showGeneralDialog(
       context: context,
@@ -466,8 +494,13 @@ class UpdateService {
                                     child: SizedBox(
                                       height: 46,
                                       child: ElevatedButton(
-                                        onPressed: () =>
-                                            startUpdate(context, url),
+                                        onPressed: () {
+                                          final liveUrl = _activeDownloadUrl
+                                                  .value.isNotEmpty
+                                              ? _activeDownloadUrl.value
+                                              : url;
+                                          startUpdate(context, liveUrl);
+                                        },
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: primaryBg,
                                           foregroundColor: primaryFg,

@@ -51,12 +51,30 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
   @override
   void initState() {
     super.initState();
+    _latestVersionController.addListener(_syncNamedReleaseUrlIfApplicable);
     _loadConfig();
     _checkSuperAdmin();
   }
 
+  void _syncNamedReleaseUrlIfApplicable() {
+    final cleanVer = _latestVersionController.text.trim().split('+').first;
+    if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(cleanVer)) return;
+    final currentUrl = _downloadUrlController.text.trim();
+    final namedPattern = RegExp(
+      r'^https://github\.com/MyusiZ3/MyDuitGweh/releases/download/v[^/]+/MyDuitGweh-v[^/]+-release\.apk$',
+    );
+    if (namedPattern.hasMatch(currentUrl)) {
+      final synced =
+          'https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
+      if (synced != currentUrl) {
+        _downloadUrlController.text = synced;
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _latestVersionController.removeListener(_syncNamedReleaseUrlIfApplicable);
     _minVersionController.dispose();
     _latestVersionController.dispose();
     _downloadUrlController.dispose();
