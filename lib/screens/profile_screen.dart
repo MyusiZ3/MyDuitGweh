@@ -21,6 +21,7 @@ import '../utils/tone_dictionary.dart';
 import '../l10n/app_strings.dart';
 import '../utils/ui_helper.dart';
 import '../widgets/bottom_sheets/experience_survey_sheet.dart';
+import '../widgets/wallet/wallet_icon_avatar.dart';
 import 'about_screen.dart';
 import 'admin/admin_tools_screen.dart';
 import 'edit_profile_screen.dart';
@@ -625,12 +626,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               final isSelected = w.id == currentWalletId;
                               return ListTile(
                                 contentPadding: EdgeInsets.zero,
-                                leading: Icon(
-                                  CupertinoIcons.creditcard,
-                                  size: 19,
-                                  color: isSelected
-                                      ? (isDark ? _pastelLime : textPrimary)
-                                      : textSecondary,
+                                leading: WalletIconAvatar.fromWallet(
+                                  w,
+                                  size: 34,
                                 ),
                                 title: Text(
                                   w.walletName,

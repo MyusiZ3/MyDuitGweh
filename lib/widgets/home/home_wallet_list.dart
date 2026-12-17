@@ -5,6 +5,7 @@ import '../../models/wallet_model.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
 import '../../screens/main_nav.dart';
+import '../wallet/wallet_icon_avatar.dart';
 
 class HomeWalletList extends StatelessWidget {
   final List<WalletModel> wallets;
@@ -109,17 +110,20 @@ class HomeWalletList extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconBg,
-                shape: BoxShape.circle,
+            if (w.iconKey != null && w.iconKey!.isNotEmpty)
+              WalletIconAvatar.fromWallet(w, size: 40)
+            else
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: _buildIconWidget(w.type, accentColor),
+                ),
               ),
-              child: Center(
-                child: _buildIconWidget(w.type, accentColor),
-              ),
-            ),
             const SizedBox(width: 11),
             Flexible(
               child: Column(

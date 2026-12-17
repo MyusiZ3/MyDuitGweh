@@ -7,6 +7,7 @@ import '../../utils/currency_formatter.dart';
 import '../../utils/app_theme.dart';
 import '../../l10n/app_strings.dart';
 import '../notched_section_card.dart';
+import 'wallet_icon_avatar.dart';
 
 class UnifiedWalletGroupCard extends StatelessWidget {
   final List<WalletModel> wallets;
@@ -138,6 +139,10 @@ class WalletRowItem extends StatelessWidget {
   });
 
   Widget _buildIcon(BuildContext context, bool isDark) {
+    if (wallet.iconKey != null && wallet.iconKey!.isNotEmpty) {
+      return WalletIconAvatar.fromWallet(wallet, size: 40);
+    }
+
     final monoBg =
         isDark ? AppColors.surfaceVariantDark : const Color(0xFFF4F4F5);
     final monoColor =

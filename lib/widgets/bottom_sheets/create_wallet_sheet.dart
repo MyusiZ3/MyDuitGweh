@@ -13,7 +13,10 @@ import '../../models/wallet_model.dart';
 import '../../utils/ui_helper.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/currency_formatter.dart';
+import '../../utils/wallet_icon_catalog.dart';
 import '../../l10n/app_strings.dart';
+import '../wallet/wallet_icon_avatar.dart';
+import 'wallet_icon_picker_sheet.dart';
 
 /// Public helper function to open Create Wallet Modal Overlay directly from anywhere
 void showCreateWalletSheet(BuildContext context) {
@@ -27,6 +30,7 @@ void showCreateWalletSheet(BuildContext context) {
   String selectedType = 'personal';
   String debtType = 'payable'; // 'payable' or 'receivable'
   String? selectedWalletId;
+  String? selectedIconKey;
   final nameController = TextEditingController();
   final debtorNameController = TextEditingController();
   final debtorPhoneController = TextEditingController();
@@ -188,6 +192,7 @@ void showCreateWalletSheet(BuildContext context) {
                             members: [uid],
                             owner: uid,
                             createdAt: DateTime.now(),
+                            iconKey: selectedIconKey,
                           );
 
                           if (!isOnline) {
@@ -521,6 +526,88 @@ void showCreateWalletSheet(BuildContext context) {
                               }),
                               Divider(
                                   height: 1, indent: 16, color: borderColor),
+                            ],
+
+                            // Icon Picker Row (for personal & colab wallets)
+                            if (selectedType != 'debt') ...[
+                              InkWell(
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(16)),
+                                onTap: () async {
+                                  final picked =
+                                      await showWalletIconPickerSheet(
+                                    sbCtx,
+                                    currentIconKey: selectedIconKey,
+                                    walletType: selectedType,
+                                  );
+                                  if (picked != null) {
+                                    setModalState(() {
+                                      selectedIconKey = picked.iconKey;
+                                    });
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  child: Row(
+                                    children: [
+                                      WalletIconAvatar(
+                                        iconKey: selectedIconKey,
+                                        walletType: selectedType,
+                                        size: 36,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'wallet_icon_picker_title'.tr,
+                                              style: TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : Colors.black87,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              WalletIconCatalog.findById(
+                                                          selectedIconKey)
+                                                      ?.label ??
+                                                  'wallet_icon_default'.tr,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: isDark
+                                                    ? Colors.white54
+                                                    : Colors.black54,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        'wallet_icon_change'.tr,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: primaryAccent,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        CupertinoIcons.chevron_right,
+                                        size: 14,
+                                        color: iconColor,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Divider(
+                                  height: 1, indent: 64, color: borderColor),
                             ],
 
                             // Name Controller Input

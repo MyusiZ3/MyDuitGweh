@@ -12,6 +12,7 @@ class WalletModel {
   final String? debtorName;
   final String? debtorPhone;
   final String? debtType; // "payable" (Hutang), "receivable" (Piutang)
+  final String? iconKey; // null = default icon
 
   WalletModel({
     required this.id,
@@ -25,9 +26,11 @@ class WalletModel {
     this.debtorName,
     this.debtorPhone,
     this.debtType,
+    this.iconKey,
   });
 
   factory WalletModel.fromJson(Map<String, dynamic> json, {String? docId}) {
+    final rawIconKey = json['iconKey'] as String?;
     return WalletModel(
       id: docId ?? json['id'] as String? ?? '',
       walletName: json['walletName'] as String? ?? 'Unnamed Wallet',
@@ -40,6 +43,9 @@ class WalletModel {
       debtorName: json['debtorName'] as String?,
       debtorPhone: json['debtorPhone'] as String?,
       debtType: json['debtType'] as String?,
+      iconKey: (rawIconKey != null && rawIconKey.trim().isNotEmpty)
+          ? rawIconKey.trim()
+          : null,
     );
   }
 
@@ -55,6 +61,7 @@ class WalletModel {
       'debtorName': debtorName,
       'debtorPhone': debtorPhone,
       'debtType': debtType,
+      if (iconKey != null && iconKey!.isNotEmpty) 'iconKey': iconKey,
     };
   }
 
@@ -70,6 +77,8 @@ class WalletModel {
     String? debtorName,
     String? debtorPhone,
     String? debtType,
+    String? iconKey,
+    bool clearIconKey = false,
   }) {
     return WalletModel(
       id: id ?? this.id,
@@ -83,6 +92,7 @@ class WalletModel {
       debtorName: debtorName ?? this.debtorName,
       debtorPhone: debtorPhone ?? this.debtorPhone,
       debtType: debtType ?? this.debtType,
+      iconKey: clearIconKey ? null : (iconKey ?? this.iconKey),
     );
   }
 
