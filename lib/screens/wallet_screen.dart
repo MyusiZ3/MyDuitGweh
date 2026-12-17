@@ -21,14 +21,18 @@ import '../utils/debouncer.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import '../widgets/bottom_sheets/create_wallet_sheet.dart';
+import '../widgets/bottom_sheets/edit_transaction_sheet.dart';
+import '../widgets/bottom_sheets/wallet_icon_picker_sheet.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/wallet/subscription_card.dart';
 import '../widgets/wallet/keep_alive_wrapper.dart';
 import '../widgets/wallet/slidable_delete_tile.dart';
 import '../widgets/wallet/expandable_transaction_tile.dart';
 import '../widgets/wallet/unified_wallet_group_card.dart';
+import '../widgets/wallet/wallet_icon_avatar.dart';
 import '../widgets/wallet/debt_card.dart';
 import '../widgets/notched_section_card.dart';
+import '../utils/wallet_icon_catalog.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -1240,13 +1244,17 @@ class WalletScreenState extends State<WalletScreen>
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      WalletIconAvatar.fromWallet(wallet, size: 42),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(wallet.walletName,
-                                style: TextStyle(
-                                    fontSize: 22, fontWeight: FontWeight.bold)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 21, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 4),
                             Text(
                               wallet.isDebt
@@ -1354,7 +1362,7 @@ class WalletScreenState extends State<WalletScreen>
                                 children: [
                                   const Icon(CupertinoIcons.pencil, size: 20),
                                   const SizedBox(width: 12),
-                                  Text('wallet_menu_rename'.tr),
+                                  Text('wallet_edit_menu'.tr),
                                 ],
                               ),
                             ),
@@ -1800,6 +1808,21 @@ class WalletScreenState extends State<WalletScreen>
                                           ),
                                         SlidableDeleteTile(
                                           key: Key(group.transactions[i].id),
+                                          onEdit: () async {
+                                            final t = group.transactions[i];
+                                            if (t.createdBy != _uid) {
+                                              UIHelper.showErrorSnackBar(
+                                                  context,
+                                                  'tx_edit_not_creator'.tr);
+                                              return;
+                                            }
+                                            await showEditTransactionSheet(
+                                              context,
+                                              transaction: t,
+                                              firestoreService:
+                                                  _firestoreService,
+                                            );
+                                          },
                                           onDelete: () async {
                                             final t = group.transactions[i];
                                             if (t.createdBy != _uid) {
@@ -2002,6 +2025,7 @@ class WalletScreenState extends State<WalletScreen>
 
   void _showRenameWalletDialog(WalletModel wallet) {
     final nameController = TextEditingController(text: wallet.walletName);
+    String? selectedIconKey = wallet.iconKey;
 
     showModalBottomSheet(
       context: context,
@@ -2076,7 +2100,7 @@ class WalletScreenState extends State<WalletScreen>
                         ),
                       ),
                       Text(
-                        'wallet_rename_title'.tr,
+                        'wallet_edit_title'.tr,
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -2084,13 +2108,24 @@ class WalletScreenState extends State<WalletScreen>
                       ),
                       TextButton(
                         onPressed: () async {
-                          if (nameController.text.isNotEmpty &&
-                              nameController.text != wallet.walletName) {
+                          final newName = nameController.text.trim();
+                          final nameChanged = newName.isNotEmpty &&
+                              newName != wallet.walletName;
+                          final iconChanged = selectedIconKey != wallet.iconKey;
+
+                          if (newName.isNotEmpty &&
+                              (nameChanged || iconChanged)) {
                             final isOnline =
                                 await ConnectivityService.isOnline();
+                            final clearIcon =
+                                iconChanged && selectedIconKey == null;
                             if (!isOnline) {
-                              _firestoreService.renameWallet(
-                                  wallet.id, nameController.text);
+                              _firestoreService.updateWallet(
+                                wallet.id,
+                                walletName: nameChanged ? newName : null,
+                                iconKey: iconChanged ? selectedIconKey : null,
+                                clearIconKey: clearIcon,
+                              );
                               if (!mounted) return;
                               Navigator.of(context).pop(); // Pop dialog
                               Navigator.of(context).pop(); // Pop details sheet
@@ -2101,7 +2136,13 @@ class WalletScreenState extends State<WalletScreen>
 
                             try {
                               await _firestoreService
-                                  .renameWallet(wallet.id, nameController.text)
+                                  .updateWallet(
+                                    wallet.id,
+                                    walletName: nameChanged ? newName : null,
+                                    iconKey:
+                                        iconChanged ? selectedIconKey : null,
+                                    clearIconKey: clearIcon,
+                                  )
                                   .timeout(
                                     const Duration(seconds: 10),
                                     onTimeout: () =>
@@ -2112,8 +2153,8 @@ class WalletScreenState extends State<WalletScreen>
                               Navigator.of(context).pop(); // Pop details sheet
                               UIHelper.showSuccessSnackBar(
                                 context,
-                                'wallet_rename_success'
-                                    .trParams({'name': nameController.text}),
+                                'wallet_edit_success'
+                                    .trParams({'name': newName}),
                               );
                             } catch (e) {
                               if (mounted) {
@@ -2154,6 +2195,92 @@ class WalletScreenState extends State<WalletScreen>
                     padding: const EdgeInsets.all(20.0),
                     child: Column(
                       children: [
+                        // Icon Selector Card
+                        if (!wallet.isDebt) ...[
+                          InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () async {
+                              final picked = await showWalletIconPickerSheet(
+                                sbCtx,
+                                currentIconKey: selectedIconKey,
+                                walletType: wallet.type,
+                              );
+                              if (picked != null) {
+                                setModalState(() {
+                                  selectedIconKey = picked.iconKey;
+                                });
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: sectionColor,
+                                borderRadius: BorderRadius.circular(14),
+                                border:
+                                    Border.all(color: borderColor, width: 0.9),
+                              ),
+                              child: Row(
+                                children: [
+                                  WalletIconAvatar(
+                                    iconKey: selectedIconKey,
+                                    walletType: wallet.type,
+                                    size: 40,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'wallet_icon_picker_title'.tr,
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark
+                                                ? AppColors.textPrimaryDark
+                                                : AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          WalletIconCatalog.findById(
+                                                      selectedIconKey)
+                                                  ?.label ??
+                                              'wallet_icon_default'.tr,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: isDark
+                                                ? AppColors.textSecondaryDark
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    'wallet_icon_change'.tr,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: primaryAccent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 14,
+                                    color: isDark
+                                        ? Colors.white54
+                                        : Colors.black45,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         Container(
                           decoration: BoxDecoration(
                             color: sectionColor,
@@ -2163,7 +2290,6 @@ class WalletScreenState extends State<WalletScreen>
                           child: TextField(
                             controller: nameController,
                             textCapitalization: TextCapitalization.words,
-                            autofocus: true,
                             style: TextStyle(
                               fontSize: 16,
                               color: isDark

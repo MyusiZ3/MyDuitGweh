@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import '../../utils/app_theme.dart';
 
 class SlidableDeleteTile extends StatefulWidget {
   final Widget child;
   final VoidCallback onDelete;
+  final VoidCallback? onEdit;
 
   const SlidableDeleteTile({
     super.key,
     required this.child,
     required this.onDelete,
+    this.onEdit,
   });
 
   @override
@@ -21,8 +24,9 @@ class _SlidableDeleteTileState extends State<SlidableDeleteTile>
   late AnimationController _controller;
   late Animation<double> _animation;
   double _dragOffset = 0.0;
-  static const double _maxDragDistance = 68.0;
   bool _hasHapticked = false;
+
+  double get _maxDragDistance => widget.onEdit != null ? 112.0 : 64.0;
 
   @override
   void initState() {
@@ -77,102 +81,133 @@ class _SlidableDeleteTileState extends State<SlidableDeleteTile>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final showDeleteBtn = _dragOffset < 0 || _controller.isAnimating;
-    final cardBgColor = isDark ? const Color(0xFF1C1C22) : Colors.white;
+    final showActions = _dragOffset < 0 || _controller.isAnimating;
+    final cardBgColor = isDark ? AppColors.surfaceDark : AppColors.surface;
+    final editBtnBg =
+        isDark ? AppColors.surfaceVariantDark : const Color(0xFF18181B);
+    final editBtnIcon = isDark ? AppColors.textPrimaryDark : Colors.white;
+    final deleteBtnBg = isDark ? AppColors.expense : const Color(0xFFEF4444);
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // Trash Can Action Button Layer (revealed on the right)
-        if (showDeleteBtn)
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    _close();
-                    widget.onDelete();
-                  },
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF746C),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF746C)
-                              .withOpacity(isDark ? 0.4 : 0.3),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
+    return ClipRect(
+      child: Stack(
+        children: [
+          // Action Buttons Layer (revealed on the right)
+          if (showActions)
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.onEdit != null) ...[
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            _close();
+                            widget.onEdit!();
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: editBtnBg,
+                              shape: BoxShape.circle,
+                              border: isDark
+                                  ? Border.all(
+                                      color: AppColors.borderDark,
+                                      width: 0.8,
+                                    )
+                                  : null,
+                            ),
+                            child: Icon(
+                              CupertinoIcons.pencil,
+                              color: editBtnIcon,
+                              size: 17,
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 8),
                       ],
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.trash_fill,
-                      color: Colors.white,
-                      size: 20,
-                    ),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          _close();
+                          widget.onDelete();
+                        },
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: deleteBtnBg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.trash_fill,
+                            color: Colors.white,
+                            size: 17,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
 
-        // Sliding Front Card
-        AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            final offset =
-                _controller.isAnimating ? _animation.value : _dragOffset;
-            return Transform.translate(
-              offset: Offset(offset, 0),
-              child: Container(
-                color: offset < 0 ? cardBgColor : Colors.transparent,
-                child: child,
-              ),
-            );
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragUpdate: (details) {
-              setState(() {
-                _dragOffset += details.delta.dx;
-                if (_dragOffset > 0) {
-                  _dragOffset = 0;
-                } else if (_dragOffset < -_maxDragDistance) {
-                  // Damping resistance when dragging past max distance
-                  final overflow = -_dragOffset - _maxDragDistance;
-                  _dragOffset = -_maxDragDistance - (overflow * 0.25);
-                }
+          // Sliding Front Card
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final offset =
+                  _controller.isAnimating ? _animation.value : _dragOffset;
+              return Transform.translate(
+                offset: Offset(offset, 0),
+                child: Container(
+                  color: offset < 0 ? cardBgColor : Colors.transparent,
+                  child: child,
+                ),
+              );
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: (details) {
+                setState(() {
+                  _dragOffset += details.delta.dx;
+                  if (_dragOffset > 0) {
+                    _dragOffset = 0;
+                  } else if (_dragOffset < -_maxDragDistance) {
+                    // Damping resistance when dragging past max distance
+                    final overflow = -_dragOffset - _maxDragDistance;
+                    _dragOffset = -_maxDragDistance - (overflow * 0.25);
+                  }
 
-                if (_dragOffset < -14 && !_hasHapticked) {
-                  HapticFeedback.selectionClick();
-                  _hasHapticked = true;
+                  if (_dragOffset < -14 && !_hasHapticked) {
+                    HapticFeedback.selectionClick();
+                    _hasHapticked = true;
+                  }
+                });
+              },
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0.0;
+                // Responsive trigger threshold: open on light swipe (-14px) or quick drag (-80px/s velocity)
+                if (_dragOffset < -14 || velocity < -80) {
+                  _open();
+                } else {
+                  _close();
                 }
-              });
-            },
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0.0;
-              // Responsive trigger threshold: open on light swipe (-14px) or quick drag (-80px/s velocity)
-              if (_dragOffset < -14 || velocity < -80) {
-                _open();
-              } else {
-                _close();
-              }
-            },
-            onTap: () {
-              if (_dragOffset < 0) {
-                _close();
-              }
-            },
-            child: widget.child,
+              },
+              onTap: () {
+                if (_dragOffset < 0) {
+                  _close();
+                }
+              },
+              child: widget.child,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

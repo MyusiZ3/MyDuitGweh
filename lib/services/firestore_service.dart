@@ -143,6 +143,25 @@ class FirestoreService {
     });
   }
 
+  Future<void> updateWallet(
+    String walletId, {
+    String? walletName,
+    String? iconKey,
+    bool clearIconKey = false,
+  }) async {
+    final Map<String, dynamic> data = {};
+    if (walletName != null) {
+      data['walletName'] = walletName;
+    }
+    if (clearIconKey) {
+      data['iconKey'] = FieldValue.delete();
+    } else if (iconKey != null) {
+      data['iconKey'] = iconKey;
+    }
+    if (data.isEmpty) return;
+    await _firestore.collection('wallets').doc(walletId).update(data);
+  }
+
   String _generateInviteCode() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     final rng = Random.secure();
@@ -446,6 +465,39 @@ class FirestoreService {
       final incrementVal =
           transaction.isIncome ? -transaction.amount : transaction.amount;
       batch.update(walletRef, {'balance': FieldValue.increment(incrementVal)});
+    }
+
+    await batch.commit();
+  }
+
+  Future<void> updateTransaction({
+    required TransactionModel original,
+    required double newAmount,
+    required String newNote,
+    required DateTime newDate,
+  }) async {
+    final batch = _firestore.batch();
+    final txRef = _firestore.collection('transactions').doc(original.id);
+    final walletRef = _firestore.collection('wallets').doc(original.walletId);
+
+    batch.update(txRef, {
+      'amount': newAmount,
+      'note': newNote,
+      'date': Timestamp.fromDate(newDate),
+    });
+
+    final delta = newAmount - original.amount;
+    if (delta != 0) {
+      if (original.isTransfer && original.targetWalletId != null) {
+        final targetWalletRef =
+            _firestore.collection('wallets').doc(original.targetWalletId);
+        batch.update(walletRef, {'balance': FieldValue.increment(-delta)});
+        batch.update(targetWalletRef, {'balance': FieldValue.increment(delta)});
+      } else {
+        final balanceDelta = original.isIncome ? delta : -delta;
+        batch
+            .update(walletRef, {'balance': FieldValue.increment(balanceDelta)});
+      }
     }
 
     await batch.commit();

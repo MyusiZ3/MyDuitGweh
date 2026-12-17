@@ -532,6 +532,42 @@ const Map<String, String> enStrings = {
   'pending_tx_title': 'Pending Approval ({count})',
   'pending_tx_approve': 'Save',
   'pending_tx_approved': 'Transaction recorded!',
+
+  // Wallet Icon Picker
+  'wallet_icon_section': 'WALLET ICON',
+  'wallet_icon_picker_title': 'Select Wallet Icon',
+  'wallet_icon_search_hint': 'Search bank, e-wallet, or icon...',
+  'wallet_icon_default': 'Default',
+  'wallet_icon_change': 'Change',
+  'wallet_icon_cat_all': 'All',
+  'wallet_icon_cat_ewallet': 'E-Wallet',
+  'wallet_icon_cat_bank': 'Bank',
+  'wallet_icon_cat_digital': 'Digital Bank',
+  'wallet_icon_cat_invest': 'Investment',
+  'wallet_icon_cat_general': 'General',
+  'wallet_icon_not_found': 'No icons found',
+  'wallet_edit_title': 'Edit Wallet',
+  'wallet_edit_menu': 'Edit Wallet',
+  'wallet_edit_success': 'Wallet "{name}" updated',
+
+  // Edit Transaction
+  'tx_edit_title': 'Edit Transaction',
+  'tx_edit_amount_label': 'AMOUNT',
+  'tx_edit_amount_invalid': 'Amount must be greater than 0',
+  'tx_edit_amount_debt_locked':
+      'Debt payment amount is locked to keep debt balance in sync.',
+  'tx_edit_note_label': 'DESCRIPTION / NOTE',
+  'tx_edit_note_hint': 'Add a transaction note...',
+  'tx_edit_date_label': 'DATE & TIME',
+  'tx_edit_today': 'Today',
+  'tx_edit_yesterday': 'Yesterday',
+  'tx_edit_2days_ago': '2 days ago',
+  'tx_edit_balance_impact': 'Wallet balance adjustment: {diff}',
+  'tx_edit_success': 'Transaction updated',
+  'tx_edit_offline': 'Changes saved (will sync when online)',
+  'tx_edit_slow': 'Saved locally, syncing in background...',
+  'tx_edit_failed': 'Failed to update transaction: {error}',
+  'tx_edit_not_creator': 'Only the transaction creator can edit it.',
 };
 
 /// Display-only English labels for canonical Indonesian Firestore category names.

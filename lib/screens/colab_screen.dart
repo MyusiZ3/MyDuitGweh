@@ -13,7 +13,9 @@ import '../utils/tone_dictionary.dart';
 import '../l10n/app_strings.dart';
 import '../utils/debouncer.dart';
 import '../widgets/bottom_sheets/create_wallet_sheet.dart';
+import '../widgets/bottom_sheets/edit_transaction_sheet.dart';
 import '../widgets/wallet/slidable_delete_tile.dart';
+import '../widgets/wallet/wallet_icon_avatar.dart';
 import '../widgets/notched_section_card.dart';
 import 'wallet_chat_screen.dart';
 
@@ -850,20 +852,27 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
                           return Stack(
                             clipBehavior: Clip.none,
                             children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: skyAccent
-                                      .withOpacity(isDark ? 0.14 : 0.12),
-                                  shape: BoxShape.circle,
+                              if (widget.wallet.iconKey != null &&
+                                  widget.wallet.iconKey!.isNotEmpty)
+                                WalletIconAvatar.fromWallet(
+                                  widget.wallet,
+                                  size: 44,
+                                )
+                              else
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: skyAccent
+                                        .withOpacity(isDark ? 0.14 : 0.12),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    CupertinoIcons.person_2_fill,
+                                    color: skyAccent,
+                                    size: 20,
+                                  ),
                                 ),
-                                child: Icon(
-                                  CupertinoIcons.person_2_fill,
-                                  color: skyAccent,
-                                  size: 20,
-                                ),
-                              ),
                               if (unreadCount > 0)
                                 Positioned(
                                   top: -3,
@@ -1423,6 +1432,18 @@ class _ColabWalletCardState extends State<_ColabWalletCard> {
 
                   return SlidableDeleteTile(
                     key: Key(txn.id),
+                    onEdit: () async {
+                      if (txn.createdBy != widget.currentUid) {
+                        UIHelper.showErrorSnackBar(
+                            context, 'tx_edit_not_creator'.tr);
+                        return;
+                      }
+                      await showEditTransactionSheet(
+                        context,
+                        transaction: txn,
+                        firestoreService: widget.firestoreService,
+                      );
+                    },
                     onDelete: () async {
                       if (txn.createdBy != widget.currentUid) {
                         UIHelper.showErrorSnackBar(
