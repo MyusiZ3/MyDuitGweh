@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://myduitgweh.web.app"><img src="https://img.shields.io/badge/Web-Firebase%20Hosting-FFCA28?style=flat-square&logo=firebase&logoColor=black" alt="Firebase Hosting" /></a>
   <a href="https://myusiz3.github.io/MyDuitGweh/"><img src="https://img.shields.io/badge/Pages-GitHub%20Pages-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub Pages" /></a>
-  <a href="https://github.com/MyusiZ3/MyDuitGweh/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.19-D9F99D?style=flat-square&logo=android&logoColor=18181B" alt="Latest Release" /></a>
+  <a href="https://github.com/MyusiZ3/MyDuitGweh-Releases/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.22-D9F99D?style=flat-square&logo=android&logoColor=18181B" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Flutter-3.6+-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Language-EN%20%7C%20ID-5E54C8?style=flat-square" alt="Bilingual EN | ID" />
 </p>
@@ -23,7 +23,7 @@
 **MyDuitGweh** is a Flutter-based personal and collaborative finance app designed with a clean **Neutral Zinc + Neo-Pastel** interface. Built on Firebase (Authentication, Cloud Firestore, Hosting), it helps you track daily cashflow, split expenses per receipt item, manage recurring bills and debts, collaborate in shared wallets with real-time chat, and analyze spending habits with an AI advisor.
 
 - **Web Landing Page**: [myduitgweh.web.app](https://myduitgweh.web.app) | [myusiz3.github.io/MyDuitGweh](https://myusiz3.github.io/MyDuitGweh/)
-- **Latest Android APK**: [GitHub Releases](https://github.com/MyusiZ3/MyDuitGweh/releases/latest)
+- **Latest Android APK**: [GitHub Releases](https://github.com/MyusiZ3/MyDuitGweh-Releases/releases/latest)
 
 ---
 

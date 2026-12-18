@@ -163,7 +163,7 @@
       async function syncLatestRelease() {
         try {
           const res = await fetch(
-            "https://api.github.com/repos/MyusiZ3/MyDuitGweh/releases/latest",
+            "https://api.github.com/repos/MyusiZ3/MyDuitGweh-Releases/releases/latest",
           );
           if (!res.ok) return;
           const data = await res.json();
@@ -176,7 +176,7 @@
 
           // Find named APK asset download URL first, fallback to app-release.apk
           const namedApk = `MyDuitGweh-v${cleanVersion}-release.apk`;
-          let apkUrl = `https://github.com/MyusiZ3/MyDuitGweh/releases/download/${encodeURIComponent(tagName)}/${encodeURIComponent(namedApk)}`;
+          let apkUrl = `https://github.com/MyusiZ3/MyDuitGweh-Releases/releases/download/${encodeURIComponent(tagName)}/${encodeURIComponent(namedApk)}`;
           if (Array.isArray(data.assets)) {
             const apkAsset =
               data.assets.find((a) => a.name === namedApk) ||
@@ -310,7 +310,7 @@
             </p>
             <a
               id="download-btn"
-              href="https://github.com/MyusiZ3/MyDuitGweh/releases/download/v1.0.22/MyDuitGweh-v1.0.22-release.apk"
+              href="https://github.com/MyusiZ3/MyDuitGweh-Releases/releases/download/v1.0.22/MyDuitGweh-v1.0.22-release.apk"
               target="_blank"
               class="bg-white text-black px-6 py-3 rounded-xl no-underline font-bold inline-flex items-center gap-2.5 mt-5 transition-all hover:bg-zinc-100 hover:scale-105 active:scale-95 shadow-lg shadow-white/10 text-xs md:text-sm"
             >
@@ -407,7 +407,7 @@
           >
             <img
               id="qr-code-img"
-              src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://github.com/MyusiZ3/MyDuitGweh/releases/download/v1.0.22/MyDuitGweh-v1.0.22-release.apk"
+              src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://github.com/MyusiZ3/MyDuitGweh-Releases/releases/download/v1.0.22/MyDuitGweh-v1.0.22-release.apk"
               alt="Scan QR Code to Download APK"
               class="w-[120px] h-[120px]"
             />
