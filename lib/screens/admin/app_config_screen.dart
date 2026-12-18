@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
@@ -56,18 +58,84 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
     _checkSuperAdmin();
   }
 
+  static const String _releaseRepo = 'MyusiZ3/MyDuitGweh-Releases';
+  bool _isFetchingLatestRelease = false;
+
   void _syncNamedReleaseUrlIfApplicable() {
     final cleanVer = _latestVersionController.text.trim().split('+').first;
     if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(cleanVer)) return;
     final currentUrl = _downloadUrlController.text.trim();
     final namedPattern = RegExp(
-      r'^https://github\.com/MyusiZ3/MyDuitGweh/releases/download/v[^/]+/MyDuitGweh-v[^/]+-release\.apk$',
+      r'^https://github\.com/MyusiZ3/MyDuitGweh(?:-Releases)?/releases/download/v[^/]+/MyDuitGweh-v[^/]+-release\.apk$',
     );
     if (namedPattern.hasMatch(currentUrl)) {
       final synced =
-          'https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
+          'https://github.com/$_releaseRepo/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
       if (synced != currentUrl) {
         _downloadUrlController.text = synced;
+      }
+    }
+  }
+
+  Future<void> _fetchLatestReleaseFromGithub() async {
+    if (_isFetchingLatestRelease) return;
+    setState(() => _isFetchingLatestRelease = true);
+    try {
+      final res = await http.get(
+        Uri.parse('https://api.github.com/repos/$_releaseRepo/releases/latest'),
+        headers: {'Accept': 'application/vnd.github+json'},
+      ).timeout(const Duration(seconds: 10));
+
+      if (res.statusCode != 200) {
+        if (mounted) {
+          UIHelper.showErrorSnackBar(context,
+              'Gagal mengambil rilis terbaru (HTTP ${res.statusCode}).');
+        }
+        return;
+      }
+
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final tagName = (data['tag_name'] as String? ?? '').trim();
+      final cleanVer = tagName.startsWith('v') ? tagName.substring(1) : tagName;
+      if (cleanVer.isEmpty) {
+        if (mounted) {
+          UIHelper.showErrorSnackBar(
+              context, 'Tag rilis terbaru tidak ditemukan.');
+        }
+        return;
+      }
+
+      String apkUrl =
+          'https://github.com/$_releaseRepo/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
+      final assets = data['assets'];
+      if (assets is List) {
+        for (final asset in assets) {
+          if (asset is Map<String, dynamic>) {
+            final name = (asset['name'] as String? ?? '');
+            final url = (asset['browser_download_url'] as String? ?? '');
+            if (name.endsWith('.apk') && url.isNotEmpty) {
+              apkUrl = url;
+              break;
+            }
+          }
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _latestVersionController.text = cleanVer;
+          _downloadUrlController.text = apkUrl;
+        });
+        UIHelper.showSuccessSnackBar(
+            context, 'Rilis terbaru v$cleanVer berhasil diambil dari GitHub.');
+      }
+    } catch (e) {
+      if (mounted) {
+        UIHelper.showErrorSnackBar(context, 'Gagal mengambil rilis: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingLatestRelease = false);
       }
     }
   }
@@ -757,12 +825,9 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         TextButton.icon(
-                          onPressed: () {
-                            setState(() {
-                              _downloadUrlController.text =
-                                  'https://github.com/MyusiZ3/MyDuitGweh/releases/latest/download/app-release.apk';
-                            });
-                          },
+                          onPressed: _isFetchingLatestRelease
+                              ? null
+                              : _fetchLatestReleaseFromGithub,
                           style: TextButton.styleFrom(
                             backgroundColor: Theme.of(context)
                                 .colorScheme
@@ -773,10 +838,20 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
-                          icon: Icon(CupertinoIcons.rocket_fill,
-                              size: 14,
-                              color: Theme.of(context).colorScheme.primary),
-                          label: Text('Use GitHub Latest',
+                          icon: _isFetchingLatestRelease
+                              ? SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
+                                )
+                              : Icon(CupertinoIcons.rocket_fill,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.primary),
+                          label: Text('Fetch Latest',
                               style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -795,7 +870,7 @@ class _AppConfigScreenState extends State<AppConfigScreen> {
                             }
                             setState(() {
                               _downloadUrlController.text =
-                                  'https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
+                                  'https://github.com/$_releaseRepo/releases/download/v$cleanVer/MyDuitGweh-v$cleanVer-release.apk';
                             });
                           },
                           style: TextButton.styleFrom(
