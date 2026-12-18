@@ -8,6 +8,8 @@ param(
     [switch]$SkipGitPush
 )
 
+$releaseRepo = "MyusiZ3/MyDuitGweh-Releases"
+
 Write-Host "--- Memulai proses Auto-Deploy MyDuitGweh ---" -ForegroundColor Cyan
 
 # 1. Ambil & Kelola Versi (Auto-Bump Support)
@@ -142,7 +144,7 @@ if (Test-Path $indexPath) {
     $newContent = $newContent -replace '\{\{VERSION\}\}', $versionName
 
     # Ganti link download rilis APK (baik di tombol download maupun QR code)
-    $newContent = $newContent -replace 'releases/download/v[^/]+/[^"''\s`&]+\.apk', "releases/download/v$versionName/$namedApkName"
+    $newContent = $newContent -replace 'github\.com/MyusiZ3/MyDuitGweh(?:-Releases)?/releases/download/v[^/]+/[^"''\s`&]+\.apk', "github.com/$releaseRepo/releases/download/v$versionName/$namedApkName"
 
     # Ganti badge versi, teks tombol download, dan label QR
     $newContent = $newContent -replace '(id="app-version-badge"[^>]*>\s*)v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9]+)?', "`${1}v$versionName"
@@ -195,8 +197,8 @@ if (-not $SkipGitPush) {
     Write-Host "[INFO] Melewati auto-commit & git push (-SkipGitPush)." -ForegroundColor Gray
 }
 
-# 7. Buat GitHub Release dan Upload 1 File APK Bernama Versi (3x lebih cepat)
-Write-Host "--- Membuat GitHub Release (v$versionName) ---" -ForegroundColor Yellow
+# 7. Buat GitHub Release di Repo Khusus Rilis ($releaseRepo) dan Upload 1 File APK
+Write-Host "--- Membuat GitHub Release (v$versionName -> $releaseRepo) ---" -ForegroundColor Yellow
 
 $ghCmd = Get-Command gh -ErrorAction SilentlyContinue
 if ($ghCmd) {
@@ -210,16 +212,16 @@ if ($ghCmd) {
 $notes = "Auto Deploy Release v$versionName`n- Build executed on $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`n- MyDuitGweh Smart Financial Manager"
 
 if ($ghPath -and (Test-Path $ghPath)) {
-    Write-Host "Menghapus tag lama (jika ada) via GitHub CLI..." -ForegroundColor Gray
-    & $ghPath release delete "v$versionName" --cleanup-tag --yes 2>$null
+    Write-Host "Menghapus tag lama (jika ada) di $releaseRepo via GitHub CLI..." -ForegroundColor Gray
+    & $ghPath release delete "v$versionName" -R $releaseRepo --cleanup-tag --yes 2>$null
 
-    Write-Host "Mengunggah APK ($namedApkName) ke GitHub Releases..." -ForegroundColor Cyan
-    & $ghPath release create "v$versionName" $namedApkPath --title "MyDuitGweh v$versionName" --notes $notes
+    Write-Host "Mengunggah APK ($namedApkName) ke $releaseRepo..." -ForegroundColor Cyan
+    & $ghPath release create "v$versionName" $namedApkPath -R $releaseRepo --title "MyDuitGweh v$versionName" --notes $notes
 
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] Membuat GitHub Release Gagal!" -ForegroundColor Red
     } else {
-        Write-Host "[OK] Berhasil upload ke GitHub Releases!" -ForegroundColor Green
+        Write-Host "[OK] Berhasil upload ke GitHub Releases ($releaseRepo)!" -ForegroundColor Green
     }
 } else {
     Write-Host "[WARN] GitHub CLI tidak ditemukan. Melewati upload release." -ForegroundColor Yellow
@@ -228,5 +230,5 @@ if ($ghPath -and (Test-Path $ghPath)) {
 Write-Host "`n[OK] Selesai! Rilis MyDuitGweh v$versionName telah diproses." -ForegroundColor DarkGreen
 Write-Host "Link Firebase Hosting : https://myduitgweh.web.app" -ForegroundColor Cyan
 Write-Host "Link GitHub Pages     : https://myusiz3.github.io/MyDuitGweh/" -ForegroundColor Cyan
-Write-Host "Link Download APK     : https://github.com/MyusiZ3/MyDuitGweh/releases/download/v$versionName/$namedApkName" -ForegroundColor Cyan
+Write-Host "Link Download APK     : https://github.com/$releaseRepo/releases/download/v$versionName/$namedApkName" -ForegroundColor Cyan
 Write-Host "Note: Jangan lupa update di Firestore (Collection: app_config -> Document: global -> latestVersion) jika diperlukan." -ForegroundColor Gray
